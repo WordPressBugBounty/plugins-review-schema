@@ -9,6 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 use Rtrs\Controllers\Admin\Activation;
 use Rtrs\Controllers\Admin\AdminController;
+use Rtrs\Controllers\Admin\DeactivationFeedback;
 use Rtrs\Controllers\Ajax\AjaxController;
 use Rtrs\Controllers\Marketing\Review;
 use Rtrs\Controllers\MigrationV3;
@@ -66,6 +67,9 @@ final class Rtrs {
 
 		if ( is_admin() ) {
 			Review::init();
+			// Registered before any feature/dependency gate so the deactivation
+			// feedback modal stays available even when a gated feature is off.
+			DeactivationFeedback::init();
 		}
 
 		do_action( 'rtrs_init' );

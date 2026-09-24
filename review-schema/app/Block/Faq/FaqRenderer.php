@@ -17,15 +17,54 @@ if ( ! defined( 'ABSPATH' ) ) {
 class FaqRenderer {
 
 	/**
+	 * Every layout the block can render.
+	 *
+	 * @var string[]
+	 */
+	const LAYOUTS = [ 'accordion', 'list', 'grid' ];
+
+	/**
+	 * Layout used when a block carries no explicit one.
+	 *
+	 * Blocks authored before 3.1.0 were serialised without a `layout` key
+	 * whenever they used the then-default Accordion, because the editor omits
+	 * any attribute equal to its registered default. Those blocks must keep
+	 * rendering as Accordion, on the front end, with no re-save.
+	 *
+	 * @var string
+	 */
+	const LEGACY_LAYOUT = 'accordion';
+
+	/**
+	 * Resolve a block's layout from its raw (un-defaulted) attributes.
+	 *
+	 * Absent, empty or unrecognised → the legacy Accordion. An explicit,
+	 * recognised value is always preserved.
+	 *
+	 * @param array $attributes Raw block attributes as parsed from the markup.
+	 * @return string One of self::LAYOUTS — never an empty string.
+	 */
+	private static function resolve_layout( $attributes ): string {
+		$raw = is_array( $attributes ) && isset( $attributes['layout'] ) ? $attributes['layout'] : '';
+		$raw = sanitize_text_field( (string) $raw );
+
+		return in_array( $raw, self::LAYOUTS, true ) ? $raw : self::LEGACY_LAYOUT;
+	}
+
+	/**
 	 * Render the parent FAQ container.
 	 */
 	public static function render( $attributes, $content, $block ) {
+		// Resolve from the RAW attributes, before the defaults merge — that merge
+		// would turn a missing layout into an empty string and lose the legacy signal.
+		$layout = self::resolve_layout( $attributes );
+
 		$defaults = [];
 		foreach ( FaqAttributes::get() as $key => $config ) {
 			$defaults[ $key ] = $config['default'] ?? '';
 		}
-		$attrs  = wp_parse_args( $attributes, $defaults );
-		$layout = sanitize_text_field( $attrs['layout'] );
+		$attrs           = wp_parse_args( $attributes, $defaults );
+		$attrs['layout'] = $layout;
 
 		// Strip FAQ items with empty question and answer before rendering.
 		$content = self::strip_empty_faq_items( $content );

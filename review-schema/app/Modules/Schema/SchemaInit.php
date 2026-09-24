@@ -24,9 +24,6 @@ use Rtrs\Modules\Schema\Hooks\FaqPageSchema;
 use Rtrs\Modules\Schema\Hooks\MediaSchemaLinker;
 use Rtrs\Modules\Schema\Hooks\NullValueStripper;
 use Rtrs\Modules\Schema\Hooks\SchemaFrontend;
-use Rtrs\Modules\Seo\SeoInit;
-use Rtrs\Modules\Aeo\AeoInit;
-use Rtrs\Modules\Geo\GeoInit;
 use Rtrs\Traits\SingletonTrait;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -70,9 +67,9 @@ class SchemaInit {
 		NullValueStripper::getInstance();
 		FaqPageFrontend::getInstance();
 		Migration::getInstance();
-		SeoInit::getInstance();
-		AeoInit::getInstance();
-		GeoInit::getInstance();
+		// SeoInit / AeoInit / GeoInit are booted from ModulesInit instead: they are
+		// content-analysis channels, not schema output, and must stay available
+		// when the Schema module is disabled.
 
 		if ( is_admin() ) {
 			new SerpPreview();

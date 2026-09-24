@@ -131,7 +131,15 @@ class Field {
 		$this->class       = isset( $attr['class'] ) ? ( $attr['class'] ? sanitize_text_field( $attr['class'] ) : null ) : null;
 		$this->holderClass = isset( $attr['holderClass'] ) ? ( $attr['holderClass'] ? sanitize_text_field( $attr['holderClass'] ) : null ) : null;
 		$this->placeholder = isset( $attr['placeholder'] ) ? ( $attr['placeholder'] ? sanitize_text_field( $attr['placeholder'] ) : null ) : null;
-		$this->min         = isset( $attr['min'] ) ? $attr['min'] : null;
+		// Number/float fields floor at 0 unless the definition says otherwise. The
+		// save path already refuses a negative for both types (`number` runs
+		// through absint(), `float` clamps to 0), so without this the browser
+		// happily accepts a minus that is silently rewritten on save. Every
+		// numeric schema field here is a price, fee, count, capacity, size,
+		// offset or rating — none of which may be negative. Coordinates, the one
+		// genuinely signed value, are `text` fields and unaffected.
+		$default_min       = in_array( $this->type, [ 'number', 'float' ], true ) ? 0 : null;
+		$this->min         = isset( $attr['min'] ) ? $attr['min'] : $default_min;
 		$this->desc        = isset( $attr['desc'] ) ? ( $attr['desc'] ? ( $attr['desc'] ) : null ) : null;
 		$this->options     = isset( $attr['options'] ) ? ( $attr['options'] ? $attr['options'] : [] ) : [];
 		$this->fields      = isset( $attr['fields'] ) ? ( $attr['fields'] ? $attr['fields'] : [] ) : [];

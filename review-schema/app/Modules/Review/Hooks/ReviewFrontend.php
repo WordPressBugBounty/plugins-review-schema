@@ -422,107 +422,42 @@ class ReviewFrontend {
 		return $comment_template;
 	}
 
-	// Save the rating submitted by the user.
-    // phpcs:ignore WordPress.Security.NonceVerification.Missing
+	/**
+	 * `comment_save_pre` filter callback — intentionally a pass-through.
+	 *
+	 * SECURITY: this callback must never perform privileged writes.
+	 *
+	 * `comment_save_pre` is applied in exactly one place in WordPress core —
+	 * inside `wp_update_comment()` — and it receives ONLY the comment content
+	 * string. No comment object and no comment ID are passed, so there is no
+	 * authoritative target available here.
+	 *
+	 * It previously took its target from `$_POST['comment_ID']` and the post for
+	 * aggregate meta from `$_POST['comment_post_ID']`. Because the callback runs
+	 * on every `wp_update_comment()` call — including the one this class makes
+	 * itself after a new review is inserted — an unauthenticated visitor could
+	 * submit an ordinary comment carrying another review's `comment_ID` and
+	 * overwrite that review's rating, title, pros/cons and attachments, and
+	 * write aggregate rating meta to an unrelated post. The plugin nonce did not
+	 * prevent this: `__rtrs_wpnonce` is rendered to logged-out visitors, so it is
+	 * CSRF protection only and never authorization.
+	 *
+	 * All legitimate review metadata is written by `comment_review_meta_save()`,
+	 * which receives the authoritative comment ID from the `comment_post` hook,
+	 * and by `rtrs_review_edit()`, which performs its own capability/ownership
+	 * check. Nothing is lost by making this a pass-through.
+	 *
+	 * Returning the unmodified `$comment_content` is also required for
+	 * correctness: returning `null` (as the old early-return paths did) made
+	 * every `wp_update_comment()` call that lacks the plugin nonce — including
+	 * editing a comment in wp-admin — fail to apply.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $comment_content Comment content passed by the filter.
+	 * @return string The unmodified comment content.
+	 */
 	public function update_comment_data( $comment_content ) {
-		if ( ! wp_verify_nonce( Functions::get_nonce(), rtrs()->getNonceId() ) ) {
-			return;
-		}
-		$comment_id = absint( $_POST['comment_ID'] ?? 0 );
-		if ( ! $comment_id ) {
-			return;
-		}
-		// not isset means not enable criteria
-		$post_id = absint( $_POST['comment_post_ID'] ?? 0 );
-		if ( ! isset( $_POST['rt_rating'] ) ) {
-			$p_meta         = Functions::getMetaByPostType( get_post_type( $post_id ) );
-			$multi_criteria = isset( $p_meta['multi_criteria'] ) ? unserialize( $p_meta['multi_criteria'][0] ) : null;
-			if ( $multi_criteria ) {
-				$i               = $total = $avg_rating = 0;
-				$criteria_rating = [];
-				foreach ( $multi_criteria as $key => $value ) {
-					$slug = 'rt_rating_' . md5( $value );
-					if ( isset( $_POST[ $slug ] ) && ( '' !== $_POST[ $slug ] ) ) {
-						$rating = absint( $_POST[ $slug ] );
-						$i++;
-						$total            += $rating;
-						$criteria_rating[] = $rating;
-					}
-				}
-				update_comment_meta( $comment_id, 'rt_rating_criteria', array_map( 'absint', $criteria_rating ) );
-				// add avg rating
-				if ( 0 === $i ) {
-					$avg_rating = 0;
-				} else {
-					$avg_rating = round( $total / $i, 1 );
-				}
-
-				if ( $avg_rating ) {
-					update_comment_meta( $comment_id, 'rating', abs( $avg_rating ) );
-				}
-			}
-		} else {
-			update_comment_meta( $comment_id, 'rating', absint( $_POST['rt_rating'] ) );
-		}
-
-		// add title
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Review title; sanitized via sanitize_text_field() in calling code.
-		if ( isset( $_POST['rt_title'] ) && ( '' !== $_POST['rt_title'] ) ) {
-			update_comment_meta( $comment_id, 'rt_title', sanitize_text_field( wp_unslash( $_POST['rt_title'] ) ) );
-		}
-
-		// Allow pro plugin to save highlight & sticky review meta.
-		do_action( 'rtrs_review_pro_meta_save', $comment_id, $post_id );
-
-		// add pros & cons
-		$rt_pros_cons = [];
-		// phpcs:disable WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash
-		// Each array element is sanitized below via array_map( 'sanitize_text_field', ... ); the parent array is unslashed via wp_unslash().
-		if ( ! empty( $_POST['rt_pros'] ) && is_array( $_POST['rt_pros'] ) ) {
-			$rt_pros_cons['pros'] = array_map( 'sanitize_text_field', array_filter( wp_unslash( $_POST['rt_pros'] ) ) );
-		}
-		if ( ! empty( $_POST['rt_cons'] ) && is_array( $_POST['rt_cons'] ) ) {
-			$rt_pros_cons['cons'] = array_map( 'sanitize_text_field', array_filter( wp_unslash( $_POST['rt_cons'] ) ) );
-		}
-		// phpcs:enable WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash
-		if ( ! empty( $rt_pros_cons ) ) {
-			update_comment_meta( $comment_id, 'rt_pros_cons', $rt_pros_cons );
-		}
-
-		// add image & video
-		$attachments = [];
-		if ( isset( $_POST['rt_image_source'] ) && $_POST['rt_image_source'] == 'self' ) {
-			if ( ! empty( $_POST['rt_attachment']['imgs'] ) && is_array( $_POST['rt_attachment']['imgs'] ) ) {
-				$attachments['imgs']         = array_filter( array_map( 'absint', $_POST['rt_attachment']['imgs'] ) );
-				$attachments['image_source'] = 'self';
-			}
-		} elseif ( isset( $_POST['rt_image_source'] ) && $_POST['rt_image_source'] == 'external' ) {
-			if ( ! empty( $_POST['rt_external_image'] ) ) {
-				$external_url = esc_url_raw( wp_unslash( $_POST['rt_external_image'] ) );
-				if ( filter_var( $external_url, FILTER_VALIDATE_URL ) && preg_match( '/^https?:\/\//i', $external_url ) ) {
-					$attachments['imgs']         = [ $external_url ];
-					$attachments['image_source'] = 'external';
-				}
-			}
-		} elseif ( ! empty( $_POST['rt_attachment']['imgs'] ) && is_array( $_POST['rt_attachment']['imgs'] ) ) {
-			$attachments['imgs'] = array_filter( array_map( 'absint', $_POST['rt_attachment']['imgs'] ) );
-		}
-
-		// Allow pro plugin to add video attachment data.
-		$attachments = apply_filters( 'rtrs_review_attachment_data', $attachments );
-
-		if ( ! empty( $attachments ) ) {
-			update_comment_meta( $comment_id, 'rt_attachment', $attachments );
-		}
-
-		if ( $post_id ) {
-			$avRatingValue = ReviewFns::getAvgRatings( $post_id );
-			$ratingCount   = ReviewFns::getTotalRatings( $post_id );
-			update_post_meta( $post_id, 'rtrs_avg_rating', $avRatingValue );
-			update_post_meta( $post_id, 'rtrs_rating_count', (int) $ratingCount );
-			do_action( 'rtrs_avg_rating_meta_save', $avRatingValue, $comment_id, $post_id );
-		}
-
 		return $comment_content;
 	}
 
@@ -534,7 +469,16 @@ class ReviewFrontend {
 		if ( isset( $_POST['comment_parent'] ) && ( 0 != $_POST['comment_parent'] ) ) {
 			return;
 		}
-		$post_id = absint( $_POST['comment_post_ID'] ?? 0 );
+
+		// SECURITY: derive the post from the comment WordPress actually inserted,
+		// never from $_POST['comment_post_ID']. $comment_id comes from the
+		// `comment_post` hook and is authoritative; a request-supplied post ID
+		// would let a submitter point aggregate rating meta at any other post.
+		$comment = get_comment( $comment_id );
+		if ( ! $comment instanceof \WP_Comment ) {
+			return;
+		}
+		$post_id = (int) $comment->comment_post_ID;
 		// not isset means not enable criteria
 		if ( ! isset( $_POST['rt_rating'] ) ) {
 
@@ -608,13 +552,32 @@ class ReviewFrontend {
 		}
 
 		// add image & video
-		$attachments = [];
-		if ( isset( $_POST['rt_image_source'] ) && $_POST['rt_image_source'] == 'self' ) {
-			if ( isset( $_POST['rt_attachment']['imgs'] ) && ( '' !== $_POST['rt_attachment']['imgs'] ) ) {
-				$attachments['imgs']         = array_map( 'absint', $_POST['rt_attachment']['imgs'] );
+		//
+		// SECURITY: attachment IDs arrive from the request and are therefore
+		// attacker-controlled. absint() alone is a type cast, not authorization:
+		// it happily accepts any existing Media Library ID — another user's
+		// media, a post's featured image, the site logo — which the All Reviews
+		// "Delete Permanently" action would later destroy. Every ID is validated
+		// for plugin provenance AND caller ownership, and only IDs the submitter
+		// genuinely uploaded are bound to this review (binding is what authorises
+		// deletion). See ReviewFns::sanitizeReviewAttachmentIds().
+		$attachment_context = [
+			'comment_id'    => $comment_id,
+			'preserve'      => [],
+			'image_allowed' => ReviewFns::canAttachReviewMedia( $post_id, 'image' ),
+			'video_allowed' => ReviewFns::canAttachReviewMedia( $post_id, 'video' ),
+		];
+
+		$attachments  = [];
+		$image_source = isset( $_POST['rt_image_source'] ) ? ReviewFns::sanitizeRequestKey( $_POST['rt_image_source'] ) : '';
+
+		if ( 'self' === $image_source ) {
+			if ( isset( $_POST['rt_attachment']['imgs'] ) ) {
+				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Normalised to int[] here; authorized by ReviewFns::sanitizeReviewAttachmentIds() below.
+				$attachments['imgs']         = ReviewFns::normalizeSubmittedAttachmentIds( wp_unslash( $_POST['rt_attachment']['imgs'] ) );
 				$attachments['image_source'] = 'self';
 			}
-		} elseif ( isset( $_POST['rt_image_source'] ) && $_POST['rt_image_source'] == 'external' ) {
+		} elseif ( 'external' === $image_source ) {
 			if ( ! empty( $_POST['rt_external_image'] ) ) {
 				$external_url = esc_url_raw( wp_unslash( $_POST['rt_external_image'] ) );
 				if ( filter_var( $external_url, FILTER_VALIDATE_URL ) && preg_match( '/^https?:\/\//i', $external_url ) ) {
@@ -622,16 +585,26 @@ class ReviewFrontend {
 					$attachments['image_source'] = 'external';
 				}
 			}
-		} elseif ( isset( $_POST['rt_attachment']['imgs'] ) && ( '' !== $_POST['rt_attachment']['imgs'] ) ) {
-			$attachments['imgs'] = array_map( 'absint', $_POST['rt_attachment']['imgs'] );
+		} elseif ( isset( $_POST['rt_attachment']['imgs'] ) ) {
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Normalised to int[] here; authorized by ReviewFns::sanitizeReviewAttachmentIds() below.
+			$attachments['imgs'] = ReviewFns::normalizeSubmittedAttachmentIds( wp_unslash( $_POST['rt_attachment']['imgs'] ) );
 		}
 
 		// Allow pro plugin to add video attachment data.
-		$attachments = apply_filters( 'rtrs_review_attachment_data', $attachments );
+		$attachments = apply_filters( 'rtrs_review_attachment_data', $attachments, $attachment_context );
+
+		// Authoritative pass: validate every ID that reached the payload —
+		// including anything added by an extension — before it is persisted.
+		$secured     = ReviewFns::secureReviewAttachmentData( $attachments, $attachment_context );
+		$attachments = $secured['attachments'];
 
 		if ( isset( $attachments['imgs'] ) || isset( $attachments['videos'] ) ) {
 			add_comment_meta( $comment_id, 'rt_attachment', $attachments );
 		}
+
+		// Bind only what the submitter proved they uploaded. This is the sole
+		// grant of deletion ownership to the plugin.
+		ReviewFns::bindReviewAttachments( $secured['bindable'], $comment_id );
 
 		if ( $post_id ) {
 			$avRatingValue = ReviewFns::getAvgRatings( $post_id );
@@ -1055,7 +1028,7 @@ class ReviewFrontend {
 	}
 
 	public function review_form_string_list( $string ) {
-		$misc_settings = rtrs()->get_options( 'rtrs_misc_settings' );
+		$misc_settings = ReviewFns::getMiscSettings();
 		if ( ! empty( $misc_settings['title_reply'] ) ) {
 			$string['title_reply'] = esc_html( $misc_settings['title_reply'] );
 		}

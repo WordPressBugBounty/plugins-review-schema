@@ -20,6 +20,102 @@ if ( ! defined( 'ABSPATH' ) ) {
 class ReviewFns {
 
 	/**
+	 * Whether a post may have its reviews rendered to the public.
+	 *
+	 * The single visibility boundary for review display. It is applied wherever a
+	 * post ID arrives from outside the current loop — the AJAX sort/filter/
+	 * pagination handlers, and the `post_id` shortcode/widget attribute that lets
+	 * a host page display another post's reviews.
+	 *
+	 * Draft, pending, private, trashed and auto-draft posts, and posts of a
+	 * non-public post type, are all rejected: reviews are public content, but
+	 * only for a post the visitor could have reached on its own.
+	 *
+	 * Callers must NOT apply this to an implicit `get_the_ID()`. A post being
+	 * rendered in its own loop has already passed WordPress's own access control
+	 * (an author previewing an unpublished post is legitimately viewing it);
+	 * gating that would break preview. Validate explicit IDs only.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $post_id Post ID to check.
+	 * @return bool True when the post is publicly viewable.
+	 */
+	public static function isPublicReviewTarget( $post_id ) {
+		$post_id = absint( $post_id );
+		if ( ! $post_id ) {
+			return false;
+		}
+
+		// A password-protected post is "publicly viewable" to core's helper —
+		// is_post_publicly_viewable() only weighs post type and post status, not
+		// post_password — but its comments are gated behind the password, and a
+		// review IS a comment. Without this, pointing a display shortcode at a
+		// protected post would publish its reviews to visitors who never entered
+		// the password. post_password_required() honours the visitor's unlock
+		// cookie, so someone who has entered it still sees the reviews.
+		if ( post_password_required( $post_id ) ) {
+			return false;
+		}
+
+		// Core helper (WP 5.7+) — true only when both the post type and the post
+		// status are publicly viewable.
+		if ( function_exists( 'is_post_publicly_viewable' ) ) {
+			return is_post_publicly_viewable( $post_id );
+		}
+
+		return 'publish' === get_post_status( $post_id );
+	}
+
+	/**
+	 * Resolve the source post ID for a review display shortcode/widget.
+	 *
+	 * Implements the cross-page display contract in one place:
+	 *
+	 * - no explicit `post_id` → the current post, unvalidated (existing behaviour,
+	 *   byte-for-byte);
+	 * - explicit `post_id`    → that post, but only when it is publicly viewable;
+	 *   otherwise 0, which callers must treat as "render nothing".
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array  $atts Raw shortcode attributes, before shortcode_atts().
+	 * @param string $key  Attribute name holding the source post ID.
+	 * @return int Post ID to read reviews from, or 0 when an explicit target was
+	 *             supplied but is not publicly viewable.
+	 */
+	public static function resolveSourcePostId( $atts, $key = 'post_id' ) {
+		$atts = is_array( $atts ) ? $atts : [];
+
+		// Not supplied (or supplied empty) → current post, exactly as before.
+		if ( ! isset( $atts[ $key ] ) || '' === $atts[ $key ] ) {
+			return (int) get_the_ID();
+		}
+
+		$post_id = absint( $atts[ $key ] );
+
+		return self::isPublicReviewTarget( $post_id ) ? $post_id : 0;
+	}
+
+	/**
+	 * Whether a resolved source post differs from the post being rendered.
+	 *
+	 * Used to decide whether cross-page plumbing (explicit post id handed to
+	 * templates, data attribute for the AJAX layer) is needed at all, so the
+	 * same-page path keeps its existing markup.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $source_post_id Resolved source post ID.
+	 * @return bool
+	 */
+	public static function isCrossPageSource( $source_post_id ) {
+		$source_post_id = absint( $source_post_id );
+
+		return $source_post_id && $source_post_id !== (int) get_the_ID();
+	}
+
+	/**
 	 * Calculate and return the average rating for a post.
 	 *
 	 * @param int  $id                Post ID.
@@ -284,7 +380,16 @@ class ReviewFns {
 			}
 
 			// adjust avg rating with criteria name
-			if ( $multi_criteria = Functions::getCriteriaByPostType() ) {
+			//
+			// The labels must come from the post type the RATINGS belong to.
+			// Called without an argument, getCriteriaByPostType() falls back to
+			// get_post_type() — the post being rendered — so a cross-page summary
+			// would caption the source post's criteria values with the host
+			// page's criteria labels, and any index the host defines but the
+			// source has no data for would be shown as a fabricated 5/5. Passing
+			// $p_id's type is a no-op for same-page rendering, where the two are
+			// the same thing.
+			if ( $multi_criteria = Functions::getCriteriaByPostType( get_post_type( $p_id ) ) ) {
 				foreach ( $multi_criteria as $criteria_key => $value ) :
 					$criteria_name_avg[ $criteria_key ]['title'] = $value;
 					if ( isset( $criteria_avg[ $criteria_key ] ) ) {
@@ -418,6 +523,39 @@ class ReviewFns {
 	}
 
 	/**
+	 * Read the Review → Misc settings group.
+	 *
+	 * The Misc subtab persists to `rtrs_review_misc_settings` (AdminSettings
+	 * derives sub-tab option names as `rtrs_{tab}_{subtab}_settings`), while
+	 * older installs hold the same values under the legacy `rtrs_misc_settings`
+	 * option. MigrationV3 copies legacy → canonical, but that copy sits behind
+	 * the `rtrs_migrations_3_completed` flag, so sites that completed the
+	 * migration before the copy was added never received it and still only have
+	 * the legacy option.
+	 *
+	 * Resolution is per-option, not per-key: once the canonical option exists it
+	 * is authoritative for every field. That matters because these fields are
+	 * documented as "Leave Empty For default Text" — a per-key fallback (as used
+	 * by {@see self::getMediaOption()}, whose numeric/list values have no
+	 * meaningful empty state) would resurrect a stale legacy label whenever an
+	 * admin deliberately cleared a field to restore the default.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return array Misc settings, or an empty array when neither option is set.
+	 */
+	public static function getMiscSettings() {
+		$current = get_option( 'rtrs_review_misc_settings', [] );
+		if ( is_array( $current ) && ! empty( $current ) ) {
+			return $current;
+		}
+
+		$legacy = get_option( 'rtrs_misc_settings', [] );
+
+		return is_array( $legacy ) ? $legacy : [];
+	}
+
+	/**
 	 * Whether non-logged-in (guest) visitors are allowed to upload review media.
 	 *
 	 * Controlled by the "Allow Guest Uploads" media setting. Disabled by default
@@ -444,6 +582,635 @@ class ReviewFns {
 	 */
 	public static function canUploadMedia() {
 		return is_user_logged_in() || self::isGuestUploadEnabled();
+	}
+
+	/**
+	 * Whether review media of a given type may be attached on a given post.
+	 *
+	 * SECURITY: the review save path previously accepted `rt_attachment` IDs
+	 * unconditionally, so a submitter could attach media even on post types
+	 * where the image/video field is switched off and even when the visitor is
+	 * not permitted to upload at all. That turned a disabled feature into an
+	 * alternate route for referencing arbitrary Media Library objects.
+	 *
+	 * Only governs attachment IDs. External image/video URLs are unaffected —
+	 * they are never attachment references and can never be deleted.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int    $post_id Post the review belongs to.
+	 * @param string $type    Media type: `image` or `video`.
+	 * @return bool
+	 */
+	public static function canAttachReviewMedia( $post_id, $type = 'image' ) {
+		if ( ! self::canUploadMedia() ) {
+			return false;
+		}
+
+		$post_type = get_post_type( absint( $post_id ) );
+		if ( ! $post_type ) {
+			return false;
+		}
+
+		$p_meta = Functions::getMetaByPostType( $post_type );
+		$key    = 'video' === $type ? 'video_review' : 'image_review';
+
+		return isset( $p_meta[ $key ][0] ) && '1' === (string) $p_meta[ $key ][0];
+	}
+
+	/**
+	 * Cookie name holding the current guest's upload-ownership token.
+	 *
+	 * @since 1.0.0
+	 */
+	const GUEST_UPLOAD_COOKIE = 'rtrs_guest_upload_token';
+
+	/**
+	 * Attachment meta key holding the owning guest's upload token.
+	 *
+	 * @since 1.0.0
+	 */
+	const GUEST_OWNER_META = '_rtrs_guest_owner';
+
+	/**
+	 * Get (or issue) the opaque token identifying the current guest uploader.
+	 *
+	 * Guest review uploads are created with post_parent 0 and are never
+	 * re-parented, so "unattached" can never stand in for "yours". Each guest
+	 * gets one random token in a cookie; every attachment they upload is stamped
+	 * with it, and deletion requires the two to match. This binds a guest
+	 * deletion to the guest who actually uploaded the file without introducing
+	 * accounts or sessions.
+	 *
+	 * The token is an ownership marker for pending uploads only — it is not an
+	 * authentication credential and grants nothing beyond deleting one's own
+	 * not-yet-attached review media.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param bool $issue Issue and set a new token when none is present.
+	 * @return string Token, or empty string when none exists and none was issued.
+	 */
+	public static function getGuestUploadToken( $issue = false ) {
+		if ( ! empty( $_COOKIE[ self::GUEST_UPLOAD_COOKIE ] ) ) {
+			// sanitize_key() lowercases, so tokens are issued lowercase below —
+			// otherwise the cookie read-back could never match the stored token.
+			$existing = sanitize_key( wp_unslash( $_COOKIE[ self::GUEST_UPLOAD_COOKIE ] ) );
+			$length   = strlen( $existing );
+			if ( $length >= 20 && $length <= 64 ) {
+				return $existing;
+			}
+		}
+
+		if ( ! $issue ) {
+			return '';
+		}
+
+		$token = strtolower( wp_generate_password( 32, false, false ) );
+
+		if ( ! headers_sent() ) {
+			setcookie(
+				self::GUEST_UPLOAD_COOKIE,
+				$token,
+				time() + DAY_IN_SECONDS,
+				COOKIEPATH ? COOKIEPATH : '/',
+				COOKIE_DOMAIN,
+				is_ssl(),
+				true
+			);
+		}
+
+		// Make it readable within this same request.
+		$_COOKIE[ self::GUEST_UPLOAD_COOKIE ] = $token;
+
+		return $token;
+	}
+
+	/**
+	 * Whether the current visitor owns a given guest review upload.
+	 *
+	 * Compares the caller's cookie token against the token stamped on the
+	 * attachment at upload time. Both must be present and identical.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $attachment_id Attachment to test.
+	 * @return bool
+	 */
+	public static function ownsGuestUpload( $attachment_id ) {
+		$attachment_id = absint( $attachment_id );
+		if ( ! $attachment_id ) {
+			return false;
+		}
+
+		$owner = (string) get_post_meta( $attachment_id, self::GUEST_OWNER_META, true );
+		$token = self::getGuestUploadToken();
+
+		if ( '' === $owner || '' === $token ) {
+			return false;
+		}
+
+		return hash_equals( $owner, $token );
+	}
+
+	/**
+	 * Attachment meta key binding a review upload to the exact review it belongs to.
+	 *
+	 * SECURITY: this binding — and only this binding — makes an attachment
+	 * eligible for destructive deletion by the plugin. `attach_type` alone marks
+	 * an object as plugin-created but says nothing about WHICH review owns it,
+	 * and `post_parent` is permanently 0 for every review upload, so neither can
+	 * stand in for ownership.
+	 *
+	 * @since 1.0.0
+	 */
+	const REVIEW_BINDING_META = '_rtrs_review_comment_id';
+
+	/**
+	 * Whether an ID refers to an attachment this plugin created for a review.
+	 *
+	 * Checks object identity (it really is an attachment) and plugin provenance
+	 * (`attach_type = review`, stamped by the upload handlers). This is an
+	 * origin test only — it deliberately says nothing about who owns the object.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $attachment_id Attachment to test.
+	 * @return bool
+	 */
+	public static function isReviewUpload( $attachment_id ) {
+		$attachment_id = absint( $attachment_id );
+		if ( ! $attachment_id ) {
+			return false;
+		}
+
+		if ( 'attachment' !== get_post_type( $attachment_id ) ) {
+			return false;
+		}
+
+		return 'review' === get_post_meta( $attachment_id, 'attach_type', true );
+	}
+
+	/**
+	 * The review a given attachment is bound to, or 0 when it is unbound.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $attachment_id Attachment to test.
+	 * @return int Comment ID, or 0.
+	 */
+	public static function getReviewAttachmentBinding( $attachment_id ) {
+		$attachment_id = absint( $attachment_id );
+		if ( ! $attachment_id ) {
+			return 0;
+		}
+
+		return absint( get_post_meta( $attachment_id, self::REVIEW_BINDING_META, true ) );
+	}
+
+	/**
+	 * Whether the current caller uploaded a given review attachment.
+	 *
+	 * Ownership is proven by the upload flow, never by knowing an ID:
+	 *
+	 *  - guests        the ownership token stamped at upload time must match the
+	 *                  token in the caller's cookie ({@see self::ownsGuestUpload()});
+	 *  - logged-in     the attachment's `post_author` must be the current user —
+	 *                  `wp_insert_attachment()` records the uploader there.
+	 *
+	 * A broad `current_user_can( 'edit_post', $attachment_id )` is deliberately
+	 * NOT accepted: it is true for every Media Library object an editor can
+	 * touch, which would let an unrelated library item — a featured image, the
+	 * site logo — become a plugin-owned, plugin-deletable review attachment.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $attachment_id Attachment to test.
+	 * @return bool
+	 */
+	public static function ownsReviewUpload( $attachment_id ) {
+		$attachment_id = absint( $attachment_id );
+		if ( ! self::isReviewUpload( $attachment_id ) ) {
+			return false;
+		}
+
+		// Review uploads are inserted with post_parent 0 and are never
+		// re-parented. A parented object is attached to something else — a post's
+		// featured image, media embedded in content — and must never be adopted.
+		// This is an ADDITIONAL guard, never the ownership test on its own:
+		// parent 0 is true of most of the Media Library.
+		if ( 0 !== (int) wp_get_post_parent_id( $attachment_id ) ) {
+			return false;
+		}
+
+		// A guest-uploaded object stays guest-owned even if the visitor has since
+		// logged in — the cookie token is the only evidence that exists for it.
+		if ( self::ownsGuestUpload( $attachment_id ) ) {
+			return true;
+		}
+
+		if ( ! is_user_logged_in() ) {
+			return false;
+		}
+
+		$author = absint( get_post_field( 'post_author', $attachment_id ) );
+
+		return $author > 0 && $author === get_current_user_id();
+	}
+
+	/**
+	 * Whether the plugin may permanently delete a given attachment.
+	 *
+	 * Deliberately far stricter than the test for merely *referencing* an
+	 * attachment. All of the following must hold:
+	 *
+	 *  1. the ID is an integer-like value (never an external URL string);
+	 *  2. the object really is an attachment;
+	 *  3. the plugin created it for a review (`attach_type = review`);
+	 *  4. it is bound to the exact review being deleted.
+	 *
+	 * Everything failing any step survives: unrelated Media Library items,
+	 * featured images, the site logo, admin-picked media, legacy uploads that
+	 * predate the binding, and attachments owned by a different review.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param mixed $attachment_id Candidate value taken from review metadata.
+	 * @param int   $comment_id    Review currently being deleted.
+	 * @return bool
+	 */
+	public static function canPluginDeleteAttachment( $attachment_id, $comment_id ) {
+		$comment_id = absint( $comment_id );
+		if ( ! $comment_id ) {
+			return false;
+		}
+
+		// External sources are stored as URL strings in the same array. Anything
+		// that is not a plain integer value is never a deletion candidate.
+		if ( ! is_int( $attachment_id ) && ! ( is_string( $attachment_id ) && ctype_digit( $attachment_id ) ) ) {
+			return false;
+		}
+
+		$attachment_id = absint( $attachment_id );
+		if ( ! self::isReviewUpload( $attachment_id ) ) {
+			return false;
+		}
+
+		// Never destroy something another object depends on. Review uploads stay
+		// at post_parent 0 for their whole life, so a parented object here has
+		// been adopted elsewhere (featured image, embedded media) and is out of
+		// bounds regardless of what the review metadata claims.
+		if ( 0 !== (int) wp_get_post_parent_id( $attachment_id ) ) {
+			return false;
+		}
+
+		return self::getReviewAttachmentBinding( $attachment_id ) === $comment_id;
+	}
+
+	/**
+	 * Read the attachment IDs already stored on a review.
+	 *
+	 * Used to build the "preserve" set when a review is edited: values the review
+	 * already references stay referenceable for backwards compatibility, even
+	 * when they could not be newly accepted today. Preservation grants NO
+	 * deletion ownership — see {@see self::canPluginDeleteAttachment()}.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param mixed  $stored Existing `rt_attachment` meta value.
+	 * @param string $key    Sub-key to read (`imgs` or `videos`).
+	 * @return array Raw stored values, untouched.
+	 */
+	public static function getStoredAttachmentValues( $stored, $key ) {
+		if ( ! is_array( $stored ) || ! isset( $stored[ $key ] ) || ! is_array( $stored[ $key ] ) ) {
+			return [];
+		}
+
+		return array_values( $stored[ $key ] );
+	}
+
+	/**
+	 * Normalise raw submitted attachment values into a clean list of integers.
+	 *
+	 * Shape only — this makes NO authorization decision and must never be used
+	 * as one. Its job is to stop raw, untyped request data from travelling any
+	 * further than it has to: the payload crosses the `rtrs_review_attachment_data`
+	 * filter into extension code (Pro), so what leaves this file is a plain
+	 * `int[]` rather than whatever the client sent.
+	 *
+	 * Tolerates every malformed shape without erroring — scalars, null, objects
+	 * and nested arrays all normalise to an empty list or are skipped.
+	 * Authorization happens afterwards in
+	 * {@see self::sanitizeReviewAttachmentIds()}.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param mixed $raw Raw submitted value.
+	 * @return int[] Positive integers, de-duplicated, order preserved.
+	 */
+	public static function normalizeSubmittedAttachmentIds( $raw ) {
+		if ( ! is_array( $raw ) ) {
+			return [];
+		}
+
+		$out = [];
+		foreach ( $raw as $value ) {
+			if ( ! is_scalar( $value ) ) {
+				continue;
+			}
+
+			$id = absint( $value );
+			if ( $id && ! in_array( $id, $out, true ) ) {
+				$out[] = $id;
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Read a scalar request key safely.
+	 *
+	 * `sanitize_key()` calls `strtolower()`, which raises a TypeError on an
+	 * array. Its own `is_scalar()` guard only arrived in a WordPress newer than
+	 * this plugin's declared minimum, so submitting `rt_image_source[]=self`
+	 * would otherwise be an unauthenticated fatal. Guard it here rather than
+	 * relying on the host's WordPress version.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param mixed $value Raw request value.
+	 * @return string Sanitised key, or an empty string when not scalar.
+	 */
+	public static function sanitizeRequestKey( $value ) {
+		if ( ! is_scalar( $value ) ) {
+			return '';
+		}
+
+		return sanitize_key( wp_unslash( $value ) );
+	}
+
+	/**
+	 * Validate submitted review attachment IDs.
+	 *
+	 * The single entry point shared by review creation, review editing and the
+	 * Pro video field, so one rule governs every write into `rt_attachment`.
+	 *
+	 * Returns two lists because referencing and owning are separate decisions:
+	 *
+	 *  - `ids`      what may be stored on the review;
+	 *  - `bindable` the subset the caller genuinely uploaded, which may be bound
+	 *               to the review and therefore become plugin-deletable.
+	 *
+	 * An ID is accepted when EITHER it passes a fresh ownership check (and is not
+	 * already claimed by a different review), OR it is already referenced by this
+	 * review. The second branch is backwards compatibility only: legacy uploads
+	 * that predate the provenance metadata and existing Media Library items an
+	 * administrator picked keep working, but land in `ids` and never in
+	 * `bindable`, so the plugin will never delete them.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param mixed $raw  Raw submitted value. Any type — scalars, null and
+	 *                    malformed structures are handled without error.
+	 * @param array $args {
+	 *     Optional context.
+	 *
+	 *     @type int   $comment_id Review being written to. 0 when unknown.
+	 *     @type array $preserve   Values the review already references.
+	 *     @type bool  $allowed    Whether this media type may be attached at all.
+	 *                             False makes the method return nothing, so a
+	 *                             disabled upload feature cannot be used as an
+	 *                             alternate way in. Default true.
+	 * }
+	 * @return array {
+	 *     @type int[] $ids      Attachment IDs safe to store.
+	 *     @type int[] $bindable Subset that may be bound to the review.
+	 * }
+	 */
+	public static function sanitizeReviewAttachmentIds( $raw, array $args = [] ) {
+		$empty = [
+			'ids'      => [],
+			'bindable' => [],
+		];
+
+		$args = wp_parse_args(
+			$args,
+			[
+				'comment_id' => 0,
+				'preserve'   => [],
+				'allowed'    => true,
+			]
+		);
+
+		if ( ! $args['allowed'] ) {
+			return $empty;
+		}
+
+		// Never hand a scalar, null or object to an array function. Submitting
+		// `rt_attachment[imgs]=1` used to reach array_map() and fatal the
+		// request — reachable by any anonymous visitor.
+		if ( ! is_array( $raw ) ) {
+			return $empty;
+		}
+
+		$comment_id = absint( $args['comment_id'] );
+
+		// Values already on the review, normalised for comparison.
+		$preserve = [];
+		foreach ( (array) $args['preserve'] as $existing ) {
+			if ( is_int( $existing ) || ( is_string( $existing ) && ctype_digit( $existing ) ) ) {
+				$preserve[] = absint( $existing );
+			}
+		}
+
+		$ids      = [];
+		$bindable = [];
+
+		foreach ( $raw as $value ) {
+			// Nested arrays / objects are malformed input, not IDs.
+			if ( is_array( $value ) || is_object( $value ) ) {
+				continue;
+			}
+
+			$attachment_id = absint( $value );
+			if ( ! $attachment_id || in_array( $attachment_id, $ids, true ) ) {
+				continue;
+			}
+
+			$bound_to = self::getReviewAttachmentBinding( $attachment_id );
+
+			if ( $bound_to && $bound_to === $comment_id ) {
+				// Already owned by this very review — nothing to re-decide.
+				$ids[] = $attachment_id;
+				continue;
+			}
+
+			if ( $bound_to ) {
+				// Claimed by a different review (or by an unknown one, when the
+				// target review is not yet known). Never re-bindable; keepable
+				// only if this review already referenced it.
+				if ( in_array( $attachment_id, $preserve, true ) ) {
+					$ids[] = $attachment_id;
+				}
+				continue;
+			}
+
+			if ( self::ownsReviewUpload( $attachment_id ) ) {
+				$ids[]      = $attachment_id;
+				$bindable[] = $attachment_id;
+				continue;
+			}
+
+			// Backwards compatibility: keep what the review already shows, but
+			// grant it no ownership. Legacy uploads that predate the provenance
+			// metadata and Media Library items an administrator picked land
+			// here — referenceable, never deletable.
+			if ( in_array( $attachment_id, $preserve, true ) ) {
+				$ids[] = $attachment_id;
+			}
+		}
+
+		return [
+			'ids'      => $ids,
+			'bindable' => $bindable,
+		];
+	}
+
+	/**
+	 * Authoritative validation of a complete `rt_attachment` payload.
+	 *
+	 * Runs AFTER `rtrs_review_attachment_data`, so every ID that reaches review
+	 * metadata is validated by the free plugin no matter which extension put it
+	 * there. Pro validates its own video IDs as well; this pass means a stale or
+	 * missing extension can never widen the boundary.
+	 *
+	 * External sources hold URL strings rather than IDs and are passed through
+	 * untouched — they are sanitised at the point they are accepted and can never
+	 * reach attachment deletion.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array $attachments Attachment payload about to be stored.
+	 * @param array $args {
+	 *     Context.
+	 *
+	 *     @type int   $comment_id    Review being written to.
+	 *     @type mixed $preserve      Existing `rt_attachment` meta, for edits.
+	 *     @type bool  $image_allowed Whether image attachments may be stored.
+	 *     @type bool  $video_allowed Whether video attachments may be stored.
+	 * }
+	 * @return array {
+	 *     @type array $attachments Validated payload.
+	 *     @type int[] $bindable    IDs that may be bound to the review.
+	 * }
+	 */
+	public static function secureReviewAttachmentData( $attachments, array $args = [] ) {
+		if ( ! is_array( $attachments ) ) {
+			return [
+				'attachments' => [],
+				'bindable'    => [],
+			];
+		}
+
+		$args = wp_parse_args(
+			$args,
+			[
+				'comment_id'    => 0,
+				'preserve'      => [],
+				'image_allowed' => true,
+				'video_allowed' => true,
+			]
+		);
+
+		$bindable = [];
+
+		$media = [
+			'imgs'   => [ 'source' => 'image_source', 'allowed' => (bool) $args['image_allowed'] ],
+			'videos' => [ 'source' => 'video_source', 'allowed' => (bool) $args['video_allowed'] ],
+		];
+
+		foreach ( $media as $key => $spec ) {
+			if ( ! isset( $attachments[ $key ] ) ) {
+				continue;
+			}
+
+			// External entries are URLs, not attachment IDs. Leave them alone.
+			if ( isset( $attachments[ $spec['source'] ] ) && 'external' === $attachments[ $spec['source'] ] ) {
+				continue;
+			}
+
+			$result = self::sanitizeReviewAttachmentIds(
+				$attachments[ $key ],
+				[
+					'comment_id' => $args['comment_id'],
+					'preserve'   => self::getStoredAttachmentValues( $args['preserve'], $key ),
+					'allowed'    => $spec['allowed'],
+				]
+			);
+
+			if ( $result['ids'] ) {
+				$attachments[ $key ] = $result['ids'];
+				$bindable            = array_merge( $bindable, $result['bindable'] );
+			} else {
+				// Nothing survived validation — store nothing, matching the
+				// "only persist what is real" behaviour of the original code.
+				unset( $attachments[ $key ], $attachments[ $spec['source'] ] );
+			}
+		}
+
+		return [
+			'attachments' => $attachments,
+			'bindable'    => array_values( array_unique( $bindable ) ),
+		];
+	}
+
+	/**
+	 * Bind validated review uploads to the review that owns them.
+	 *
+	 * Must be called only with IDs returned in the `bindable` list of
+	 * {@see self::sanitizeReviewAttachmentIds()} — binding is what authorises
+	 * later deletion, so it may never be applied to unvalidated input.
+	 *
+	 * An attachment already bound to a different review is skipped rather than
+	 * silently re-bound, so one review can never steal another's media.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array $attachment_ids Validated attachment IDs.
+	 * @param int   $comment_id     Review to bind them to.
+	 * @return void
+	 */
+	public static function bindReviewAttachments( $attachment_ids, $comment_id ) {
+		$comment_id = absint( $comment_id );
+		if ( ! $comment_id || ! is_array( $attachment_ids ) ) {
+			return;
+		}
+
+		foreach ( $attachment_ids as $attachment_id ) {
+			$attachment_id = absint( $attachment_id );
+			if ( ! $attachment_id || ! self::isReviewUpload( $attachment_id ) ) {
+				continue;
+			}
+
+			// Re-prove ownership here rather than trusting the caller to have
+			// passed a validated list. Binding is the ONLY grant of deletion
+			// authority, so the grant must be self-validating: a future caller
+			// handing this method an unvalidated list must not be able to make
+			// an attachment it does not own plugin-deletable.
+			if ( ! self::ownsReviewUpload( $attachment_id ) ) {
+				continue;
+			}
+
+			$bound_to = self::getReviewAttachmentBinding( $attachment_id );
+			if ( $bound_to && $bound_to !== $comment_id ) {
+				continue;
+			}
+
+			if ( $bound_to !== $comment_id ) {
+				update_post_meta( $attachment_id, self::REVIEW_BINDING_META, $comment_id );
+			}
+		}
 	}
 
 	/**

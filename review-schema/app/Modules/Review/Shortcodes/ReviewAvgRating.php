@@ -24,7 +24,15 @@ class ReviewAvgRating {
 			],
 			$atts
 		);
-		$post_id   = $sc_meta['post_id'] ?? get_the_ID();
+		// An explicitly supplied post_id must be publicly viewable. Without this
+		// the rating of a draft, private or trashed post was readable by any
+		// visitor who could guess an ID. Omitting the attribute keeps the
+		// original unvalidated current-post behaviour, so post previews still
+		// show their own rating.
+		$post_id   = ReviewFns::resolveSourcePostId( $atts );
+		if ( ! $post_id ) {
+			return;
+		}
 		$no_rating = $sc_meta['hide_for_no_rating'] ?? 'show';
 		// Get the average ratings for the specified post.
 
@@ -50,7 +58,11 @@ class ReviewAvgRating {
 			],
 			$atts
 		);
-		$post_id   = $sc_meta['post_id'] ?? get_the_ID();
+		// See star_output() — an explicit target must be publicly viewable.
+		$post_id   = ReviewFns::resolveSourcePostId( $atts );
+		if ( ! $post_id ) {
+			return;
+		}
 		$no_rating = $sc_meta['hide_for_no_rating'] ?? 'show';
 		// Get the average ratings for the specified post.
 		$avg_rating = ReviewFns::getAvgRatings( $post_id, true );

@@ -15,11 +15,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+// Cross-page display: ShortcodesInit::review_summary() passes the post whose
+// reviews are being summarised. A theme override predating this key simply does
+// not receive it and falls back to the current post — the original behaviour.
+$rtrs_summary_post_id = ! empty( $post_id ) ? absint( $post_id ) : get_the_ID();
+
 ?>
 
 <div class="rtrs-summary-2">
 	<div class="rtrs-rating-summary">
-		<?php if ( $rtrs_avg_rating = ReviewFns::getAvgRatings( get_the_ID(), true ) ) { ?>
+		<?php if ( $rtrs_avg_rating = ReviewFns::getAvgRatings( $rtrs_summary_post_id, true ) ) { ?>
 		<div class="rtrs-rating-item">
 			<div class="rtrs-circle">
 				<div class="rtrs-circle-bar">
@@ -46,7 +51,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<div class="rtrs-rating-item">
 			<ul class="rtrs-rating-category">
 				<?php
-				foreach ( ReviewFns::getCriteriaAvgRatings( get_the_ID() ) as $rtrs_value ) {
+				foreach ( ReviewFns::getCriteriaAvgRatings( $rtrs_summary_post_id ) as $rtrs_value ) {
 					if ( ! $rtrs_value['avg'] ) {
 						continue;
 					}

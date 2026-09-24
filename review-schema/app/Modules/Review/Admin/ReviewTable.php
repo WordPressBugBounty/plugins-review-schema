@@ -730,27 +730,110 @@ class ReviewTable extends \WP_List_Table {
 	}
 
 	/**
+	 * Permanently delete the media a review actually owns.
+	 *
+	 * SECURITY: this is the plugin's most destructive action and the previous
+	 * implementation trusted `rt_attachment` outright — it looped over whatever
+	 * IDs the metadata contained and passed each straight to
+	 * wp_delete_attachment(). Because those IDs originate in the review form,
+	 * an unauthenticated submitter could plant any existing Media Library ID and
+	 * have an administrator irreversibly destroy it by deleting the review.
+	 *
+	 * Referencing an attachment and owning it are separate facts. Deletion
+	 * therefore proves ownership from scratch for every candidate rather than
+	 * inferring it from presence in the metadata:
+	 *
+	 *   - the value is an integer, never an external URL string;
+	 *   - the object really is an attachment;
+	 *   - the plugin created it for a review (`attach_type = review`);
+	 *   - it is bound to THIS review (`_rtrs_review_comment_id`).
+	 *
+	 * Anything failing any check is skipped, so unrelated media, featured
+	 * images, the site logo, admin-picked Media Library items, legacy uploads
+	 * that predate the binding, and another review's attachments all survive.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $comment_id Review being permanently deleted.
+	 * @return void
+	 */
+	protected function delete_review_attachments( $comment_id ) {
+		$comment_id = absint( $comment_id );
+		if ( ! $comment_id ) {
+			return;
+		}
+
+		$get_attachment = get_comment_meta( $comment_id, 'rt_attachment', true );
+		if ( ! is_array( $get_attachment ) ) {
+			return;
+		}
+
+		$candidates = [];
+		foreach ( [ 'imgs', 'videos' ] as $key ) {
+			if ( isset( $get_attachment[ $key ] ) && is_array( $get_attachment[ $key ] ) ) {
+				$candidates = array_merge( $candidates, array_values( $get_attachment[ $key ] ) );
+			}
+		}
+
+		$deleted_ids = [];
+		foreach ( $candidates as $attachment_id ) {
+			if ( ! ReviewFns::canPluginDeleteAttachment( $attachment_id, $comment_id ) ) {
+				continue;
+			}
+
+			// Deduplicate so one attachment referenced twice (for example in both
+			// imgs and videos) is not passed to deletion more than once.
+			$attachment_id = absint( $attachment_id );
+			if ( in_array( $attachment_id, $deleted_ids, true ) ) {
+				continue;
+			}
+
+			$deleted_ids[] = $attachment_id;
+			wp_delete_attachment( $attachment_id );
+		}
+	}
+
+	/**
 	 * Process Bulk Action
 	 *
 	 * @return void
 	 */
 	public function process_bulk_action() {
 
-		// security check!
-		if ( isset( $_POST['_wpnonce'] ) && ! empty( $_POST['_wpnonce'] ) ) {
-			$nonce  = sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) );// filter_input( INPUT_POST, '_wpnonce', FILTER_SANITIZE_STRING );
-			$action = 'bulk-' . $this->_args['plural'];
-
-			if ( ! wp_verify_nonce( $nonce, $action ) ) {
-				wp_die( esc_html__( 'Action failed. Please refresh the page and retry.', 'review-schema' ) );
-			}
-		}
-
 		$doaction = $this->current_action();
 		if ( $doaction ) {
-			if ( ! isset( $_REQUEST['delete_reviews'] ) ) {
+			// A scalar `delete_reviews` would fatal in array_map() below. Nothing
+			// is mutated on this path, so a malformed list is simply a no-op.
+			if ( ! isset( $_REQUEST['delete_reviews'] ) || ! is_array( $_REQUEST['delete_reviews'] ) ) {
 				return;
 			}
+
+			// SECURITY (CSRF): verify unconditionally, now that a bulk action is
+			// certain to run.
+			//
+			// The previous guard only verified when `$_POST['_wpnonce']` was
+			// present, so omitting the nonce skipped verification entirely while
+			// supplying a wrong one was correctly rejected — the check was
+			// inverted. It also read `$_POST`, but the action comes from
+			// `current_action()` and the IDs from `$_REQUEST['delete_reviews']`,
+			// both of which accept GET. A logged-in administrator could
+			// therefore be made to run any bulk action — approve, unapprove,
+			// spam, unspam, trash, untrash or delete — simply by following a
+			// crafted link, with no nonce at all.
+			//
+			// check_admin_referer() reads the nonce from `$_REQUEST`, which is
+			// what makes it match the GET/POST flow above; a `$_POST`-only check
+			// cannot close the GET path.
+			//
+			// Note the name is misleading: with a named action the referer plays
+			// no part — core only falls back to a referer comparison when the
+			// action is -1. The nonce is the whole control here.
+			//
+			// It is deliberately NOT a substitute for authorization — the
+			// per-comment `current_user_can( 'edit_comment' )` check below
+			// remains the authorization boundary.
+			check_admin_referer( 'bulk-' . $this->_args['plural'] );
+
 			$comment_ids = array_map( 'absint', $_REQUEST['delete_reviews'] );
 
 			$approved = $unapproved = $spammed = $unspammed = $trashed = $untrashed = $deleted = 0;
@@ -796,22 +879,7 @@ class ReviewTable extends \WP_List_Table {
 						break;
 
 					case 'delete':
-						if ( $get_attachment = get_comment_meta( $comment_id, 'rt_attachment', true ) ) {
-							if ( isset( $get_attachment['imgs'] ) ) {
-								foreach ( $get_attachment['imgs'] as $attachment_id ) {
-									wp_delete_attachment( $attachment_id );
-								}
-							}
-
-							if ( isset( $get_attachment['videos'] ) ) {
-								foreach ( $get_attachment['videos'] as $attachment_id ) {
-									$self_video = ( isset( $get_attachment['video_source'] ) && $get_attachment['video_source'] == 'self' );
-									if ( $self_video ) {
-										wp_delete_attachment( $attachment_id );
-									}
-								}
-							}
-						}
+						$this->delete_review_attachments( $comment_id );
 
 						wp_delete_comment( $comment_id );
 						$deleted++;

@@ -13,6 +13,7 @@
 namespace Rtrs\AI;
 
 use Rtrs\Helpers\Functions;
+use Rtrs\Modules\Schema\Helpers\SchemaFns;
 use Rtrs\Modules\Schema\Models\Schema;
 
 defined( 'ABSPATH' ) || exit;
@@ -69,6 +70,10 @@ class SchemaRenderer {
 		// Merge content + global into a single @graph.
 		$schemas = array_merge( $content_schemas, $global_schemas );
 		$schemas = apply_filters( 'rtrs_ai_schema_before_render', $schemas, $post_id );
+
+		// Last gate before encoding: Google rejects negative ratings outright, and
+		// AI-generated ratings are not guaranteed to be in range.
+		$schemas = SchemaFns::normalize_rating_values( $schemas );
 
 		$graph = [
 			'@context' => 'https://schema.org',

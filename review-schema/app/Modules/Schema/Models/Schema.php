@@ -363,7 +363,9 @@ class Schema {
 		$schema_graph_list[] = $this->generate_breadcrumb_schema( $post_id );
 		$schema_graph_list   = apply_filters( 'rtrs_schema_graph_data', $schema_graph_list, $post_id );
 		if ( ! empty( $schema_graph_list ) ) {
-			$schemaData['@graph'] = $schema_graph_list;
+			// Last gate before encoding: Google rejects negative ratings outright,
+			// so drop them here rather than trusting every builder and data source.
+			$schemaData['@graph'] = SchemaFns::normalize_rating_values( $schema_graph_list );
 
 			return $this->getJsonEncode( $schemaData );
 		}

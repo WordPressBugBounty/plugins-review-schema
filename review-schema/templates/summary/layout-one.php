@@ -15,9 +15,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+// Cross-page display: ShortcodesInit::review_summary() passes the post whose
+// reviews are being summarised. A theme override predating this key simply does
+// not receive it and falls back to the current post — the original behaviour.
+$rtrs_summary_post_id = ! empty( $post_id ) ? absint( $post_id ) : get_the_ID();
+
 ?>
 <div class="rtrs-summary"> 
-	<?php if ( $rtrs_avg_rating = ReviewFns::getAvgRatings( get_the_ID(), true ) ) { ?>
+	<?php if ( $rtrs_avg_rating = ReviewFns::getAvgRatings( $rtrs_summary_post_id, true ) ) { ?>
 	<div class="rtrs-summary-box">
 		<div class="rtrs-rating-box">
 			<div class="rtrs-rating-number">
@@ -52,7 +57,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 			<div class="rtrs-recomnded-content">
 				<span class="rtrs-recomnded-number"> 
 					<?php
-						$rtrs_total_recommended = ReviewFns::getTotalRecommendation( get_the_ID() );
+						$rtrs_total_recommended = ReviewFns::getTotalRecommendation( $rtrs_summary_post_id );
 						printf(
 							/* translators: %s: number of users who recommended this item */
 							wp_kses( _n( '<span>%s</span>User', '<span>%s</span>Users', $rtrs_total_recommended, 'review-schema' ), [ 'span' => [] ] ),
@@ -72,7 +77,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<div class="rtrs-summary-box">
 		<div class="rtrs-progress-wrap">
 			<?php
-			foreach ( ReviewFns::getCriteriaAvgRatings( get_the_ID() ) as $rtrs_value ) {
+			foreach ( ReviewFns::getCriteriaAvgRatings( $rtrs_summary_post_id ) as $rtrs_value ) {
 				if ( ! $rtrs_value['avg'] ) {
 					continue;
 				}

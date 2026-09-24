@@ -14,7 +14,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Review Summary Elementor widget.
  *
- * Displays the review summary (rating, stars, progress bars) for the current post.
+ * Displays the review summary (rating, stars, progress bars) for the current
+ * post, or for another post set via the Review Source Post ID control.
  */
 class ReviewSummary extends WidgetBase {
 
@@ -53,7 +54,7 @@ class ReviewSummary extends WidgetBase {
 	 * @return void
 	 */
 	protected function register_controls() {
-		$this->register_content_controls();
+		$this->register_content_controls( true );
 		$this->register_style_controls();
 	}
 
@@ -84,13 +85,21 @@ class ReviewSummary extends WidgetBase {
 	 * @return void
 	 */
 	protected function render() {
-		if ( ! $this->check_review_support() ) {
+		$settings = $this->get_settings_for_display();
+		$atts     = [];
+
+		// Empty → current post. Set → that post's reviews. See ReviewList.
+		if ( ! empty( $settings['post_id'] ) ) {
+			$atts['post_id'] = absint( $settings['post_id'] );
+		}
+
+		if ( ! $this->check_review_support( $atts['post_id'] ?? 0 ) ) {
 			return;
 		}
 
 		$this->enqueue_review_assets();
 
-		$output = ShortcodesInit::review_summary();
+		$output = ShortcodesInit::review_summary( $atts );
 
 		if ( empty( $output ) && \Elementor\Plugin::$instance->editor->is_edit_mode() ) {
 			printf(

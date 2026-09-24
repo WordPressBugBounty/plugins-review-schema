@@ -1583,6 +1583,7 @@ class SchemaMeta {
 				[
 					'name'  => 'aggregate_ratingCount',
 					'type'  => 'float',
+					'min'   => 0,
 					'label' => esc_html__( 'Rating Count', 'review-schema' ),
 					'desc'  => esc_html__( 'A numerical quality rating for the item.', 'review-schema' ),
 				],
@@ -2985,6 +2986,7 @@ class SchemaMeta {
 				[
 					'name'  => 'aggregate_ratingCount',
 					'type'  => 'float',
+					'min'   => 0,
 					'label' => esc_html__( 'Rating Count', 'review-schema' ),
 					'desc'  => esc_html__( 'A numerical quality rating for the item.', 'review-schema' ),
 				],

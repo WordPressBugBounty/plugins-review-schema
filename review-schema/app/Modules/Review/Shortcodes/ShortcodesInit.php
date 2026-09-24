@@ -4,6 +4,7 @@ namespace Rtrs\Modules\Review\Shortcodes;
 
 use Rtrs\Helpers\Functions;
 use Rtrs\Modules\Review\Helpers\ReviewFns;
+use Rtrs\Modules\Review\Scripts\ReviewScriptLoader;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -90,10 +91,46 @@ class ShortcodesInit {
 	 * @return string
 	 */
 	public static function review_list( $atts ) {
-		$p_meta                 = Functions::getMetaByPostType( get_post_type() );
-		$total_rating           = ReviewFns::getTotalRatings( get_the_ID() );
-		$total_forbidden_review = ReviewFns::getTotalGDPRForbiddenReview( get_the_ID() );
+		// Cross-page display: `post_id` names the post the reviews belong to.
+		// Omitted → the current post, exactly as before. Supplied but not
+		// publicly viewable → 0, and we render nothing.
+		$source_post_id = ReviewFns::resolveSourcePostId( $atts );
+		if ( ! $source_post_id ) {
+			return '';
+		}
+		$is_cross_page = ReviewFns::isCrossPageSource( $source_post_id );
+
+		// Configuration follows the data: with an explicit source the layout,
+		// filters and pagination come from the SOURCE post's type, not the host
+		// page's, so the reviews render in the context they were authored for.
+		$p_meta                 = Functions::getMetaByPostType( get_post_type( $source_post_id ) );
+		$total_rating           = ReviewFns::getTotalRatings( $source_post_id );
+		$total_forbidden_review = ReviewFns::getTotalGDPRForbiddenReview( $source_post_id );
+
+		// ReviewFns::comment_list() reads this global to resolve the review
+		// layout from the owning post's type — the same mechanism the AJAX
+		// handlers already use when rendering reviews away from their post.
+		global $rtrs_post_id;
+		$rtrs_post_id_previous = $rtrs_post_id;
+		if ( $is_cross_page ) {
+			$rtrs_post_id = $source_post_id;
+
+			// The script loader only enqueues on a singular view whose own post
+			// type has reviews enabled, which a host page generally is not — so
+			// sort/filter/pagination would render with no JS behind them.
+			ReviewScriptLoader::enqueue_frontend_assets( $p_meta );
+		}
+
 		ob_start();
+		// Only cross-page instances get the wrapper. Same-page output keeps its
+		// existing markup, so themes, existing CSS and the current JS selectors
+		// are untouched on every site that does not use `post_id`.
+		if ( $is_cross_page ) {
+			printf(
+				'<div class="rtrs-review-list-wrap" data-rtrs-source="%d">',
+				esc_attr( $source_post_id )
+			);
+		}
 		if ( $total_rating ) {
 			?>
 		<div class="rtrs-sorting-bar">
@@ -106,7 +143,7 @@ class ShortcodesInit {
 						$total_rating
 					)
 				);
-				echo wp_kses_post( apply_filters( 'rtrs_review_sorting_title', $review_title, $total_rating, get_the_ID() ) );
+				echo wp_kses_post( apply_filters( 'rtrs_review_sorting_title', $review_title, $total_rating, $source_post_id ) );
 				?>
 			</h3>
 			<div class="rtrs-sorting-select">
@@ -156,10 +193,10 @@ class ShortcodesInit {
 	<div class="rtrs-review-box">
 			<ul class="rtrs-review-list">
 				<?php
-				do_action( 'rtrs_before_review_comments_list', $p_meta, get_the_ID() );
+				do_action( 'rtrs_before_review_comments_list', $p_meta, $source_post_id );
 				$per_page = (int) get_option( 'comments_per_page', 10 );
 				$args     = [
-					'post_id' => get_the_ID(),
+					'post_id' => $source_post_id,
 					'type'    => 'review',
 					'status'  => 'approve',
 					'number'  => $per_page,
@@ -186,7 +223,7 @@ class ShortcodesInit {
 					$total_forbidden_review
 				)
 			);
-			echo wp_kses_post( apply_filters( 'rtrs_gdpr_consent_review_title', $gdpr_consent_title, $total_forbidden_review, get_the_ID() ) );
+			echo wp_kses_post( apply_filters( 'rtrs_gdpr_consent_review_title', $gdpr_consent_title, $total_forbidden_review, $source_post_id ) );
 			?>
 		</h3>
 		<?php } ?>
@@ -217,6 +254,15 @@ class ShortcodesInit {
 			<div class="rtrs-paginate rtrs-paginate-onscroll" data-current_page="1" data-max="<?php echo esc_attr( $max_pages ); ?>"></div>
 		<?php } ?>
 		<?php
+		if ( $is_cross_page ) {
+			echo '</div>';
+		}
+
+		// Restore whatever the global held. A shortcode must not leak its source
+		// post into markup rendered after it — including a second review list on
+		// the same page pointing somewhere else.
+		$rtrs_post_id = $rtrs_post_id_previous;
+
 		return ob_get_clean();
 	}
 	/**
@@ -276,20 +322,26 @@ class ShortcodesInit {
 	/**
 	 * Review summary shortcode output.
 	 *
+	 * @param array $atts Attributes. `post_id` optionally names the post whose
+	 *                    reviews should be summarised; omitted → current post.
+	 *
 	 * @return string
 	 */
-	public static function review_summary() {
-		$post_id = get_the_ID();
+	public static function review_summary( $atts = [] ) {
+		// Cross-page display. Omitted → current post (unchanged behaviour);
+		// supplied but not publicly viewable → 0, render nothing.
+		$post_id = ReviewFns::resolveSourcePostId( $atts );
 		// Shortcode can run during save / preview.
 		if ( ! $post_id ) {
 			return '';
 		}
+		// No reviews → no output. getTotalRatings() counts approved review-type
+		// comments directly; get_comments_number() must NOT be used here — it is
+		// a public filterable API and themes routinely rewrite it to count only
+		// the native 'comment' type (Divi's et_comment_count() does exactly
+		// that), which reports 0 for review comments and blanks the summary.
 		$total_rating = ReviewFns::getTotalRatings( $post_id );
 		if ( ! $total_rating ) {
-			return '';
-		}
-		// No reviews → no output.
-		if ( get_comments_number( $post_id ) === 0 ) {
 			return '';
 		}
 		$get_post_type = get_post_type( $post_id );
@@ -301,6 +353,10 @@ class ShortcodesInit {
 		if ( $s_affiliate && $s_layout ) {
 			$layout = $s_layout;
 		}
+		if ( ReviewFns::isCrossPageSource( $post_id ) ) {
+			ReviewScriptLoader::enqueue_frontend_assets( $p_meta );
+		}
+
 		ob_start();
 		?>
 		<div id="comments" class="rtrs-review-wrap reviews_tab <?php echo esc_attr( $parent_class ); ?> rtrs-review-post-type-<?php echo esc_attr( $get_post_type ); ?> rtrs-review-sc-<?php echo esc_attr( $p_meta['sc_id'] ?? '' ); ?>" >
@@ -310,6 +366,11 @@ class ShortcodesInit {
 				[
 					'total_rating' => $total_rating,
 					'p_meta'       => $p_meta,
+					// Source post for the layout to read its ratings from. A
+					// theme override predating this key simply won't see it and
+					// falls back to get_the_ID(), i.e. the pre-existing
+					// same-page behaviour.
+					'post_id'      => $post_id,
 				]
 			);
 			?>

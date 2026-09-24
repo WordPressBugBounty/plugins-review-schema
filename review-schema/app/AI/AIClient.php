@@ -417,10 +417,11 @@ class AIClient {
 	 * @return array|\WP_Error Parsed JSON response or WP_Error.
 	 */
 	private function call_gemini( $system_prompt, $user_prompt ) {
+		// The key goes in a header, never the URL: request URLs surface in
+		// Query Monitor, server access logs and error messages.
 		$url = sprintf(
-			'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s',
-			rawurlencode( $this->model ),
-			rawurlencode( $this->api_key )
+			'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent',
+			rawurlencode( $this->model )
 		);
 
 		$response = wp_remote_post(
@@ -428,7 +429,8 @@ class AIClient {
 			[
 				'timeout' => $this->timeout,
 				'headers' => [
-					'Content-Type' => 'application/json',
+					'Content-Type'   => 'application/json',
+					'x-goog-api-key' => $this->api_key,
 				],
 				'body'    => wp_json_encode(
 					[

@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv3.
 msgid ""
 msgstr ""
-"Project-Id-Version: SchemaEngine AI – AI Schema Markup, Reviews & Rich Snippets for SEO 3.1.0\n"
+"Project-Id-Version: SchemaEngine AI – AI Schema Markup, Reviews & Rich Snippets for SEO 3.1.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/review-schema\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-09-16T06:20:22+00:00\n"
+"POT-Creation-Date: 2026-09-24T10:30:24+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: review-schema\n"
@@ -79,7 +79,7 @@ msgstr ""
 
 #: app/AI/AIClient.php:355
 #: app/AI/AIClient.php:395
-#: app/AI/AIClient.php:484
+#: app/AI/AIClient.php:486
 msgid "AI response was truncated. Increase Max Tokens in the AI settings, or try a simpler schema type."
 msgstr ""
 
@@ -88,596 +88,609 @@ msgid "AI returned an empty response."
 msgstr ""
 
 #. translators: %s: JSON error message
-#: app/AI/AIClient.php:546
+#: app/AI/AIClient.php:548
 #, php-format
 msgid "The AI returned data that could not be read (%s). Click Regenerate to try again, or raise Max Tokens in the AI settings if the schema is large."
 msgstr ""
 
-#: app/AI/AIInit.php:495
+#: app/AI/AIInit.php:802
 msgid "Open SEO Report settings"
 msgstr ""
 
-#: app/AI/AIInit.php:498
-#: app/AI/AIInit.php:806
-#: app/AI/AIInit.php:1078
-#: app/AI/AIInit.php:1216
-#: app/AI/AIInit.php:1403
-#: app/Controllers/Admin/AdminSettings.php:144
+#: app/AI/AIInit.php:805
+#: app/AI/AIInit.php:1126
+#: app/AI/AIInit.php:1398
+#: app/AI/AIInit.php:1536
+#: app/AI/AIInit.php:1723
 #: app/Controllers/Admin/AdminSettings.php:145
-#: app/Helpers/Functions.php:2084
+#: app/Controllers/Admin/AdminSettings.php:146
+#: app/Helpers/Functions.php:2119
 #: templates/partials/attachment.php:61
 msgid "SchemaEngine AI"
 msgstr ""
 
-#: app/AI/AIInit.php:499
+#: app/AI/AIInit.php:806
 msgid "Structured data powered by AI"
 msgstr ""
 
-#: app/AI/AIInit.php:502
+#: app/AI/AIInit.php:809
 msgid "No schema generated"
 msgstr ""
 
-#: app/AI/AIInit.php:503
+#: app/AI/AIInit.php:810
 msgid "Analyzing content"
 msgstr ""
 
-#: app/AI/AIInit.php:504
+#: app/AI/AIInit.php:811
 msgid "Saving page"
 msgstr ""
 
-#: app/AI/AIInit.php:505
+#: app/AI/AIInit.php:812
 msgid "Generated — not saved yet"
 msgstr ""
 
-#: app/AI/AIInit.php:506
+#: app/AI/AIInit.php:813
 msgid "Schema active"
 msgstr ""
 
-#: app/AI/AIInit.php:509
-#: app/AI/AIInit.php:738
-#: app/AI/AIInit.php:1585
+#: app/AI/AIInit.php:816
+#: app/AI/AIInit.php:1058
+#: app/AI/AIInit.php:1905
 msgid "Auto-detect (AI)"
 msgstr ""
 
-#: app/AI/AIInit.php:510
+#: app/AI/AIInit.php:817
 msgid "Select schema type..."
 msgstr ""
 
-#: app/AI/AIInit.php:511
+#: app/AI/AIInit.php:818
 msgid "Select at least one schema type to generate."
 msgstr ""
 
-#: app/AI/AIInit.php:512
+#: app/AI/AIInit.php:819
 msgid "Remove"
 msgstr ""
 
-#: app/AI/AIInit.php:513
+#: app/AI/AIInit.php:820
 msgid "Clear all"
 msgstr ""
 
-#: app/AI/AIInit.php:514
+#: app/AI/AIInit.php:821
 msgid "Search schema types..."
 msgstr ""
 
-#: app/AI/AIInit.php:515
+#: app/AI/AIInit.php:822
 msgid "No matching schema types"
 msgstr ""
 
-#: app/AI/AIInit.php:516
+#: app/AI/AIInit.php:823
 #: views/settings/schema-archive-settings.php:22
 #: views/settings/schema-post_types-settings.php:25
 msgid "Schema Type"
 msgstr ""
 
-#: app/AI/AIInit.php:519
+#: app/AI/AIInit.php:826
 msgid "Generate Schema"
 msgstr ""
 
-#: app/AI/AIInit.php:520
+#: app/AI/AIInit.php:827
 msgid "Regenerate Schema"
 msgstr ""
 
-#: app/AI/AIInit.php:521
+#: app/AI/AIInit.php:828
 msgid "Generating"
 msgstr ""
 
-#: app/AI/AIInit.php:524
+#: app/AI/AIInit.php:831
 msgid "Generate FAQ Content"
 msgstr ""
 
-#: app/AI/AIInit.php:525
+#: app/AI/AIInit.php:832
 msgid "FAQ content inserted into editor."
 msgstr ""
 
-#: app/AI/AIInit.php:526
+#: app/AI/AIInit.php:833
 msgid "FAQ generation failed."
 msgstr ""
 
-#: app/AI/AIInit.php:527
+#: app/AI/AIInit.php:834
 msgid "Review Generated FAQ"
 msgstr ""
 
-#: app/AI/AIInit.php:528
+#: app/AI/AIInit.php:835
 msgid "Insert FAQ"
 msgstr ""
 
-#: app/AI/AIInit.php:529
+#: app/AI/AIInit.php:836
 msgid "FAQ added to the editor. Click Update to save the page."
 msgstr ""
 
-#: app/AI/AIInit.php:530
+#: app/AI/AIInit.php:837
 #: app/Modules/Schema/Hooks/ElementorFaq.php:272
 #: views/metas/single/faqpage-frontend.php:28
 msgid "Frequently Asked Questions"
 msgstr ""
 
-#: app/AI/AIInit.php:531
+#: app/AI/AIInit.php:838
 #: app/Modules/Schema/Hooks/ElementorFaq.php:273
 msgid "We've gathered the questions people ask most and answered them clearly below. Take a moment to browse through them to better understand how everything works and what to expect. If you still can't find what you're looking for, don't hesitate to reach out — our team is always happy to help."
 msgstr ""
 
-#: app/AI/AIInit.php:532
+#: app/AI/AIInit.php:839
 msgid "FAQ saved to metabox."
 msgstr ""
 
-#: app/AI/AIInit.php:535
+#: app/AI/AIInit.php:842
 msgid "This will regenerate the schema and replace the current one. Continue?"
 msgstr ""
 
-#: app/AI/AIInit.php:536
+#: app/AI/AIInit.php:843
 msgid "Schema generated. Review and click \"Save Schema\"."
 msgstr ""
 
-#: app/AI/AIInit.php:537
+#: app/AI/AIInit.php:844
 msgid "Generation failed."
 msgstr ""
 
-#: app/AI/AIInit.php:538
+#: app/AI/AIInit.php:845
 msgid "Schema saved successfully!"
 msgstr ""
 
-#: app/AI/AIInit.php:539
+#: app/AI/AIInit.php:846
 msgid "Save failed."
 msgstr ""
 
-#: app/AI/AIInit.php:540
+#: app/AI/AIInit.php:847
 msgid "Delete all schema data for this post?"
 msgstr ""
 
-#: app/AI/AIInit.php:541
+#: app/AI/AIInit.php:848
 msgid "Schema deleted."
 msgstr ""
 
-#: app/AI/AIInit.php:542
+#: app/AI/AIInit.php:849
 msgid "Invalid JSON. Please fix syntax errors."
 msgstr ""
 
-#: app/AI/AIInit.php:543
+#: app/AI/AIInit.php:850
 msgid "Schema saved!"
 msgstr ""
 
-#: app/AI/AIInit.php:546
+#: app/AI/AIInit.php:853
 msgid "Copied to clipboard!"
 msgstr ""
 
-#: app/AI/AIInit.php:549
+#: app/AI/AIInit.php:856
 msgid "AI-generated schema is stored in the database. Editing post content will not update the schema automatically. Click \"Regenerate Schema\" to update it."
 msgstr ""
 
-#: app/AI/AIInit.php:550
+#: app/AI/AIInit.php:857
 msgid "API key not configured."
 msgstr ""
 
-#: app/AI/AIInit.php:551
+#: app/AI/AIInit.php:858
 msgid "Configure now"
 msgstr ""
 
-#: app/AI/AIInit.php:552
+#: app/AI/AIInit.php:859
 #: app/Modules/Review/Admin/Meta/AddReviewMetaBox.php:268
 msgid "Open AI Settings"
 msgstr ""
 
-#: app/AI/AIInit.php:555
+#: app/AI/AIInit.php:862
 msgid "JSON-LD Schema"
 msgstr ""
 
-#: app/AI/AIInit.php:556
-#: app/Controllers/Admin/ScriptLoader.php:86
-#: app/Modules/Review/Ajax/ReviewAjax.php:613
-#: app/Modules/Review/Ajax/ReviewAjax.php:983
+#: app/AI/AIInit.php:863
+#: app/Controllers/Admin/ScriptLoader.php:88
+#: app/Modules/Review/Ajax/ReviewAjax.php:697
+#: app/Modules/Review/Ajax/ReviewAjax.php:1146
 msgid "Close"
 msgstr ""
 
-#: app/AI/AIInit.php:557
+#: app/AI/AIInit.php:864
 msgid "Preview"
 msgstr ""
 
-#: app/AI/AIInit.php:558
-#: app/AI/AIInit.php:641
+#: app/AI/AIInit.php:865
+#: app/AI/AIInit.php:961
 #: app/Modules/Review/Admin/ReviewSettings.php:211
 #: app/Modules/Review/Admin/ReviewTable.php:420
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:99
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:137
 msgid "Edit"
 msgstr ""
 
-#: app/AI/AIInit.php:559
-#: app/Models/Field.php:857
+#: app/AI/AIInit.php:866
+#: app/Models/Field.php:865
 msgid "Pro"
 msgstr ""
 
-#: app/AI/AIInit.php:560
+#: app/AI/AIInit.php:867
 msgid "Pro feature"
 msgstr ""
 
-#: app/AI/AIInit.php:561
+#: app/AI/AIInit.php:868
 #: app/Controllers/Admin/Meta/AddMetaBox.php:86
-#: app/Controllers/Admin/ScriptLoader.php:78
+#: app/Controllers/Admin/ScriptLoader.php:80
 msgid "Generate with AI"
 msgstr ""
 
-#: app/AI/AIInit.php:562
+#: app/AI/AIInit.php:869
 msgid "Apply title with AI"
 msgstr ""
 
-#: app/AI/AIInit.php:563
+#: app/AI/AIInit.php:870
 msgid "Apply meta with AI"
 msgstr ""
 
-#: app/AI/AIInit.php:564
+#: app/AI/AIInit.php:871
 msgid "Refining…"
 msgstr ""
 
-#: app/AI/AIInit.php:565
+#: app/AI/AIInit.php:872
 msgid "Improve with AI"
 msgstr ""
 
-#: app/AI/AIInit.php:566
+#: app/AI/AIInit.php:873
+msgid "Generate meta description"
+msgstr ""
+
+#: app/AI/AIInit.php:876
+msgid "Apply"
+msgstr ""
+
+#: app/AI/AIInit.php:877
+msgid "Applied"
+msgstr ""
+
+#: app/AI/AIInit.php:878
+msgid "Anchor not found — copy instead"
+msgstr ""
+
+#: app/AI/AIInit.php:879
+msgid "Text not found — copy instead"
+msgstr ""
+
+#: app/AI/AIInit.php:880
+msgid "Copy link"
+msgstr ""
+
+#: app/AI/AIInit.php:881
+msgid "Copy sentence"
+msgstr ""
+
+#: app/AI/AIInit.php:882
+msgid "Copy phrase"
+msgstr ""
+
+#: app/AI/AIInit.php:883
+msgid "No internal link suggestions were found."
+msgstr ""
+
+#: app/AI/AIInit.php:884
+msgid "Related content opportunity"
+msgstr ""
+
+#: app/AI/AIInit.php:885
+msgid "These pages are relevant, but your content has no phrase to link yet. Copy a suggested sentence below — it comes with the link already applied — and paste it into your article where it fits."
+msgstr ""
+
+#: app/AI/AIInit.php:886
 msgid "Configure"
 msgstr ""
 
-#: app/AI/AIInit.php:567
-#: app/AI/AIInit.php:626
-#: app/Controllers/Admin/ScriptLoader.php:93
-#: app/Modules/Review/Helpers/ReviewFns.php:543
+#: app/AI/AIInit.php:887
+#: app/AI/AIInit.php:946
+#: app/Controllers/Admin/ScriptLoader.php:89
+#: app/Modules/Review/Helpers/ReviewFns.php:1310
 msgid "Cancel"
 msgstr ""
 
-#: app/AI/AIInit.php:568
+#: app/AI/AIInit.php:888
 msgid "AI is not configured"
 msgstr ""
 
-#: app/AI/AIInit.php:569
+#: app/AI/AIInit.php:889
 msgid "Enable AI and add a provider API key in the plugin settings to use AI features."
 msgstr ""
 
-#: app/AI/AIInit.php:570
+#: app/AI/AIInit.php:890
 msgid "This is a Pro feature — upgrade to use it."
 msgstr ""
 
-#: app/AI/AIInit.php:571
+#: app/AI/AIInit.php:891
 msgid "Enable AI and add a provider API key in the plugin settings."
 msgstr ""
 
-#: app/AI/AIInit.php:572
-#: app/AI/AIInit.php:618
-#: app/Controllers/Admin/ScriptLoader.php:119
+#: app/AI/AIInit.php:892
+#: app/AI/AIInit.php:938
 msgid "Copy"
 msgstr ""
 
-#: app/AI/AIInit.php:573
+#: app/AI/AIInit.php:893
 msgid "Copied"
 msgstr ""
 
-#: app/AI/AIInit.php:574
-#: app/Controllers/Admin/ScriptLoader.php:79
+#: app/AI/AIInit.php:894
+#: app/Controllers/Admin/ScriptLoader.php:81
 msgid "Review with AI"
 msgstr ""
 
-#: app/AI/AIInit.php:575
-#: app/Controllers/Admin/ScriptLoader.php:80
+#: app/AI/AIInit.php:895
+#: app/Controllers/Admin/ScriptLoader.php:82
 msgid "Refresh AI review"
 msgstr ""
 
-#: app/AI/AIInit.php:576
-#: app/Controllers/Admin/ScriptLoader.php:81
+#: app/AI/AIInit.php:896
+#: app/Controllers/Admin/ScriptLoader.php:83
 msgid "Remove AI review"
 msgstr ""
 
-#: app/AI/AIInit.php:577
-#: app/Controllers/Admin/ScriptLoader.php:82
+#: app/AI/AIInit.php:897
+#: app/Controllers/Admin/ScriptLoader.php:84
 msgid "Reviewing…"
 msgstr ""
 
-#: app/AI/AIInit.php:578
-#: app/Controllers/Admin/ScriptLoader.php:83
+#: app/AI/AIInit.php:898
+#: app/Controllers/Admin/ScriptLoader.php:85
 msgid "AI reviewed"
 msgstr ""
 
-#: app/AI/AIInit.php:579
+#: app/AI/AIInit.php:899
 msgid "Open the \"Search Engine Listing\" section, then generate again."
 msgstr ""
 
-#: app/AI/AIInit.php:580
+#: app/AI/AIInit.php:900
 msgid "SEO title"
 msgstr ""
 
-#: app/AI/AIInit.php:581
-#: app/AI/AIInit.php:599
-#: app/Controllers/Admin/ScriptLoader.php:101
+#: app/AI/AIInit.php:901
+#: app/AI/AIInit.php:919
 msgid "Meta description"
 msgstr ""
 
-#: app/AI/AIInit.php:582
-#: app/Controllers/Admin/ScriptLoader.php:84
+#: app/AI/AIInit.php:902
+#: app/Controllers/Admin/ScriptLoader.php:86
 msgid "AI review notes"
 msgstr ""
 
-#: app/AI/AIInit.php:583
-#: app/Controllers/Admin/ScriptLoader.php:85
+#: app/AI/AIInit.php:903
+#: app/Controllers/Admin/ScriptLoader.php:87
 msgid "AI review failed"
 msgstr ""
 
-#: app/AI/AIInit.php:584
-#: app/Controllers/Admin/ScriptLoader.php:88
+#: app/AI/AIInit.php:904
 msgid "Saving…"
 msgstr ""
 
-#: app/AI/AIInit.php:585
+#: app/AI/AIInit.php:905
 msgid "Saved"
 msgstr ""
 
-#: app/AI/AIInit.php:586
-#: app/AI/AIInit.php:642
-#: app/Controllers/Admin/ScriptLoader.php:90
+#: app/AI/AIInit.php:906
+#: app/AI/AIInit.php:962
 msgid "Discard"
 msgstr ""
 
-#: app/AI/AIInit.php:587
-#: app/Controllers/Admin/ScriptLoader.php:89
+#: app/AI/AIInit.php:907
 #: app/Modules/Review/Admin/ReviewSettings.php:157
 msgid "Save"
 msgstr ""
 
-#: app/AI/AIInit.php:590
-#: app/Controllers/Admin/ScriptLoader.php:91
+#: app/AI/AIInit.php:910
 msgid "Confirm change"
 msgstr ""
 
-#: app/AI/AIInit.php:591
-#: app/Controllers/Admin/ScriptLoader.php:92
+#: app/AI/AIInit.php:911
 msgid "Confirm"
 msgstr ""
 
-#: app/AI/AIInit.php:592
-#: app/Controllers/Admin/ScriptLoader.php:94
+#: app/AI/AIInit.php:912
 msgid "Current value"
 msgstr ""
 
-#: app/AI/AIInit.php:593
-#: app/Controllers/Admin/ScriptLoader.php:95
+#: app/AI/AIInit.php:913
 msgid "New value"
 msgstr ""
 
-#: app/AI/AIInit.php:594
-#: app/Controllers/Admin/ScriptLoader.php:96
+#: app/AI/AIInit.php:914
 msgid "Saves to"
 msgstr ""
 
-#: app/AI/AIInit.php:595
-#: app/Controllers/Admin/ScriptLoader.php:97
+#: app/AI/AIInit.php:915
 msgid "Post title"
 msgstr ""
 
-#: app/AI/AIInit.php:596
-#: app/Controllers/Admin/ScriptLoader.php:98
+#: app/AI/AIInit.php:916
 msgid "Yoast SEO title"
 msgstr ""
 
-#: app/AI/AIInit.php:597
-#: app/Controllers/Admin/ScriptLoader.php:99
+#: app/AI/AIInit.php:917
 msgid "Rank Math SEO title"
 msgstr ""
 
-#: app/AI/AIInit.php:598
-#: app/Controllers/Admin/ScriptLoader.php:100
+#: app/AI/AIInit.php:918
 msgid "SEO meta title"
 msgstr ""
 
-#: app/AI/AIInit.php:600
-#: app/Controllers/Admin/ScriptLoader.php:102
+#: app/AI/AIInit.php:920
 msgid "Focus keyword"
 msgstr ""
 
-#: app/AI/AIInit.php:601
-#: app/Controllers/Admin/ScriptLoader.php:103
+#: app/AI/AIInit.php:921
 msgid "Focus keyword saved."
 msgstr ""
 
-#: app/AI/AIInit.php:602
-#: app/Controllers/Admin/ScriptLoader.php:104
+#: app/AI/AIInit.php:922
 msgid "Post title updated."
 msgstr ""
 
-#: app/AI/AIInit.php:603
-#: app/Controllers/Admin/ScriptLoader.php:105
+#: app/AI/AIInit.php:923
 msgid "Yoast SEO title updated."
 msgstr ""
 
-#: app/AI/AIInit.php:604
-#: app/Controllers/Admin/ScriptLoader.php:106
+#: app/AI/AIInit.php:924
 msgid "Rank Math SEO title updated."
 msgstr ""
 
-#: app/AI/AIInit.php:605
-#: app/Controllers/Admin/ScriptLoader.php:107
+#: app/AI/AIInit.php:925
 msgid "SEO meta title updated."
 msgstr ""
 
-#: app/AI/AIInit.php:606
-#: app/Controllers/Admin/ScriptLoader.php:108
+#: app/AI/AIInit.php:926
 msgid "Meta description updated."
 msgstr ""
 
-#: app/AI/AIInit.php:607
-#: app/Controllers/Admin/ScriptLoader.php:109
+#: app/AI/AIInit.php:927
 msgid "Also update the post title"
 msgstr ""
 
-#: app/AI/AIInit.php:608
-#: app/Controllers/Admin/ScriptLoader.php:110
+#: app/AI/AIInit.php:928
 msgid "SEO title and post title updated."
 msgstr ""
 
-#: app/AI/AIInit.php:609
-#: app/Controllers/Admin/ScriptLoader.php:111
+#: app/AI/AIInit.php:929
 msgid "First paragraph updated in the editor — click Update to save."
 msgstr ""
 
-#: app/AI/AIInit.php:610
-#: app/Controllers/Admin/ScriptLoader.php:112
+#: app/AI/AIInit.php:930
 msgid "Subheading updated in the editor — click Update to save."
 msgstr ""
 
-#: app/AI/AIInit.php:611
-#: app/Controllers/Admin/ScriptLoader.php:113
+#: app/AI/AIInit.php:931
 msgid "Paragraph updated to reduce keyword repetition — click Update to save."
 msgstr ""
 
-#: app/AI/AIInit.php:612
-#: app/Controllers/Admin/ScriptLoader.php:114
+#: app/AI/AIInit.php:932
 msgid "Apply subheading"
 msgstr ""
 
-#: app/AI/AIInit.php:613
+#: app/AI/AIInit.php:933
 msgid "New subheading"
 msgstr ""
 
-#: app/AI/AIInit.php:614
-#: app/Controllers/Admin/ScriptLoader.php:115
+#: app/AI/AIInit.php:934
 msgid "Replaces this subheading"
 msgstr ""
 
-#: app/AI/AIInit.php:615
-#: app/Controllers/Admin/ScriptLoader.php:116
+#: app/AI/AIInit.php:935
 msgid "Replace subheading"
 msgstr ""
 
-#: app/AI/AIInit.php:616
-#: app/Controllers/Admin/ScriptLoader.php:117
+#: app/AI/AIInit.php:936
 msgid "No subheading found in your content. Copy the text and paste it where you want a heading."
 msgstr ""
 
-#: app/AI/AIInit.php:617
-#: app/Controllers/Admin/ScriptLoader.php:118
+#: app/AI/AIInit.php:937
 msgid "Copied — paste it where you need it."
 msgstr ""
 
-#: app/AI/AIInit.php:619
-#: app/Controllers/Admin/ScriptLoader.php:120
+#: app/AI/AIInit.php:939
+#: app/Controllers/Admin/ScriptLoader.php:90
 msgid "Something went wrong. Please try again."
 msgstr ""
 
 #. translators: %s: qualitative impact level (High, Medium, or Low).
-#: app/AI/AIInit.php:621
-#: app/Controllers/Admin/ScriptLoader.php:122
+#: app/AI/AIInit.php:941
+#: app/Controllers/Admin/ScriptLoader.php:92
 #, php-format
 msgid "Estimated impact: %s"
 msgstr ""
 
-#: app/AI/AIInit.php:622
-#: app/Controllers/Admin/ScriptLoader.php:123
+#: app/AI/AIInit.php:942
+#: app/Controllers/Admin/ScriptLoader.php:93
 msgid "High"
 msgstr ""
 
-#: app/AI/AIInit.php:623
-#: app/Controllers/Admin/ScriptLoader.php:124
+#: app/AI/AIInit.php:943
+#: app/Controllers/Admin/ScriptLoader.php:94
 msgid "Medium"
 msgstr ""
 
-#: app/AI/AIInit.php:624
-#: app/Controllers/Admin/ScriptLoader.php:125
+#: app/AI/AIInit.php:944
+#: app/Controllers/Admin/ScriptLoader.php:95
 msgid "Low"
 msgstr ""
 
-#: app/AI/AIInit.php:625
+#: app/AI/AIInit.php:945
 msgid "Test"
 msgstr ""
 
-#: app/AI/AIInit.php:627
+#: app/AI/AIInit.php:947
 msgid "Save Changes"
 msgstr ""
 
-#: app/AI/AIInit.php:628
+#: app/AI/AIInit.php:948
 msgid "Save Schema"
 msgstr ""
 
-#: app/AI/AIInit.php:629
+#: app/AI/AIInit.php:949
 msgid "lines"
 msgstr ""
 
-#: app/AI/AIInit.php:630
+#: app/AI/AIInit.php:950
 msgid "schema(s)"
 msgstr ""
 
-#: app/AI/AIInit.php:633
+#: app/AI/AIInit.php:953
 msgid "AI Confidence"
 msgstr ""
 
-#: app/AI/AIInit.php:634
+#: app/AI/AIInit.php:954
 msgid "Detected Schema Types"
 msgstr ""
 
-#: app/AI/AIInit.php:635
+#: app/AI/AIInit.php:955
 msgid "Valid Schema"
 msgstr ""
 
-#: app/AI/AIInit.php:636
+#: app/AI/AIInit.php:956
 msgid "Validation Issues"
 msgstr ""
 
-#: app/AI/AIInit.php:637
+#: app/AI/AIInit.php:957
 msgid "Quality Score"
 msgstr ""
 
-#: app/AI/AIInit.php:640
+#: app/AI/AIInit.php:960
 msgid "View"
 msgstr ""
 
-#: app/AI/AIInit.php:643
+#: app/AI/AIInit.php:963
 msgid "Delete Schema"
 msgstr ""
 
-#: app/AI/AIInit.php:644
+#: app/AI/AIInit.php:964
 msgid "Test in Google Rich Results"
 msgstr ""
 
-#: app/AI/AIInit.php:647
-#: app/Controllers/Admin/AdminSettings.php:580
+#: app/AI/AIInit.php:967
+#: app/Controllers/Admin/AdminSettings.php:671
 #: views/settings/seo_report-settings.php:22
 msgid "SEO Report"
 msgstr ""
 
-#: app/AI/AIInit.php:648
+#: app/AI/AIInit.php:968
 msgid "Refresh"
 msgstr ""
 
-#: app/AI/AIInit.php:649
+#: app/AI/AIInit.php:969
 msgid "Content Analysis"
 msgstr ""
 
-#: app/AI/AIInit.php:650
+#: app/AI/AIInit.php:970
 msgid "No SEO data available. Save the page, then refresh."
 msgstr ""
 
-#: app/AI/AIInit.php:651
+#: app/AI/AIInit.php:971
 msgid "Suggestions"
 msgstr ""
 
-#: app/AI/AIInit.php:652
+#: app/AI/AIInit.php:972
 msgid "issue(s)"
 msgstr ""
 
-#: app/AI/AIInit.php:653
+#: app/AI/AIInit.php:973
 msgid "Set a focus keyword to score this dimension."
 msgstr ""
 
@@ -694,7 +707,7 @@ msgid "Any"
 msgstr ""
 
 #: app/AI/ContentExtractor.php:1330
-#: app/Modules/Schema/Models/Schema.php:392
+#: app/Modules/Schema/Models/Schema.php:394
 msgid "Home"
 msgstr ""
 
@@ -793,184 +806,254 @@ msgstr ""
 msgid "%1$s: '%2$s' references @id \"%3$s\" which does not exist in the @graph."
 msgstr ""
 
-#: app/Block/Faq/FaqRenderer.php:160
+#: app/Block/Faq/FaqRenderer.php:199
 msgid "Clear search"
 msgstr ""
 
-#: app/Block/Faq/FaqRenderer.php:168
-#: app/Block/Faq/FaqRenderer.php:169
+#: app/Block/Faq/FaqRenderer.php:207
+#: app/Block/Faq/FaqRenderer.php:208
 msgid "Expand All"
 msgstr ""
 
-#: app/Block/Faq/FaqRenderer.php:168
+#: app/Block/Faq/FaqRenderer.php:207
 msgid "Collapse All"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:157
 #: app/Controllers/Admin/AdminSettings.php:158
+#: app/Controllers/Admin/AdminSettings.php:159
 #: app/Modules/Review/Admin/Meta/AddReviewMetaBox.php:329
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:361
-#: app/Modules/Review/Elementor/WidgetBase.php:622
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:363
+#: app/Modules/Review/Elementor/WidgetBase.php:667
 #: app/Modules/Review/Elementor/Widgets/AffiliateReview.php:67
 msgid "Settings"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:167
 #: app/Controllers/Admin/AdminSettings.php:168
+#: app/Controllers/Admin/AdminSettings.php:169
 msgid "Get Help"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:176
 #: app/Controllers/Admin/AdminSettings.php:177
+#: app/Controllers/Admin/AdminSettings.php:178
 msgid "Our Plugins"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:370
+#: app/Controllers/Admin/AdminSettings.php:461
 msgid "Radius Booking"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:371
+#: app/Controllers/Admin/AdminSettings.php:462
 msgid "WordPress booking plugin for appointments, staff management..."
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:376
+#: app/Controllers/Admin/AdminSettings.php:467
 msgid "Classified Listing"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:377
+#: app/Controllers/Admin/AdminSettings.php:468
 msgid "AI-powered WordPress plugin for classified listings and directories."
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:382
+#: app/Controllers/Admin/AdminSettings.php:473
 msgid "ShopBuilder"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:383
+#: app/Controllers/Admin/AdminSettings.php:474
 msgid "Build stunning WooCommerce stores with drag-and-drop builder."
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:388
+#: app/Controllers/Admin/AdminSettings.php:479
 msgid "Food Menu"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:389
+#: app/Controllers/Admin/AdminSettings.php:480
 msgid "Create beautiful restaurant menus, categories, and layouts."
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:394
+#: app/Controllers/Admin/AdminSettings.php:485
 msgid "Team Members"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:395
+#: app/Controllers/Admin/AdminSettings.php:486
 msgid "Showcase your team with beautiful profiles and social links."
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:400
+#: app/Controllers/Admin/AdminSettings.php:491
 msgid "Testimonial Slider"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:401
+#: app/Controllers/Admin/AdminSettings.php:492
 msgid "Display customer testimonials with responsive slider and grid layouts."
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:406
+#: app/Controllers/Admin/AdminSettings.php:497
 msgid "Variation Gallery"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:407
+#: app/Controllers/Admin/AdminSettings.php:498
 msgid "WooCommerce plugin for unlimited additional variation image galleries."
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:412
+#: app/Controllers/Admin/AdminSettings.php:503
 msgid "Variation Swatches"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:413
+#: app/Controllers/Admin/AdminSettings.php:504
 msgid "WooCommerce variations into images, colors, labels, and radios."
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:472
+#: app/Controllers/Admin/AdminSettings.php:563
 #: views/settings/schema-settings.php:89
 msgid "Site Info"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:478
+#: app/Controllers/Admin/AdminSettings.php:569
 #: views/settings/schema-social_profiles-settings.php:12
 msgid "Social Profiles"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:484
+#: app/Controllers/Admin/AdminSettings.php:575
 #: views/settings/schema-sub_organization-settings.php:12
 #: views/settings/schema-sub_organization-settings.php:18
 msgid "Sub Organization"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:490
+#: app/Controllers/Admin/AdminSettings.php:581
 #: views/settings/schema-corporate_contacts-settings.php:13
 msgid "Corporate Contacts"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:496
+#: app/Controllers/Admin/AdminSettings.php:587
 msgid "Post Type Mapping"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:502
+#: app/Controllers/Admin/AdminSettings.php:593
 msgid "Archive Page"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:513
+#: app/Controllers/Admin/AdminSettings.php:604
 msgid "Third Party Conflict"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:532
+#: app/Controllers/Admin/AdminSettings.php:623
 #: app/Modules/Review/Admin/Meta/AddReviewMetaBox.php:177
 #: app/Modules/Review/Admin/RegisterPostType.php:69
 msgid "Review Settings"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:537
+#: app/Controllers/Admin/AdminSettings.php:628
 msgid "Media"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:542
+#: app/Controllers/Admin/AdminSettings.php:633
 msgid "Misc"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:559
+#: app/Controllers/Admin/AdminSettings.php:650
 msgid "General"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:563
+#: app/Controllers/Admin/AdminSettings.php:654
 msgid "Schema"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:567
+#: app/Controllers/Admin/AdminSettings.php:658
 #: views/settings/schema_ecommerce-settings.php:16
 msgid "E-Commerce"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:572
+#: app/Controllers/Admin/AdminSettings.php:663
 msgid "AI Settings"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:576
+#: app/Controllers/Admin/AdminSettings.php:667
 #: app/Controllers/Admin/Meta/AddMetaBox.php:75
 #: app/Modules/Review/Admin/Meta/AddReviewMetaBox.php:328
 #: app/Modules/Review/Admin/ReviewTable.php:23
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1592
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1969
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2994
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1593
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1970
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2996
 msgid "Review"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:587
+#: app/Controllers/Admin/AdminSettings.php:678
 #: views/settings/tools-settings.php:13
 msgid "Licensing"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:593
+#: app/Controllers/Admin/AdminSettings.php:684
 #: views/settings/migration-settings.php:12
 msgid "Migration"
+msgstr ""
+
+#: app/Controllers/Admin/DeactivationFeedback.php:74
+msgid "Bug or issue detected"
+msgstr ""
+
+#: app/Controllers/Admin/DeactivationFeedback.php:75
+msgid "Conflicts with my theme or another plugin"
+msgstr ""
+
+#: app/Controllers/Admin/DeactivationFeedback.php:76
+msgid "I found a better plugin"
+msgstr ""
+
+#: app/Controllers/Admin/DeactivationFeedback.php:77
+msgid "I no longer need the plugin"
+msgstr ""
+
+#: app/Controllers/Admin/DeactivationFeedback.php:78
+msgid "It's a temporary deactivation"
+msgstr ""
+
+#: app/Controllers/Admin/DeactivationFeedback.php:110
+msgid "Quick Feedback"
+msgstr ""
+
+#: app/Controllers/Admin/DeactivationFeedback.php:114
+msgid "Having trouble?"
+msgstr ""
+
+#. translators: %s: Support ticket link.
+#: app/Controllers/Admin/DeactivationFeedback.php:118
+#, php-format
+msgid "For faster and more accurate support, please %s — our support agent will personally review and resolve your issue."
+msgstr ""
+
+#: app/Controllers/Admin/DeactivationFeedback.php:123
+msgid "open a support ticket"
+msgstr ""
+
+#: app/Controllers/Admin/DeactivationFeedback.php:130
+msgid "If you’d prefer not to open a support ticket, please take a moment to share why you’re deactivating SchemaEngine AI:"
+msgstr ""
+
+#: app/Controllers/Admin/DeactivationFeedback.php:147
+msgid "Please share the plugin name"
+msgstr ""
+
+#: app/Controllers/Admin/DeactivationFeedback.php:157
+msgid "Please let us know about any issues you are facing with the plugin. How can we improve the plugin?"
+msgstr ""
+
+#: app/Controllers/Admin/DeactivationFeedback.php:161
+msgid "Write something here. How can we improve the plugin?"
+msgstr ""
+
+#: app/Controllers/Admin/DeactivationFeedback.php:592
+msgid "Choose the reason"
+msgstr ""
+
+#: app/Controllers/Admin/DeactivationFeedback.php:598
+msgid "Please provide more details regarding the issue so we can address it in future updates."
+msgstr ""
+
+#: app/Controllers/Admin/DeactivationFeedback.php:670
+msgid "Submit & Deactivate"
+msgstr ""
+
+#: app/Controllers/Admin/DeactivationFeedback.php:674
+msgid "Skip & Deactivate"
 msgstr ""
 
 #: app/Controllers/Admin/Meta/AddMetaBox.php:30
@@ -1002,12 +1085,12 @@ msgid "Schema Is Not Enabled."
 msgstr ""
 
 #: app/Controllers/Admin/Meta/AddMetaBox.php:116
-#: app/Controllers/Admin/ScriptLoader.php:140
+#: app/Controllers/Admin/ScriptLoader.php:110
 msgid "Schema is generated by AI. Please check the AI panel to view or edit."
 msgstr ""
 
 #: app/Controllers/Admin/Meta/AddMetaBox.php:117
-#: app/Controllers/Admin/ScriptLoader.php:141
+#: app/Controllers/Admin/ScriptLoader.php:111
 msgid "After deleting AI data, manual generation fields will be visible."
 msgstr ""
 
@@ -1027,56 +1110,72 @@ msgstr ""
 msgid "Please open a support ticket."
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:87
-msgid "Generating…"
-msgstr ""
-
-#: app/Controllers/Admin/ScriptLoader.php:130
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:102
+#: app/Controllers/Admin/ScriptLoader.php:100
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:140
 msgid "Are you sure to delete?"
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:131
+#: app/Controllers/Admin/ScriptLoader.php:101
 msgid "3 criteria field are allowed for free version."
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:132
+#: app/Controllers/Admin/ScriptLoader.php:102
 msgid "3 pros field are allowed for free version."
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:133
+#: app/Controllers/Admin/ScriptLoader.php:103
 msgid "3 cons field are allowed for free version."
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:134
+#: app/Controllers/Admin/ScriptLoader.php:104
 msgid "Multiple schema are not allowed in free version."
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:135
-#: app/Modules/Review/Ajax/ReviewAjax.php:688
-#: app/Modules/Review/Ajax/ReviewAjax.php:696
-#: app/Modules/Review/Ajax/ReviewAjax.php:714
-#: app/Modules/Review/Ajax/ReviewAjax.php:722
-#: app/Modules/Review/Hooks/ReviewFrontend.php:783
-#: app/Modules/Review/Hooks/ReviewFrontend.php:795
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:107
+#: app/Controllers/Admin/ScriptLoader.php:105
+#: app/Modules/Review/Ajax/ReviewAjax.php:772
+#: app/Modules/Review/Ajax/ReviewAjax.php:780
+#: app/Modules/Review/Ajax/ReviewAjax.php:798
+#: app/Modules/Review/Ajax/ReviewAjax.php:806
+#: app/Modules/Review/Hooks/ReviewFrontend.php:756
+#: app/Modules/Review/Hooks/ReviewFrontend.php:768
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:145
 msgid "Write here!"
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:136
+#: app/Controllers/Admin/ScriptLoader.php:106
 msgid "At least one field require"
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:137
+#: app/Controllers/Admin/ScriptLoader.php:107
 msgid "3 criteria rating field are allowed for free version."
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:138
+#: app/Controllers/Admin/ScriptLoader.php:108
 msgid "Remove Image"
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:139
+#: app/Controllers/Admin/ScriptLoader.php:109
 msgid "Analyzing schema…"
+msgstr ""
+
+#: app/Controllers/Admin/ScriptLoader.php:123
+msgid "AI improvements are available in the AI Panel."
+msgstr ""
+
+#: app/Controllers/Admin/ScriptLoader.php:124
+msgid "AI improvements are available in Elementor."
+msgstr ""
+
+#: app/Controllers/Admin/ScriptLoader.php:125
+msgid "This report is read-only. AI improvements are not available for this content type."
+msgstr ""
+
+#: app/Controllers/Admin/ScriptLoader.php:126
+msgid "Open AI Panel"
+msgstr ""
+
+#: app/Controllers/Admin/ScriptLoader.php:127
+msgid "Open Elementor Editor"
 msgstr ""
 
 #: app/Controllers/Ajax/AutoGenProgress.php:68
@@ -1178,342 +1277,342 @@ msgstr ""
 msgid "%s does not exist."
 msgstr ""
 
-#: app/Helpers/Functions.php:758
+#: app/Helpers/Functions.php:793
 msgid "--Select Schema Type--"
 msgstr ""
 
-#: app/Helpers/Functions.php:759
-#: app/Helpers/Functions.php:806
+#: app/Helpers/Functions.php:794
+#: app/Helpers/Functions.php:841
 #: views/settings/schema-archive-settings.php:27
 msgid "Article"
 msgstr ""
 
-#: app/Helpers/Functions.php:760
+#: app/Helpers/Functions.php:795
 msgid "Article - News Article"
 msgstr ""
 
-#: app/Helpers/Functions.php:761
+#: app/Helpers/Functions.php:796
 msgid "Tech Article"
 msgstr ""
 
-#: app/Helpers/Functions.php:762
+#: app/Helpers/Functions.php:797
 msgid "Article - Blog posting"
 msgstr ""
 
-#: app/Helpers/Functions.php:763
-#: app/Helpers/Functions.php:831
+#: app/Helpers/Functions.php:798
+#: app/Helpers/Functions.php:866
 msgid "Book"
 msgstr ""
 
-#: app/Helpers/Functions.php:764
-#: app/Helpers/Functions.php:810
+#: app/Helpers/Functions.php:799
+#: app/Helpers/Functions.php:845
 msgid "Event"
 msgstr ""
 
-#: app/Helpers/Functions.php:765
-#: app/Helpers/Functions.php:821
+#: app/Helpers/Functions.php:800
+#: app/Helpers/Functions.php:856
 #: views/settings/review-settings.php:113
 msgid "Video"
 msgstr ""
 
-#: app/Helpers/Functions.php:766
-#: app/Helpers/Functions.php:818
+#: app/Helpers/Functions.php:801
+#: app/Helpers/Functions.php:853
 #: views/settings/schema-settings.php:102
 msgid "Person"
 msgstr ""
 
-#: app/Helpers/Functions.php:767
-#: app/Helpers/Functions.php:813
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:519
+#: app/Helpers/Functions.php:802
+#: app/Helpers/Functions.php:848
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:521
 msgid "Service"
 msgstr ""
 
-#: app/Helpers/Functions.php:768
+#: app/Helpers/Functions.php:803
 msgid "Software Application"
 msgstr ""
 
-#: app/Helpers/Functions.php:769
+#: app/Helpers/Functions.php:804
 msgid "Job Posting"
 msgstr ""
 
-#: app/Helpers/Functions.php:771
-#: app/Helpers/Functions.php:838
+#: app/Helpers/Functions.php:806
+#: app/Helpers/Functions.php:873
 msgid "Restaurant"
 msgstr ""
 
-#: app/Helpers/Functions.php:772
-#: app/Helpers/Functions.php:830
+#: app/Helpers/Functions.php:807
+#: app/Helpers/Functions.php:865
 msgid "Product"
 msgstr ""
 
-#: app/Helpers/Functions.php:788
-#: app/Helpers/Functions.php:833
+#: app/Helpers/Functions.php:823
+#: app/Helpers/Functions.php:868
 msgid "Course"
 msgstr ""
 
-#: app/Helpers/Functions.php:807
+#: app/Helpers/Functions.php:842
 msgid "TechArticle"
 msgstr ""
 
-#: app/Helpers/Functions.php:808
+#: app/Helpers/Functions.php:843
 msgid "NewsArticle"
 msgstr ""
 
-#: app/Helpers/Functions.php:809
+#: app/Helpers/Functions.php:844
 msgid "BlogPosting"
 msgstr ""
 
-#: app/Helpers/Functions.php:811
+#: app/Helpers/Functions.php:846
 msgid "LocalBusiness"
 msgstr ""
 
-#: app/Helpers/Functions.php:812
+#: app/Helpers/Functions.php:847
 msgid "FAQPage"
 msgstr ""
 
-#: app/Helpers/Functions.php:814
+#: app/Helpers/Functions.php:849
 msgid "QAPage - formerly Q&A ( Deprecated ) Use FAQPage Schema"
 msgstr ""
 
-#: app/Helpers/Functions.php:815
+#: app/Helpers/Functions.php:850
 msgid "HowTo"
 msgstr ""
 
-#: app/Helpers/Functions.php:816
+#: app/Helpers/Functions.php:851
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:255
 msgid "About"
 msgstr ""
 
-#: app/Helpers/Functions.php:817
+#: app/Helpers/Functions.php:852
 msgid "Contact"
 msgstr ""
 
-#: app/Helpers/Functions.php:819
+#: app/Helpers/Functions.php:854
 msgid "Movie"
 msgstr ""
 
-#: app/Helpers/Functions.php:820
+#: app/Helpers/Functions.php:855
 msgid "Audio"
 msgstr ""
 
-#: app/Helpers/Functions.php:822
+#: app/Helpers/Functions.php:857
 msgid "Breadcrumb"
 msgstr ""
 
-#: app/Helpers/Functions.php:823
+#: app/Helpers/Functions.php:858
 msgid "Mosque"
 msgstr ""
 
-#: app/Helpers/Functions.php:824
+#: app/Helpers/Functions.php:859
 msgid "Church"
 msgstr ""
 
-#: app/Helpers/Functions.php:825
+#: app/Helpers/Functions.php:860
 msgid "HinduTemple"
 msgstr ""
 
-#: app/Helpers/Functions.php:826
+#: app/Helpers/Functions.php:861
 msgid "BuddhistTemple"
 msgstr ""
 
-#: app/Helpers/Functions.php:827
+#: app/Helpers/Functions.php:862
 msgid "TouristAttraction"
 msgstr ""
 
-#: app/Helpers/Functions.php:828
+#: app/Helpers/Functions.php:863
 msgid "ProfilePage"
 msgstr ""
 
-#: app/Helpers/Functions.php:829
+#: app/Helpers/Functions.php:864
 msgid "MedicalWebPage"
 msgstr ""
 
-#: app/Helpers/Functions.php:832
+#: app/Helpers/Functions.php:867
 msgid "RealEstateListing"
 msgstr ""
 
-#: app/Helpers/Functions.php:834
+#: app/Helpers/Functions.php:869
 msgid "JobPosting"
 msgstr ""
 
-#: app/Helpers/Functions.php:835
+#: app/Helpers/Functions.php:870
 msgid "Recipe"
 msgstr ""
 
-#: app/Helpers/Functions.php:836
+#: app/Helpers/Functions.php:871
 msgid "SoftwareApplication"
 msgstr ""
 
-#: app/Helpers/Functions.php:837
+#: app/Helpers/Functions.php:872
 msgid "Image License (ImageObject)"
 msgstr ""
 
-#: app/Helpers/Functions.php:839
+#: app/Helpers/Functions.php:874
 msgid "SpecialAnnouncement ( Deprecated )"
 msgstr ""
 
-#: app/Helpers/Functions.php:840
+#: app/Helpers/Functions.php:875
 msgid "VacationRental"
 msgstr ""
 
-#: app/Helpers/Functions.php:841
+#: app/Helpers/Functions.php:876
 msgid "Vehicle listing"
 msgstr ""
 
-#: app/Helpers/Functions.php:842
+#: app/Helpers/Functions.php:877
 msgid "TVSeries"
 msgstr ""
 
-#: app/Helpers/Functions.php:843
+#: app/Helpers/Functions.php:878
 msgid "PodcastEpisode"
 msgstr ""
 
-#: app/Helpers/Functions.php:844
+#: app/Helpers/Functions.php:879
 msgid "DiscussionForumPosting"
 msgstr ""
 
-#: app/Helpers/Functions.php:845
+#: app/Helpers/Functions.php:880
 msgid "Dataset ( Deprecated )"
 msgstr ""
 
-#: app/Helpers/Functions.php:846
+#: app/Helpers/Functions.php:881
 msgid "TaxiService"
 msgstr ""
 
-#: app/Helpers/Functions.php:874
-#: app/Helpers/Functions.php:1156
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:504
+#: app/Helpers/Functions.php:909
+#: app/Helpers/Functions.php:1191
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:506
 #: views/widgets/review-schema.php:14
 msgid "Select"
 msgstr ""
 
-#: app/Helpers/Functions.php:1046
+#: app/Helpers/Functions.php:1081
 msgid "This function should not be called before rtrs_init."
 msgstr ""
 
-#: app/Models/Field.php:149
-#: app/Models/Field.php:677
-#: app/Models/Field.php:815
+#: app/Models/Field.php:157
+#: app/Models/Field.php:685
+#: app/Models/Field.php:823
 msgid "[Pro]"
 msgstr ""
 
-#: app/Models/Field.php:149
+#: app/Models/Field.php:157
 msgid "This is premium field"
 msgstr ""
 
-#: app/Models/Field.php:158
+#: app/Models/Field.php:166
 msgid "Required"
 msgstr ""
 
-#: app/Models/Field.php:163
-#: app/Modules/Review/Shortcodes/ShortcodesInit.php:127
+#: app/Models/Field.php:171
+#: app/Modules/Review/Shortcodes/ShortcodesInit.php:164
 #: templates/reviews.php:81
 msgid "Recommended"
 msgstr ""
 
-#: app/Models/Field.php:173
+#: app/Models/Field.php:181
 msgid "Deprecated"
 msgstr ""
 
-#: app/Models/Field.php:173
+#: app/Models/Field.php:181
 msgid "The Manual Schema field will be removed in a future update."
 msgstr ""
 
-#: app/Models/Field.php:681
-#: app/Models/Field.php:821
+#: app/Models/Field.php:689
+#: app/Models/Field.php:829
 #: app/Modules/Review/Admin/RegisterPostType.php:73
 #: app/Modules/Review/Admin/RegisterPostType.php:74
 msgid "Add New"
 msgstr ""
 
-#: app/Models/Field.php:713
-#: app/Models/Field.php:753
+#: app/Models/Field.php:721
+#: app/Models/Field.php:761
 #: app/Modules/Review/Admin/ReviewSettings.php:518
-#: app/Modules/Review/Ajax/ReviewAjax.php:752
-#: app/Modules/Review/Hooks/ReviewFrontend.php:820
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:100
+#: app/Modules/Review/Ajax/ReviewAjax.php:836
+#: app/Modules/Review/Hooks/ReviewFrontend.php:793
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:138
 msgid "Upload Image"
 msgstr ""
 
-#: app/Models/Field.php:979
+#: app/Models/Field.php:987
 #: app/Modules/Review/Elementor/Controls/ReviewListControls.php:169
 #: app/Modules/Review/Elementor/Controls/ReviewListControls.php:200
-#: app/Modules/Review/Elementor/WidgetBase.php:206
-#: app/Modules/Review/Elementor/WidgetBase.php:434
-#: app/Modules/Review/Elementor/WidgetBase.php:465
+#: app/Modules/Review/Elementor/WidgetBase.php:227
+#: app/Modules/Review/Elementor/WidgetBase.php:455
+#: app/Modules/Review/Elementor/WidgetBase.php:486
 msgid "Color"
 msgstr ""
 
-#: app/Models/Field.php:987
+#: app/Models/Field.php:995
 msgid "Font size"
 msgstr ""
 
-#: app/Models/Field.php:990
-#: app/Models/Field.php:1004
-#: app/Models/Field.php:1020
+#: app/Models/Field.php:998
+#: app/Models/Field.php:1012
+#: app/Models/Field.php:1028
 msgid "Default"
 msgstr ""
 
-#: app/Models/Field.php:1002
+#: app/Models/Field.php:1010
 msgid "Weight"
 msgstr ""
 
-#: app/Models/Field.php:1018
-#: app/Modules/Review/Elementor/WidgetBase.php:231
-#: app/Modules/Review/Elementor/WidgetBase.php:370
+#: app/Models/Field.php:1026
+#: app/Modules/Review/Elementor/WidgetBase.php:252
+#: app/Modules/Review/Elementor/WidgetBase.php:391
 msgid "Alignment"
 msgstr ""
 
-#: app/Models/Field.php:1046
-#: app/Modules/Review/Elementor/WidgetBase.php:235
-#: app/Modules/Review/Elementor/WidgetBase.php:374
+#: app/Models/Field.php:1054
+#: app/Modules/Review/Elementor/WidgetBase.php:256
+#: app/Modules/Review/Elementor/WidgetBase.php:395
 msgid "Left"
 msgstr ""
 
-#: app/Models/Field.php:1047
-#: app/Modules/Review/Elementor/WidgetBase.php:243
-#: app/Modules/Review/Elementor/WidgetBase.php:382
+#: app/Models/Field.php:1055
+#: app/Modules/Review/Elementor/WidgetBase.php:264
+#: app/Modules/Review/Elementor/WidgetBase.php:403
 msgid "Right"
 msgstr ""
 
-#: app/Models/Field.php:1048
-#: app/Modules/Review/Elementor/WidgetBase.php:239
-#: app/Modules/Review/Elementor/WidgetBase.php:378
+#: app/Models/Field.php:1056
+#: app/Modules/Review/Elementor/WidgetBase.php:260
+#: app/Modules/Review/Elementor/WidgetBase.php:399
 msgid "Center"
 msgstr ""
 
-#: app/Models/Field.php:1049
+#: app/Models/Field.php:1057
 msgid "Justify"
 msgstr ""
 
-#: app/Models/Field.php:1055
+#: app/Models/Field.php:1063
 #: app/Modules/Review/Admin/ReviewSettings.php:425
 #: app/Modules/Review/Elementor/Controls/ReviewListControls.php:162
-#: app/Modules/Review/Elementor/WidgetBase.php:427
+#: app/Modules/Review/Elementor/WidgetBase.php:448
 msgid "Normal"
 msgstr ""
 
-#: app/Models/Field.php:1056
+#: app/Models/Field.php:1064
 msgid "Bold"
 msgstr ""
 
-#: app/Models/Field.php:1057
+#: app/Models/Field.php:1065
 msgid "Bolder"
 msgstr ""
 
-#: app/Models/Field.php:1058
+#: app/Models/Field.php:1066
 msgid "Lighter"
 msgstr ""
 
-#: app/Models/Field.php:1059
+#: app/Models/Field.php:1067
 msgid "Inherit"
 msgstr ""
 
-#: app/Models/Field.php:1060
+#: app/Models/Field.php:1068
 msgid "Initial"
 msgstr ""
 
-#: app/Models/Field.php:1061
+#: app/Models/Field.php:1069
 msgid "Unset"
 msgstr ""
 
@@ -2251,9 +2350,9 @@ msgstr ""
 
 #: app/Modules/Review/Admin/Meta/AffiliateOptions.php:71
 #: app/Modules/Review/Admin/ReviewSettings.php:395
-#: app/Modules/Review/Ajax/ReviewAjax.php:824
+#: app/Modules/Review/Ajax/ReviewAjax.php:918
 #: app/Modules/Review/Elementor/Widgets/AffiliateReview.php:96
-#: app/Modules/Review/Hooks/ReviewFrontend.php:986
+#: app/Modules/Review/Hooks/ReviewFrontend.php:959
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:230
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:684
 #: views/settings/review-settings.php:110
@@ -2317,18 +2416,18 @@ msgstr ""
 #: app/Modules/Review/Admin/Meta/AffiliateOptions.php:148
 #: app/Modules/Review/Admin/Meta/AffiliateOptions.php:175
 #: app/Modules/Review/Admin/Meta/AffiliateOptions.php:202
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:245
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:253
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:260
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:277
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:286
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:295
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:303
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:311
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:319
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:327
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:353
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:369
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:247
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:255
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:262
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:279
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:288
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:297
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:305
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:313
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:321
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:329
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:355
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:371
 #: views/settings/ai-settings.php:205
 #: views/settings/schema-archive-settings.php:19
 #: views/settings/schema-archive-settings.php:49
@@ -2378,19 +2477,19 @@ msgid "Google Schema JSON-LD"
 msgstr ""
 
 #: app/Modules/Review/Admin/Meta/AffiliateOptions.php:201
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:198
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:210
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:223
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:230
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:238
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:335
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:344
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:199
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:212
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:225
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:232
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:240
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:337
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:346
 msgid "Disable"
 msgstr ""
 
 #: app/Modules/Review/Admin/Meta/AffiliateOptions.php:209
 #: app/Modules/Review/Admin/ReviewSettings.php:113
-#: app/Modules/Review/Hooks/ReviewFrontend.php:983
+#: app/Modules/Review/Hooks/ReviewFrontend.php:956
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:308
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:398
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:488
@@ -2403,23 +2502,23 @@ msgstr ""
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1285
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1336
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1398
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1686
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1871
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1911
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2108
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2228
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2255
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2268
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2281
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2333
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2387
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2446
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2493
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2540
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2783
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2878
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3086
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3202
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1687
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1872
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1912
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2109
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2229
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2256
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2269
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2282
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2334
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2388
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2447
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2494
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2541
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2784
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2879
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3088
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3204
 #: views/settings/schema-settings.php:130
 #: views/settings/schema-sub_organization-settings.php:23
 msgid "Name"
@@ -2427,17 +2526,17 @@ msgstr ""
 
 #: app/Modules/Review/Admin/Meta/AffiliateOptions.php:216
 #: app/Modules/Review/Admin/ReviewSettings.php:479
-#: app/Modules/Review/Ajax/ReviewAjax.php:747
-#: app/Modules/Review/Hooks/ReviewFrontend.php:814
+#: app/Modules/Review/Ajax/ReviewAjax.php:831
+#: app/Modules/Review/Hooks/ReviewFrontend.php:787
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:708
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:713
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:993
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1144
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1295
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1916
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2291
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2345
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2840
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1917
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2292
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2346
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2841
 #: views/settings/review-settings.php:112
 #: views/settings/schema-settings.php:212
 msgid "Image"
@@ -2462,20 +2561,20 @@ msgstr ""
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1290
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1342
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1464
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1692
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1876
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1921
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2185
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2234
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2312
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2339
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2452
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2499
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2561
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2834
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2884
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3115
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3209
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1693
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1877
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1922
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2186
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2235
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2313
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2340
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2453
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2500
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2562
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2835
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2885
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3117
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3211
 #: views/settings/review-settings.php:109
 #: views/settings/schema-settings.php:361
 msgid "Description"
@@ -2582,22 +2681,22 @@ msgstr ""
 
 #: app/Modules/Review/Admin/Meta/AffiliateOptions.php:335
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1485
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2239
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2240
 msgid "Price currency"
 msgstr ""
 
 #: app/Modules/Review/Admin/Meta/AffiliateOptions.php:336
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1486
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1932
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2240
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1933
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2241
 msgid "The 3-letter currency code. (USD)"
 msgstr ""
 
 #: app/Modules/Review/Admin/Meta/AffiliateOptions.php:342
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:518
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:520
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1478
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1926
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2245
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1927
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2246
 msgid "Price"
 msgstr ""
 
@@ -2627,12 +2726,12 @@ msgstr ""
 #: app/Modules/Review/Admin/Meta/AffiliateOptions.php:381
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:150
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:667
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1776
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2143
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3144
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3154
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3217
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3269
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1777
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2144
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3146
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3156
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3219
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3271
 msgid "Select one"
 msgstr ""
 
@@ -2708,17 +2807,17 @@ msgid "A URL to the product web page (that includes the Offer). (Don't use offer
 msgstr ""
 
 #: app/Modules/Review/Admin/Meta/AffiliateOptions.php:409
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:394
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:396
 msgid "Parent class for adding custom css"
 msgstr ""
 
 #: app/Modules/Review/Admin/Meta/AffiliateOptions.php:416
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:402
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:404
 msgid "Width"
 msgstr ""
 
 #: app/Modules/Review/Admin/Meta/AffiliateOptions.php:417
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:403
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:405
 msgid "Layout width, Like: 400px or 50% etc"
 msgstr ""
 
@@ -2753,8 +2852,8 @@ msgstr ""
 #: app/Modules/Review/Admin/Meta/AffiliateOptions.php:458
 #: app/Modules/Review/Elementor/Controls/ReviewListControls.php:105
 #: app/Modules/Review/Elementor/Controls/ReviewListControls.php:236
-#: app/Modules/Review/Elementor/WidgetBase.php:501
-#: app/Modules/Review/Elementor/WidgetBase.php:563
+#: app/Modules/Review/Elementor/WidgetBase.php:522
+#: app/Modules/Review/Elementor/WidgetBase.php:584
 msgid "Border Radius"
 msgstr ""
 
@@ -2804,7 +2903,7 @@ msgid "Button Border Hover Color"
 msgstr ""
 
 #: app/Modules/Review/Admin/Meta/MetaOptions.php:39
-#: app/Modules/Review/Shortcodes/ShortcodesInit.php:123
+#: app/Modules/Review/Shortcodes/ShortcodesInit.php:160
 #: templates/reviews.php:77
 msgid "Top Rated"
 msgstr ""
@@ -2814,13 +2913,13 @@ msgid "Lowest Rating"
 msgstr ""
 
 #: app/Modules/Review/Admin/Meta/MetaOptions.php:41
-#: app/Modules/Review/Shortcodes/ShortcodesInit.php:131
+#: app/Modules/Review/Shortcodes/ShortcodesInit.php:168
 #: templates/reviews.php:85
 msgid "Latest First"
 msgstr ""
 
 #: app/Modules/Review/Admin/Meta/MetaOptions.php:42
-#: app/Modules/Review/Shortcodes/ShortcodesInit.php:133
+#: app/Modules/Review/Shortcodes/ShortcodesInit.php:170
 #: templates/reviews.php:87
 msgid "Oldest First"
 msgstr ""
@@ -2888,238 +2987,238 @@ msgstr ""
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1090
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1241
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1392
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1602
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1670
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1979
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2056
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2103
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2222
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2440
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2487
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2534
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2652
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2771
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2812
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2872
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3004
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3080
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3196
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1603
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1671
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1980
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2057
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2104
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2223
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2441
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2488
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2535
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2653
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2772
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2813
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2873
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3006
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3082
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3198
 msgid "Hide"
 msgstr ""
 
-#. translators: %s: shortcode tag
+#. translators: 1: shortcode tag, 2: shortcode with post_id attribute
 #: app/Modules/Review/Admin/Meta/MetaOptions.php:189
 #, php-format
-msgid "When enabled, the review summary will be hidden, but you can still display it using the %s shortcode."
+msgid "When enabled, the review summary will be hidden, but you can still display it using the %1$s shortcode. It can also be shown on any other page with %2$s, which reads the reviews belonging to that post — reviews stay owned by the source post, nothing is moved or copied."
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:197
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:198
 msgid "Hide Review List?"
 msgstr ""
 
-#. translators: %s: shortcode tag
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:201
+#. translators: 1: shortcode tag, 2: shortcode with post_id attribute
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:202
 #, php-format
-msgid "When enabled, the review list will be hidden, but you can still display it using the %s shortcode."
+msgid "When enabled, the review list will be hidden, but you can still display it using the %1$s shortcode. It can also be shown on any other page with %2$s, which reads the reviews belonging to that post — reviews stay owned by the source post, nothing is moved or copied."
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:209
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:211
 msgid "Hide Review Form?"
 msgstr ""
 
 #. translators: %s: shortcode tag
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:213
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:215
 #, php-format
-msgid "When enabled, the review form will be hidden, but you can still display it using the %s shortcode."
+msgid "When enabled, the review form will be hidden, but you can still display it using the %s shortcode. The form always submits reviews to the page it is placed on, so it does not take a source post."
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:222
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:224
 msgid "Review title disable?"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:229
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:231
 msgid "Disable human readable time format ?"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:231
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:233
 msgid "By default review time is human readable format such as \"1 hour ago\", \"5 mins ago\", \"2 days ago \" Or "
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:231
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:233
 msgid "Go to General Settings for change date formate"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:237
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:239
 msgid "Review website url disable?"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:244
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:246
 msgid "Allow image review?"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:252
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:254
 msgid "Allow video review?"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:259
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:261
 msgid "Allow pros cons?"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:267
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:269
 msgid "Pros cons limit"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:268
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:270
 msgid "How many field field you want to allow"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:276
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:278
 msgid "Allow recommendation?"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:285
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:287
 msgid "Highlight review?"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:294
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:296
 msgid "Sticky review?"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:302
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:304
 msgid "Social share?"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:310
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:312
 msgid "Allow review like?"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:318
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:320
 msgid "Allow review dislike?"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:326
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:328
 msgid "Allow anonymous review?"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:334
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:336
 msgid "Email field disable?"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:336
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:345
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:338
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:347
 msgid "Go To Discussion"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:336
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:345
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:338
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:347
 msgid ". You have to uncheck the settings."
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:336
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:345
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:338
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:347
 msgid "Comment author must fill out name and email"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:343
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:345
 msgid "Author field disable?"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:352
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:354
 msgid "Show purchase badge?"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:354
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:356
 msgid "It will show WC, EDD purchased badge"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:360
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:362
 msgid "Allow google recaptcha?"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:361
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:363
 msgid "When you enable google captcha, you must need to fill up Google captcha v3 credential from"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:366
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:368
 msgid "Filter?"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:374
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:376
 msgid "Filter Options"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:411
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:413
 #: app/Modules/Review/Elementor/Controls/ReviewFormControls.php:136
 #: app/Modules/Review/Elementor/Controls/ReviewListControls.php:127
-#: app/Modules/Review/Elementor/WidgetBase.php:272
-#: app/Modules/Review/Elementor/WidgetBase.php:587
+#: app/Modules/Review/Elementor/WidgetBase.php:293
+#: app/Modules/Review/Elementor/WidgetBase.php:608
 msgid "Margin"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:412
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:414
 msgid "Layout margin, Like: 50px"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:420
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:422
 #: app/Modules/Review/Elementor/Controls/ReviewListControls.php:248
-#: app/Modules/Review/Elementor/WidgetBase.php:258
-#: app/Modules/Review/Elementor/WidgetBase.php:513
-#: app/Modules/Review/Elementor/WidgetBase.php:575
+#: app/Modules/Review/Elementor/WidgetBase.php:279
+#: app/Modules/Review/Elementor/WidgetBase.php:534
+#: app/Modules/Review/Elementor/WidgetBase.php:596
 msgid "Padding"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:421
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:423
 msgid "Layout padding, Like: 50px"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:426
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:428
 msgid "Review title"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:431
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:433
 msgid "Review text"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:436
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:438
 msgid "Date text"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:443
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:445
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1254
 msgid "Author name"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:450
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:452
 msgid "Author name hover"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:465
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:467
 msgid "Star color"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:472
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:474
 msgid "Meta icon color"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:488
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:490
 msgid "Number"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:489
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:491
 msgid "Number Ajax"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:490
-#: app/Modules/Review/Shortcodes/ShortcodesInit.php:214
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:492
+#: app/Modules/Review/Shortcodes/ShortcodesInit.php:251
 #: templates/reviews.php:179
 msgid "Load More"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:491
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:493
 msgid "Auto Scroll"
 msgstr ""
 
-#: app/Modules/Review/Admin/Meta/MetaOptions.php:517
+#: app/Modules/Review/Admin/Meta/MetaOptions.php:519
 msgid "Quality"
 msgstr ""
 
@@ -3137,7 +3236,7 @@ msgstr ""
 
 #: app/Modules/Review/Admin/Meta/ReviewMeta.php:46
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1572
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2024
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2025
 msgid "Best rating"
 msgstr ""
 
@@ -3147,7 +3246,7 @@ msgstr ""
 
 #: app/Modules/Review/Admin/Meta/ReviewMeta.php:52
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1579
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2031
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2032
 msgid "Worst rating"
 msgstr ""
 
@@ -3286,10 +3385,10 @@ msgid "Permalink:"
 msgstr ""
 
 #: app/Modules/Review/Admin/ReviewSettings.php:107
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1608
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1985
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2949
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3010
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1609
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1986
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2950
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3012
 msgid "Author"
 msgstr ""
 
@@ -3298,8 +3397,8 @@ msgid "Comment Author"
 msgstr ""
 
 #: app/Modules/Review/Admin/ReviewSettings.php:117
-#: app/Modules/Review/Hooks/ReviewFrontend.php:984
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2551
+#: app/Modules/Review/Hooks/ReviewFrontend.php:957
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2552
 #: views/settings/schema-corporate_contacts-settings.php:50
 #: views/settings/schema-settings.php:241
 msgid "Email"
@@ -3309,16 +3408,16 @@ msgstr ""
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1053
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1204
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1355
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2296
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2408
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2788
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2829
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2937
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3095
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3131
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3233
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3254
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3261
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2297
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2409
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2789
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2830
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2938
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3097
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3133
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3235
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3256
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3263
 #: views/settings/schema-corporate_contacts-settings.php:43
 #: views/settings/schema-sub_organization-settings.php:28
 msgid "URL"
@@ -3428,8 +3527,8 @@ msgstr ""
 
 #: app/Modules/Review/Admin/ReviewSettings.php:339
 #: app/Modules/Review/Admin/ReviewTable.php:240
-#: app/Modules/Review/Ajax/ReviewAjax.php:655
-#: app/Modules/Review/Hooks/ReviewFrontend.php:751
+#: app/Modules/Review/Ajax/ReviewAjax.php:739
+#: app/Modules/Review/Hooks/ReviewFrontend.php:724
 #: views/settings/review-settings.php:108
 msgid "Rating"
 msgstr ""
@@ -3530,19 +3629,19 @@ msgstr ""
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1086
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1237
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1388
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1666
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2052
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2099
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2218
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2436
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2483
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2530
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2648
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2767
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2808
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2868
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3076
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3192
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1667
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2053
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2100
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2219
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2437
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2484
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2531
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2649
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2768
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2809
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2869
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3078
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3194
 msgid "Status"
 msgstr ""
 
@@ -3658,81 +3757,77 @@ msgctxt "comment"
 msgid "Mark as Spam"
 msgstr ""
 
-#: app/Modules/Review/Admin/ReviewTable.php:745
-msgid "Action failed. Please refresh the page and retry."
-msgstr ""
-
-#: app/Modules/Review/Ajax/ReviewAjax.php:343
-#: app/Modules/Review/Ajax/ReviewAjax.php:451
+#: app/Modules/Review/Ajax/ReviewAjax.php:395
+#: app/Modules/Review/Ajax/ReviewAjax.php:508
 msgid "You must be logged in to upload files."
 msgstr ""
 
 #. translators: 1: uploaded file extension, 2: comma separated list of allowed file types
-#: app/Modules/Review/Ajax/ReviewAjax.php:364
-#: app/Modules/Review/Ajax/ReviewAjax.php:471
+#: app/Modules/Review/Ajax/ReviewAjax.php:416
+#: app/Modules/Review/Ajax/ReviewAjax.php:528
 #, php-format
 msgid "Invalid file type: %1$s. Supported file types: %2$s"
 msgstr ""
 
 #. translators: %s: maximum allowed upload file size
-#: app/Modules/Review/Ajax/ReviewAjax.php:378
-#: app/Modules/Review/Ajax/ReviewAjax.php:485
+#: app/Modules/Review/Ajax/ReviewAjax.php:430
+#: app/Modules/Review/Ajax/ReviewAjax.php:542
 #, php-format
 msgid "File is too large. Max. upload file size is %s"
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:592
+#: app/Modules/Review/Ajax/ReviewAjax.php:676
 msgid "Sorry! You do not have permission."
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:614
+#: app/Modules/Review/Ajax/ReviewAjax.php:698
 msgid "Edit your review"
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:679
-#: app/Modules/Review/Hooks/ReviewFrontend.php:779
+#: app/Modules/Review/Ajax/ReviewAjax.php:763
+#: app/Modules/Review/Hooks/ReviewFrontend.php:752
 #: templates/partials/pros-cons.php:28
 msgid "PROS"
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:699
-#: app/Modules/Review/Ajax/ReviewAjax.php:726
-#: app/Modules/Review/Hooks/ReviewFrontend.php:785
-#: app/Modules/Review/Hooks/ReviewFrontend.php:797
+#: app/Modules/Review/Ajax/ReviewAjax.php:783
+#: app/Modules/Review/Ajax/ReviewAjax.php:810
+#: app/Modules/Review/Hooks/ReviewFrontend.php:758
+#: app/Modules/Review/Hooks/ReviewFrontend.php:770
 msgid "Add Field"
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:705
-#: app/Modules/Review/Hooks/ReviewFrontend.php:791
+#: app/Modules/Review/Ajax/ReviewAjax.php:789
+#: app/Modules/Review/Hooks/ReviewFrontend.php:764
 #: templates/partials/pros-cons.php:42
 msgid "CONS"
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:753
-#: app/Modules/Review/Ajax/ReviewAjax.php:794
-#: app/Modules/Review/Hooks/ReviewFrontend.php:821
-#: app/Modules/Review/Hooks/ReviewFrontend.php:862
+#: app/Modules/Review/Ajax/ReviewAjax.php:837
+#: app/Modules/Review/Ajax/ReviewAjax.php:878
+#: app/Modules/Review/Hooks/ReviewFrontend.php:794
+#: app/Modules/Review/Hooks/ReviewFrontend.php:835
 msgid "External Image URL"
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:762
-#: app/Modules/Review/Hooks/ReviewFrontend.php:830
+#: app/Modules/Review/Ajax/ReviewAjax.php:846
+#: app/Modules/Review/Hooks/ReviewFrontend.php:803
 msgid "Choose Image"
 msgstr ""
 
 #. translators: %s: login URL
-#: app/Modules/Review/Ajax/ReviewAjax.php:776
-#: app/Modules/Review/Hooks/ReviewFrontend.php:844
+#: app/Modules/Review/Ajax/ReviewAjax.php:860
+#: app/Modules/Review/Hooks/ReviewFrontend.php:817
 #, php-format
 msgid "Please <a href=\"%s\">log in</a> to upload images."
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:830
+#: app/Modules/Review/Ajax/ReviewAjax.php:919
 msgid "Write your review"
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:838
-#: app/Modules/Review/Hooks/ReviewFrontend.php:980
+#: app/Modules/Review/Ajax/ReviewAjax.php:920
+#: app/Modules/Review/Hooks/ReviewFrontend.php:953
 msgid "Submit Review"
 msgstr ""
 
@@ -3798,8 +3893,8 @@ msgstr ""
 
 #: app/Modules/Review/Elementor/Controls/ReviewListControls.php:97
 #: app/Modules/Review/Elementor/Controls/ReviewListControls.php:227
-#: app/Modules/Review/Elementor/WidgetBase.php:492
-#: app/Modules/Review/Elementor/WidgetBase.php:555
+#: app/Modules/Review/Elementor/WidgetBase.php:513
+#: app/Modules/Review/Elementor/WidgetBase.php:576
 msgid "Border"
 msgstr ""
 
@@ -3808,21 +3903,21 @@ msgid "Item Background"
 msgstr ""
 
 #: app/Modules/Review/Elementor/Controls/ReviewListControls.php:152
-#: app/Modules/Review/Elementor/WidgetBase.php:198
-#: app/Modules/Review/Elementor/WidgetBase.php:417
+#: app/Modules/Review/Elementor/WidgetBase.php:219
+#: app/Modules/Review/Elementor/WidgetBase.php:438
 msgid "Typography"
 msgstr ""
 
 #: app/Modules/Review/Elementor/Controls/ReviewListControls.php:180
 #: app/Modules/Review/Elementor/Controls/ReviewListControls.php:211
-#: app/Modules/Review/Elementor/WidgetBase.php:218
-#: app/Modules/Review/Elementor/WidgetBase.php:445
-#: app/Modules/Review/Elementor/WidgetBase.php:476
+#: app/Modules/Review/Elementor/WidgetBase.php:239
+#: app/Modules/Review/Elementor/WidgetBase.php:466
+#: app/Modules/Review/Elementor/WidgetBase.php:497
 msgid "Background Color"
 msgstr ""
 
 #: app/Modules/Review/Elementor/Controls/ReviewListControls.php:193
-#: app/Modules/Review/Elementor/WidgetBase.php:458
+#: app/Modules/Review/Elementor/WidgetBase.php:479
 msgid "Hover"
 msgstr ""
 
@@ -3863,62 +3958,74 @@ msgstr ""
 msgid "Percent Color"
 msgstr ""
 
-#: app/Modules/Review/Elementor/WidgetBase.php:36
+#: app/Modules/Review/Elementor/WidgetBase.php:44
 msgid "Reviews are globally disabled. Enable them in SchemaEngine AI > Settings."
 msgstr ""
 
-#: app/Modules/Review/Elementor/WidgetBase.php:46
+#: app/Modules/Review/Elementor/WidgetBase.php:54
 msgid "Reviews are not enabled for this post type."
 msgstr ""
 
-#: app/Modules/Review/Elementor/WidgetBase.php:305
+#: app/Modules/Review/Elementor/WidgetBase.php:326
 msgid "Star Color"
 msgstr ""
 
-#: app/Modules/Review/Elementor/WidgetBase.php:317
+#: app/Modules/Review/Elementor/WidgetBase.php:338
 msgid "Empty Star Color"
 msgstr ""
 
-#: app/Modules/Review/Elementor/WidgetBase.php:330
+#: app/Modules/Review/Elementor/WidgetBase.php:351
 msgid "Star Size"
 msgstr ""
 
-#: app/Modules/Review/Elementor/WidgetBase.php:350
+#: app/Modules/Review/Elementor/WidgetBase.php:371
 msgid "Star Gap"
 msgstr ""
 
-#: app/Modules/Review/Elementor/WidgetBase.php:545
+#: app/Modules/Review/Elementor/WidgetBase.php:566
 msgid "Background"
 msgstr ""
 
-#: app/Modules/Review/Elementor/WidgetBase.php:602
+#: app/Modules/Review/Elementor/WidgetBase.php:633
 msgid "Info"
 msgstr ""
 
-#: app/Modules/Review/Elementor/WidgetBase.php:611
+#: app/Modules/Review/Elementor/WidgetBase.php:642
+msgid "Review Source Post ID"
+msgstr ""
+
+#: app/Modules/Review/Elementor/WidgetBase.php:645
+msgid "Leave empty to use the current post. Enter a post/page ID to display the reviews that belong to that post. The reviews stay owned by the source post — nothing is moved or copied."
+msgstr ""
+
+#: app/Modules/Review/Elementor/WidgetBase.php:655
+msgid "Displays reviews for the current post, or for the source post set above."
+msgstr ""
+
+#: app/Modules/Review/Elementor/WidgetBase.php:656
 msgid "This widget displays the review list for the current post. No additional configuration is needed."
 msgstr ""
 
-#: app/Modules/Review/Elementor/WidgetBase.php:630
+#: app/Modules/Review/Elementor/WidgetBase.php:675
 msgid "Post ID"
 msgstr ""
 
-#: app/Modules/Review/Elementor/WidgetBase.php:633
-msgid "Leave empty to use the current post."
+#: app/Modules/Review/Elementor/WidgetBase.php:678
+msgid "Leave empty to use the current post. Enter a post/page ID to show that post's rating instead; the post must be publicly viewable."
 msgstr ""
 
-#: app/Modules/Review/Elementor/WidgetBase.php:640
+#: app/Modules/Review/Elementor/WidgetBase.php:685
 msgid "Hide If No Rating"
 msgstr ""
 
-#: app/Modules/Review/Elementor/WidgetBase.php:642
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1834
+#: app/Modules/Review/Elementor/WidgetBase.php:687
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1835
 #: app/Modules/Schema/Hooks/ElementorFaq.php:54
 msgid "Yes"
 msgstr ""
 
-#: app/Modules/Review/Elementor/WidgetBase.php:643
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1835
+#: app/Modules/Review/Elementor/WidgetBase.php:688
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1836
 #: app/Modules/Schema/Hooks/ElementorFaq.php:55
 msgid "No"
 msgstr ""
@@ -3943,8 +4050,8 @@ msgstr ""
 #: app/Modules/Review/Elementor/Widgets/AverageRatingCount.php:87
 #: app/Modules/Review/Elementor/Widgets/AverageRatingStars.php:88
 #: app/Modules/Review/Elementor/Widgets/ReviewForm.php:80
-#: app/Modules/Review/Elementor/Widgets/ReviewList.php:73
-#: app/Modules/Review/Elementor/Widgets/ReviewSummary.php:74
+#: app/Modules/Review/Elementor/Widgets/ReviewList.php:74
+#: app/Modules/Review/Elementor/Widgets/ReviewSummary.php:75
 msgid "Wrapper Style"
 msgstr ""
 
@@ -3976,51 +4083,51 @@ msgstr ""
 msgid "Submit Button Style"
 msgstr ""
 
-#: app/Modules/Review/Elementor/Widgets/ReviewList.php:38
+#: app/Modules/Review/Elementor/Widgets/ReviewList.php:39
 msgid "Review List"
 msgstr ""
 
-#: app/Modules/Review/Elementor/Widgets/ReviewSummary.php:38
+#: app/Modules/Review/Elementor/Widgets/ReviewSummary.php:39
 #: app/Supports/FluentCart/FluentCartReview.php:118
 #: app/Supports/SureCart/SureCartReview.php:146
 msgid "Review Summary"
 msgstr ""
 
-#: app/Modules/Review/Elementor/Widgets/ReviewSummary.php:98
+#: app/Modules/Review/Elementor/Widgets/ReviewSummary.php:107
 msgid "No reviews found for this post. The summary will appear once reviews are submitted."
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:461
-#: app/Modules/Review/Hooks/ReviewFrontend.php:1113
+#: app/Modules/Review/Helpers/ReviewFns.php:1228
+#: app/Modules/Review/Hooks/ReviewFrontend.php:1086
 msgid "Only logged in customers who have purchased this product may leave a review."
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:497
+#: app/Modules/Review/Helpers/ReviewFns.php:1264
 msgid "Month"
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:507
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1775
+#: app/Modules/Review/Helpers/ReviewFns.php:1274
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1776
 msgid "Day"
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:508
+#: app/Modules/Review/Helpers/ReviewFns.php:1275
 msgid "Year"
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:509
+#: app/Modules/Review/Helpers/ReviewFns.php:1276
 msgid "Hour"
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:510
+#: app/Modules/Review/Helpers/ReviewFns.php:1277
 msgid "Minute"
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:542
+#: app/Modules/Review/Helpers/ReviewFns.php:1309
 msgid "OK"
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:558
+#: app/Modules/Review/Helpers/ReviewFns.php:1325
 msgid "ago"
 msgstr ""
 
@@ -4052,79 +4159,79 @@ msgstr ""
 msgid "Review Submission Failed"
 msgstr ""
 
-#: app/Modules/Review/Hooks/ReviewFrontend.php:900
+#: app/Modules/Review/Hooks/ReviewFrontend.php:873
 #: views/settings/review-settings.php:78
 msgid "I agree that my review and personal data may be displayed publicly in accordance with the Privacy Policy."
 msgstr ""
 
-#: app/Modules/Review/Hooks/ReviewFrontend.php:973
+#: app/Modules/Review/Hooks/ReviewFrontend.php:946
 msgid "Leave feedback about this"
 msgstr ""
 
 #. translators: %s: comment author name
-#: app/Modules/Review/Hooks/ReviewFrontend.php:976
+#: app/Modules/Review/Hooks/ReviewFrontend.php:949
 #, php-format
 msgid "Leave feedback about this to %s"
 msgstr ""
 
-#: app/Modules/Review/Hooks/ReviewFrontend.php:979
+#: app/Modules/Review/Hooks/ReviewFrontend.php:952
 msgid "Cancel Reply"
 msgstr ""
 
-#: app/Modules/Review/Hooks/ReviewFrontend.php:985
+#: app/Modules/Review/Hooks/ReviewFrontend.php:958
 msgid "Website"
 msgstr ""
 
-#: app/Modules/Review/Hooks/ReviewFrontend.php:987
+#: app/Modules/Review/Hooks/ReviewFrontend.php:960
 msgid "Write your review *"
 msgstr ""
 
-#: app/Modules/Review/Hooks/ReviewFrontend.php:1114
+#: app/Modules/Review/Hooks/ReviewFrontend.php:1087
 msgid "Reviews can only be left by \"verified owners\""
 msgstr ""
 
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:87
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:125
 msgid " for free version."
 msgstr ""
 
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:96
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:134
 msgid "Highlight?"
 msgstr ""
 
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:97
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:135
 msgid "Remove Highlight?"
 msgstr ""
 
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:98
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:136
 msgid "Loading..."
 msgstr ""
 
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:101
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:139
 msgid "Upload Video"
 msgstr ""
 
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:103
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:141
 msgid "[PRO]"
 msgstr ""
 
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:105
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:143
 msgid " pros field are allowed"
 msgstr ""
 
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:106
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:144
 msgid " cons field are allowed"
 msgstr ""
 
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:112
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:150
 msgid "Please enter a valid image URL."
 msgstr ""
 
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:113
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:151
 msgid "Please enter a valid video URL."
 msgstr ""
 
 #. translators: %d: total number of reviewers
-#: app/Modules/Review/Shortcodes/ShortcodesInit.php:105
+#: app/Modules/Review/Shortcodes/ShortcodesInit.php:142
 #: templates/reviews.php:59
 #, php-format
 msgid "Reviewed by %d user"
@@ -4132,63 +4239,63 @@ msgid_plural "Reviewed by %d users"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/Modules/Review/Shortcodes/ShortcodesInit.php:119
+#: app/Modules/Review/Shortcodes/ShortcodesInit.php:156
 #: templates/reviews.php:73
 msgid "Sort:"
 msgstr ""
 
-#: app/Modules/Review/Shortcodes/ShortcodesInit.php:121
+#: app/Modules/Review/Shortcodes/ShortcodesInit.php:158
 #: templates/reviews.php:75
 msgid "All Review"
 msgstr ""
 
-#: app/Modules/Review/Shortcodes/ShortcodesInit.php:125
+#: app/Modules/Review/Shortcodes/ShortcodesInit.php:162
 #: templates/reviews.php:79
 msgid "Low Rated"
 msgstr ""
 
-#: app/Modules/Review/Shortcodes/ShortcodesInit.php:129
+#: app/Modules/Review/Shortcodes/ShortcodesInit.php:166
 #: templates/reviews.php:83
 msgid "Highlighted"
 msgstr ""
 
-#: app/Modules/Review/Shortcodes/ShortcodesInit.php:142
+#: app/Modules/Review/Shortcodes/ShortcodesInit.php:179
 #: templates/reviews.php:98
 msgid "Filter:"
 msgstr ""
 
-#: app/Modules/Review/Shortcodes/ShortcodesInit.php:144
+#: app/Modules/Review/Shortcodes/ShortcodesInit.php:181
 #: templates/reviews.php:100
 msgid "All Star"
 msgstr ""
 
-#: app/Modules/Review/Shortcodes/ShortcodesInit.php:145
+#: app/Modules/Review/Shortcodes/ShortcodesInit.php:182
 #: templates/reviews.php:101
 msgid "5 Star"
 msgstr ""
 
-#: app/Modules/Review/Shortcodes/ShortcodesInit.php:146
+#: app/Modules/Review/Shortcodes/ShortcodesInit.php:183
 #: templates/reviews.php:102
 msgid "4 Star"
 msgstr ""
 
-#: app/Modules/Review/Shortcodes/ShortcodesInit.php:147
+#: app/Modules/Review/Shortcodes/ShortcodesInit.php:184
 #: templates/reviews.php:103
 msgid "3 Star"
 msgstr ""
 
-#: app/Modules/Review/Shortcodes/ShortcodesInit.php:148
+#: app/Modules/Review/Shortcodes/ShortcodesInit.php:185
 #: templates/reviews.php:104
 msgid "2 Star"
 msgstr ""
 
-#: app/Modules/Review/Shortcodes/ShortcodesInit.php:149
+#: app/Modules/Review/Shortcodes/ShortcodesInit.php:186
 #: templates/reviews.php:105
 msgid "1 Star"
 msgstr ""
 
 #. translators: %d: number of users who opted out of public review display
-#: app/Modules/Review/Shortcodes/ShortcodesInit.php:185
+#: app/Modules/Review/Shortcodes/ShortcodesInit.php:222
 #: templates/reviews.php:140
 #, php-format
 msgid "%d more user is not interested in showing their review publicly."
@@ -4213,13 +4320,13 @@ msgid "Questions & Answers"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/FaqPageMeta.php:42
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2068
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2069
 msgid "Question"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/FaqPageMeta.php:48
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2073
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2705
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2074
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2706
 msgid "Answer"
 msgstr ""
 
@@ -4281,15 +4388,15 @@ msgstr ""
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1081
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1232
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1383
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1661
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2094
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2213
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2431
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2478
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2525
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2863
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3071
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3187
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1662
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2095
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2214
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2432
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2479
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2526
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2864
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3073
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3189
 msgid "Auto Fill"
 msgstr ""
 
@@ -4305,22 +4412,22 @@ msgstr ""
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1089
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1240
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1391
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1601
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1669
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1978
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2055
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2102
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2221
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2439
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2486
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2533
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2651
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2770
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2811
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2871
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3003
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3079
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3195
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1602
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1670
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1979
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2056
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2103
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2222
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2440
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2487
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2534
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2652
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2771
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2812
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2872
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3005
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3081
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3197
 msgid "Show"
 msgstr ""
 
@@ -4340,17 +4447,17 @@ msgid "Article title"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:147
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3152
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3267
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3154
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3269
 msgid "Author Type"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:159
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:945
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1103
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2731
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3162
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3277
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2732
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3164
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3279
 msgid "Author Name"
 msgstr ""
 
@@ -4365,8 +4472,8 @@ msgstr ""
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:952
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1110
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1261
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2694
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2736
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2695
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2737
 msgid "Author URL"
 msgstr ""
 
@@ -4461,13 +4568,13 @@ msgstr ""
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:418
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:508
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:597
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1617
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1994
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2459
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2506
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2593
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3019
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3045
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1618
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1995
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2460
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2507
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2594
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3021
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3047
 msgid "A reference page that unambiguously indicates the item's identity; for example, the URL of the item's Wikipedia page, Freebase page, or official website.<br> Enter new line for every entry"
 msgstr ""
 
@@ -4484,8 +4591,8 @@ msgstr ""
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:607
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:874
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1435
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1742
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2625
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1743
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2626
 #: views/settings/schema-settings.php:290
 msgid "Country"
 msgstr ""
@@ -4495,9 +4602,9 @@ msgstr ""
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:521
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:610
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1438
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1680
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1745
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2628
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1681
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1746
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2629
 #: views/settings/review-settings.php:135
 #: views/settings/schema-archive-settings.php:31
 #: views/settings/schema-corporate_contacts-settings.php:33
@@ -4556,48 +4663,48 @@ msgid "Schema ID"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:669
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1778
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1779
 msgid "Monday"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:670
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1779
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1780
 msgid "Tuesday"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:671
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1780
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1781
 msgid "Wednesday"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:672
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1781
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1782
 msgid "Thursday"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:673
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1782
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1783
 msgid "Friday"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:674
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1783
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1784
 msgid "Saturday"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:675
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1784
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1785
 msgid "Sunday"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:677
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1786
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1787
 msgid "Don't add same day multiple time"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:702
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3109
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3226
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3111
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3228
 msgid "Language"
 msgstr ""
 
@@ -4643,7 +4750,7 @@ msgid "An alternative or commonly known name (nickname, alias, or short name)."
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:779
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2581
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2582
 msgid "Gender"
 msgstr ""
 
@@ -4787,7 +4894,7 @@ msgstr ""
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:978
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1129
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1280
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2328
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2329
 msgid "Video Info"
 msgstr ""
 
@@ -4797,32 +4904,32 @@ msgstr ""
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1203
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1300
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1354
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2351
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3253
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2352
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3255
 msgid "Content URL"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1003
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1154
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1305
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2357
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3260
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2358
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3262
 msgid "Embed URL"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1004
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1155
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1306
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3255
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3257
 msgid "A URL pointing to the actual video media file. This file should be in .mpg, .mpeg, .mp4, .m4v, .mov, .wmv, .asf, .avi, .ra, .ram, .rm, .flv, or other video file format."
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1009
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1160
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1311
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2363
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3102
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3240
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2364
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3104
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3242
 msgid "Upload Date"
 msgstr ""
 
@@ -4830,11 +4937,11 @@ msgstr ""
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1013
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1164
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1315
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1633
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2010
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2367
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2900
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3035
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1634
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2011
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2368
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2901
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3037
 #, php-format
 msgid "The date (in ISO 8601 date format), Like this: %s"
 msgstr ""
@@ -4845,18 +4952,18 @@ msgstr ""
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1197
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1322
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1348
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2375
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2890
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3123
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3247
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2376
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2891
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3125
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3249
 msgid "Duration"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1021
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1172
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1323
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2376
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2891
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2377
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2892
 msgid "Runtime of the movie in ISO 8601 format (for example, \"PT2H22M\" (142 minutes))."
 msgstr ""
 
@@ -4869,42 +4976,42 @@ msgstr ""
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1035
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1186
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1337
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3088
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3090
 msgid "The title of the audio"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1041
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1192
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1343
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3117
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3119
 msgid "The short description of the audio"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1047
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1198
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1349
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3124
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3126
 msgid "The duration of the audio in ISO 8601 format.(PT1M33S)"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1054
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1205
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1356
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3132
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3134
 msgid "A URL pointing to the actual audio media file. This file should be in .mp3, .wav, .mpc or other audio file format."
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1059
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1210
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1361
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3137
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3139
 msgid "Encoding Format"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1060
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1211
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1362
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3138
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3140
 msgid "The encoding format of audio like: 'audio/mpeg'"
 msgstr ""
 
@@ -4937,8 +5044,8 @@ msgid "Event Location name"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1412
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1721
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2604
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1722
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2605
 msgid "Street address"
 msgstr ""
 
@@ -4947,34 +5054,34 @@ msgid "The location of for example where the event is happening, an organization
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1419
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1726
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2609
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1727
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2610
 msgid "Address locality"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1420
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1727
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2610
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1728
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2611
 #: views/settings/schema-settings.php:276
 msgid "City (i.e Melbourne)"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1425
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1732
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2615
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1733
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2616
 msgid "Address region"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1426
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1733
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2616
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1734
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2617
 #: views/settings/schema-settings.php:282
 msgid "State (i.e. Victoria)"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1431
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1738
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2621
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1739
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2622
 msgid "Postal code"
 msgstr ""
 
@@ -5057,701 +5164,701 @@ msgid "Valid From"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1560
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2962
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2963
 msgid "Aggregate Rating"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1565
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2017
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2967
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2018
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2968
 msgid "Average Rating"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1567
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1642
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2019
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2969
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3052
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1643
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2020
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2970
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3054
 msgid "Rating value. (1, 2.5, 3, 5 etc)"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1574
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2026
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2027
 msgid "The highest value allowed in this rating."
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1581
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2033
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2034
 msgid "The lowest value allowed in this rating. * Required if the rating is not on a 5-point scale. If worstRating is omitted, 1 is assumed."
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1586
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2988
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1587
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2990
 msgid "Rating Count"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1587
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2976
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2983
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2989
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1588
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2977
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2984
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2991
 msgid "A numerical quality rating for the item."
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1593
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1970
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2995
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1594
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1971
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2997
 msgid "To add review schema for this type, complete fields below and enable, others live blank."
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1598
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1975
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1599
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1976
 msgid "Review Status"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1614
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1991
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2457
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2504
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3016
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1615
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1992
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2458
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2505
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3018
 msgid "Author Same As profile link"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1622
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1999
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3024
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1623
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2000
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3026
 msgid "Review body"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1624
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2001
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3026
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1625
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2002
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3028
 msgid "The actual body of the review."
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1629
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2006
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3031
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1630
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2007
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3033
 msgid "Review published date"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1640
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3050
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1641
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3052
 msgid "Author Rating"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1655
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1656
 msgid "Local business schema"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1675
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2135
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1676
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2136
 msgid "Category"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1681
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1682
 #: views/settings/schema-settings.php:115
 msgid "Use the most appropriate schema category for local business"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1681
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1682
 #: views/settings/schema-settings.php:115
 msgid "Can't find your category? Contact support"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1697
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1881
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1698
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1882
 msgid "Images"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1702
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1703
 #: views/settings/schema-settings.php:198
 msgid "Business Logo"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1703
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1704
 msgid "This is only for Organization category and The image must be 112x112px, at minimum."
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1708
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1709
 #: views/settings/schema-settings.php:218
 msgid "Price Range"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1710
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1711
 #: views/settings/schema-settings.php:220
 msgid "The price range of the business, for example $$$."
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1716
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2599
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1717
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2600
 #: views/settings/schema-settings.php:259
 #: views/settings/schema-settings.php:265
 msgid "Address"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1753
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1754
 msgid "GEO"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1758
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1759
 #: views/settings/schema-settings.php:312
 msgid "Latitude"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1763
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1764
 #: views/settings/schema-settings.php:326
 msgid "Longitude"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1770
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1771
 msgid "Opening Hours By Day"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1791
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1792
 msgid "Opens Time"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1792
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1793
 msgid "Times are specified using 24:00 time. For example, 3PM is specified as 15:00."
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1797
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1798
 msgid "Closes Time"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1804
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1805
 #: views/settings/schema-corporate_contacts-settings.php:38
 #: views/settings/schema-settings.php:235
 #: views/settings/schema-settings.php:408
 msgid "Telephone"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1810
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1811
 msgid "Web URL"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1816
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1817
 #: views/settings/schema-post_types-settings.php:154
 #: views/settings/schema-settings.php:431
 msgid "Serves Cuisine"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1818
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1819
 msgid "Food establishment categories only (Restaurant, Bakery, Cafe, Bar, Brewery etc)."
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1823
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1824
 #: views/settings/schema-settings.php:437
 msgid "Menu URL"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1825
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1826
 msgid "Link to the menu page. Use this instead of the menu sections below when the menu lives on its own page."
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1830
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1831
 #: views/settings/schema-settings.php:441
 msgid "Accepts Reservations"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1841
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1842
 #: views/settings/schema-settings.php:456
 msgid "Check-in Time"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1843
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1844
 msgid "Lodging categories only. Use 24:00 time, for example 3PM is 15:00:00."
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1848
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1849
 #: views/settings/schema-settings.php:464
 msgid "Check-out Time"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1850
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1851
 msgid "Lodging categories only. Use 24:00 time, for example 11AM is 11:00:00."
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1856
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1857
 #: views/settings/schema-settings.php:502
 msgid "Medical Specialty"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1859
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1860
 msgid "Medical categories only. The medical specialties offered, for example Emergency, Cardiovascular, Neurologic."
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1864
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1865
 msgid "Menu Sections"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1866
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1867
 msgid "Food establishment categories only. Build the menu here, or link to it with the Menu URL field above."
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1886
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1887
 msgid "Availability Starts"
 msgstr ""
 
 #. translators: %s: example date in Y-m-d\TH:i:s format
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1889
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1899
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1890
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1900
 #, php-format
 msgid "Like: %s"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1896
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1897
 msgid "Availability Ends"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1906
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1907
 msgid "Menu Items"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1931
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1932
 msgid "Price Currency"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1937
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1938
 msgid "Calories"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1938
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1939
 msgid "Like: 170 calories"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1943
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1944
 msgid "Fat Content"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1944
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1945
 msgid "Like: 3 grams"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1949
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1950
 msgid "Fiber Content"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1954
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1955
 msgid "Protein Content"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1959
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1960
 msgid "Suitable For Diet"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1960
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1961
 msgid "Example: https://schema.org/GlutenFreeDiet"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2047
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2048
 msgid "Faq schema"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2063
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2064
 msgid "Faqs"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2088
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2089
 msgid "Service schema"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2111
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2112
 msgid "The name of the Service."
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2115
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2116
 msgid "Service type"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2118
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2119
 msgid "The type of service being offered, e.g. veterans' benefits, emergency relief, etc."
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2122
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2123
 msgid "Additional type(URL)"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2124
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2125
 msgid "URL: https://schema.org/LegalService"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2125
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2126
 msgid "An additional type for the service, typically used for adding more specific types from external vocabularies in microdata syntax."
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2129
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2130
 msgid "Award"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2131
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2132
 msgid "An award won by or for this service."
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2137
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2138
 msgid "A category for the service."
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2141
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2142
 msgid "Provider Type"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2153
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2154
 msgid "Provider Name"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2154
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2155
 msgid "Provider/Institute"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2159
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2160
 msgid "Provider Slogan"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2160
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2161
 msgid "Slogan Only For Organization."
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2165
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2166
 msgid "Provider URl"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2171
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2172
 msgid "GEO Latitude"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2176
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2177
 msgid "GEO Longitude"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2181
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2182
 msgid "GEO Radius"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2188
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2189
 msgid "A short description of the service. New line is not supported."
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2192
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2193
 msgid "Alternate name"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2194
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2195
 msgid "An alias for the service."
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2207
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2208
 msgid "How to schema"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2250
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2251
 msgid "Supply"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2263
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2264
 msgid "Tool"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2276
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2277
 msgid "Step"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2286
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2287
 msgid "Text"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2301
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2302
 msgid "Video Clip ID"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2302
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2303
 msgid "Video Clip ID, this need to match with Video Info Clip ID"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2307
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2308
 msgid "Direction"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2322
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2323
 msgid "Total time"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2382
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2383
 msgid "Clip"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2392
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2393
 msgid "Clip ID"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2393
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2394
 msgid "Like: Clip1, Clip2 etc"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2398
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2399
 msgid "Start Offset"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2403
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2404
 msgid "End Offset"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2425
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2426
 msgid "About page schema"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2472
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2473
 msgid "Contact page schema"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2519
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2520
 msgid "Person page schema"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2546
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2547
 msgid "Phone"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2556
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2557
 #: views/settings/schema-settings.php:155
 msgid "Job Title"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2566
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2567
 msgid "Birth Place"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2571
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2572
 #: views/settings/schema-settings.php:184
 msgid "Birth Date"
 msgstr ""
 
 #. translators: %s: example date in Y-m-d format
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2574
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2575
 #, php-format
 msgid "Example: %s"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2586
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2587
 msgid "Nationality"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2591
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2592
 msgid "Same As profile link"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2643
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2644
 msgid "Q&A schema"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2658
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2659
 msgid "Question title"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2663
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2664
 msgid "Question description"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2668
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2669
 msgid "Question total answer"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2673
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2674
 msgid "Question total votes"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2678
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2679
 msgid "Question created Date"
 msgstr ""
 
 #. translators: %s: example date in ISO 8601 (Y-m-d\TH:i:sP) format
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2682
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2714
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2683
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2715
 #, php-format
 msgid "ISO 8601 format. Ex: %s"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2689
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2690
 msgid "Question author"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2700
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2701
 msgid "Answers"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2710
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2711
 msgid "Published Date"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2721
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2722
 msgid "Total votes"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2741
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2742
 msgid "Answer type"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2742
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2743
 msgid "Only one accepted answer will be in this list."
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2745
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2746
 msgid "Suggested Answer"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2746
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2747
 msgid "Accepted Answer"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2762
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2763
 msgid "Breadcrumb schema"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2778
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2819
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2779
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2820
 msgid "Items"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2803
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2804
 msgid "Itemlist schema"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2824
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2825
 msgid "Title/Name"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2857
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2858
 msgid "Movie schema"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2896
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2897
 msgid "Created Date"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2906
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3167
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3282
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2907
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3169
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3284
 msgid "Genre"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2912
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2913
 msgid "Trailer Embed URL"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2913
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2914
 msgid "https://www.youtube.com/embed/ABC123"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2914
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2915
 msgid "Enter a video link to the official movie trailer."
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2919
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2920
 msgid "Trailer Title"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2924
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2925
 msgid "Trailer Description"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2929
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2930
 msgid "Trailer Upload Date"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2936
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2937
 msgid "Trailer Thumbnail URL"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2939
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2940
 msgid "A URL pointing to the Trailer Thumbnail URL thumbnail image file."
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2944
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2945
 msgid "Director"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2950
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2957
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2951
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2958
 msgid "One item per line like bellow"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2951
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2952
 msgid "Ted Elliott<br>Terry Rossio"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2956
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2957
 msgid "Actor"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2958
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2959
 msgid "Johnny Depp<br>Penelope Cruz<br>Ian McShane"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2974
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2975
 msgid "Best rating Best rating ( Rating Scale Maximum)"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2981
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2982
 msgid "Worst rating ( Rating Scale minimum)"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3000
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3002
 msgid "Review status"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3042
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3044
 msgid "Reviewer same as link"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3065
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3067
 msgid "Audio schema"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3094
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3232
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3096
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3234
 msgid "Thumbnail URL"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3097
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3235
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3099
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3237
 msgid "A URL pointing to the video thumbnail image file. Images must be at least 160x90 pixels and at most 1920x1080 pixels."
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3110
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3227
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3112
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3229
 msgid "Example: en"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3130
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3132
 msgid "Audio URL"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3142
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3215
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3144
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3217
 msgid "Is Family Friendly"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3181
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3183
 msgid "Video schema"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3204
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3206
 msgid "The title of the video"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3211
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3213
 msgid "The description of the video"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3248
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3250
 msgid "The duration of the video in ISO 8601 format.(PT1M33S)"
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3262
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3264
 msgid "A URL pointing to a player for the specific video. Usually this is the information in the src element of an &lt;embed> tag.Example: Dailymotion: http://www.dailymotion.com/swf/x1o2g."
 msgstr ""
 
-#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3284
+#: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3286
 msgid "Example: \"Tutorial, Education, How-to\""
 msgstr ""
 
@@ -5822,12 +5929,12 @@ msgid "Search results for \"%s\""
 msgstr ""
 
 #. translators: %s: search query
-#: app/Modules/Schema/Models/Schema.php:519
+#: app/Modules/Schema/Models/Schema.php:521
 #, php-format
 msgid "Search Results for \"%s\""
 msgstr ""
 
-#: app/Modules/Schema/Models/Schema.php:1385
+#: app/Modules/Schema/Models/Schema.php:1387
 #: views/settings/schema-settings.php:654
 #: views/settings/schema-settings.php:669
 msgid "Services"
@@ -6184,7 +6291,7 @@ msgstr ""
 
 #: templates/affiliate/layout-two.php:34
 #: templates/affiliate/threee-layout-three.php:52
-#: templates/summary/layout-two.php:33
+#: templates/summary/layout-two.php:38
 msgid "OVERALL"
 msgstr ""
 
@@ -6197,7 +6304,7 @@ msgstr ""
 #. translators: %d: total number of ratings
 #: templates/affiliate/one-layout-one.php:51
 #: templates/affiliate/threee-layout-three.php:62
-#: templates/summary/layout-one.php:34
+#: templates/summary/layout-one.php:39
 #, php-format
 msgid "Based on %d rating"
 msgid_plural "Based on %d ratings"
@@ -6227,14 +6334,14 @@ msgid "Your comment is awaiting moderation."
 msgstr ""
 
 #. translators: %s: number of users who recommended this item
-#: templates/summary/layout-one.php:58
+#: templates/summary/layout-one.php:63
 #, php-format
 msgid "<span>%s</span>User"
 msgid_plural "<span>%s</span>Users"
 msgstr[0] ""
 msgstr[1] ""
 
-#: templates/summary/layout-one.php:63
+#: templates/summary/layout-one.php:68
 msgid "Recommended this item"
 msgstr ""
 
@@ -6709,7 +6816,7 @@ msgid "Misc Settings"
 msgstr ""
 
 #: views/settings/review-misc-settings.php:14
-msgid "Reply title"
+msgid "Review Form Heading"
 msgstr ""
 
 #: views/settings/review-misc-settings.php:17

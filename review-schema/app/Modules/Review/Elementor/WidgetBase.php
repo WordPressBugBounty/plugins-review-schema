@@ -24,11 +24,19 @@ abstract class WidgetBase extends Widget_Base {
 	}
 
 	/**
-	 * Check if review is supported for the current post type.
+	 * Check if review is supported for the post being displayed.
+	 *
+	 * @param int $post_id Optional source post whose reviews are being shown.
+	 *                     Defaults to the current post. Passing the source post
+	 *                     is what lets a widget on page B display page A's
+	 *                     reviews while still honouring A's own review settings.
 	 *
 	 * @return bool
 	 */
-	protected function check_review_support() {
+	protected function check_review_support( $post_id = 0 ) {
+		$post_id   = absint( $post_id );
+		$post_type = $post_id ? get_post_type( $post_id ) : get_post_type();
+
 		if ( ! Functions::review_enabled() ) {
 			if ( \Elementor\Plugin::$instance->editor->is_edit_mode() ) {
 				printf(
@@ -39,7 +47,7 @@ abstract class WidgetBase extends Widget_Base {
 			return false;
 		}
 
-		if ( ! Functions::isEnableReviewByPostType( get_post_type() ) ) {
+		if ( ! Functions::isEnableReviewByPostType( $post_type, $post_id ) ) {
 			if ( \Elementor\Plugin::$instance->editor->is_edit_mode() ) {
 				printf(
 					'<div style="padding:10px;background:#fff3cd;border:1px solid #ffc107;border-radius:4px;color:#856404;">%s</div>',
@@ -156,6 +164,19 @@ abstract class WidgetBase extends Widget_Base {
 		$allowed['script']   = [
 			'type'           => true,
 		];
+
+		// The review list carries its state in data attributes: the source post
+		// on the cross-page wrapper, and the page counters on the pagination
+		// controls. wp_kses_allowed_html( 'post' ) allows neither data-* nor
+		// aria-* on div/a, so without this the AJAX sort/filter/pagination
+		// markup reaches the browser stripped of the values the JS reads.
+		foreach ( [ 'div', 'a', 'ul', 'li', 'span', 'h3' ] as $tag ) {
+			$allowed[ $tag ]            = isset( $allowed[ $tag ] ) && is_array( $allowed[ $tag ] ) ? $allowed[ $tag ] : [];
+			$allowed[ $tag ]['data-*']  = true;
+			$allowed[ $tag ]['aria-*']  = true;
+			$allowed[ $tag ]['class']   = true;
+			$allowed[ $tag ]['id']      = true;
+		}
 
 		return $allowed;
 	}
@@ -595,7 +616,17 @@ abstract class WidgetBase extends Widget_Base {
 
 		$this->end_controls_section();
 	}
-	protected function register_content_controls() {
+	/**
+	 * Register the shared "Info" content section.
+	 *
+	 * @param bool $support_source_post Whether this widget can display another
+	 *                                  post's reviews via a `post_id` source.
+	 *                                  The review form deliberately does not:
+	 *                                  submissions always belong to the post
+	 *                                  being viewed.
+	 * @return void
+	 */
+	protected function register_content_controls( $support_source_post = false ) {
 		$this->start_controls_section(
 			'content_section',
 			[
@@ -604,11 +635,25 @@ abstract class WidgetBase extends Widget_Base {
 			]
 		);
 
+		if ( $support_source_post ) {
+			$this->add_control(
+				'post_id',
+				[
+					'label'       => esc_html__( 'Review Source Post ID', 'review-schema' ),
+					'type'        => Controls_Manager::NUMBER,
+					'default'     => '',
+					'description' => esc_html__( 'Leave empty to use the current post. Enter a post/page ID to display the reviews that belong to that post. The reviews stay owned by the source post — nothing is moved or copied.', 'review-schema' ),
+				]
+			);
+		}
+
 		$this->add_control(
 			'info_notice',
 			[
 				'type'            => Controls_Manager::RAW_HTML,
-				'raw'             => esc_html__( 'This widget displays the review list for the current post. No additional configuration is needed.', 'review-schema' ),
+				'raw'             => $support_source_post
+					? esc_html__( 'Displays reviews for the current post, or for the source post set above.', 'review-schema' )
+					: esc_html__( 'This widget displays the review list for the current post. No additional configuration is needed.', 'review-schema' ),
 				'content_classes' => 'elementor-descriptor',
 			]
 		);
@@ -630,7 +675,7 @@ abstract class WidgetBase extends Widget_Base {
 				'label'       => esc_html__( 'Post ID', 'review-schema' ),
 				'type'        => Controls_Manager::NUMBER,
 				'default'     => '',
-				'description' => esc_html__( 'Leave empty to use the current post.', 'review-schema' ),
+				'description' => esc_html__( 'Leave empty to use the current post. Enter a post/page ID to show that post\'s rating instead; the post must be publicly viewable.', 'review-schema' ),
 			]
 		);
 

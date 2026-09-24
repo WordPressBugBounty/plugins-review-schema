@@ -45,6 +45,33 @@ class ReviewAjax {
 	}
 
 	/**
+	 * Whether reviews for a requested post may be exposed to the caller.
+	 *
+	 * SECURITY: `post_id` on the review filter/pagination handlers is supplied by
+	 * the request and those handlers are registered for `nopriv`, so an anonymous
+	 * caller holding the public page nonce can name any post. Restricting the
+	 * comment query to `status = approve` bounds *which* reviews are returned but
+	 * says nothing about whether the parent post is public — approved reviews on
+	 * a draft, private or trashed post were still rendered back.
+	 *
+	 * A falsy ID is rejected too: WP_Comment_Query treats `post_id => 0` as "no
+	 * post restriction", so omitting the parameter would return reviews from
+	 * every post on the site.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $post_id Requested parent post ID.
+	 * @return bool
+	 */
+	private function is_public_review_target( $post_id ) {
+		// Delegates to the shared boundary so the AJAX handlers and the
+		// cross-page display shortcodes can never drift apart. The rule itself
+		// (publicly viewable post type + status, so draft/private/trash/
+		// auto-draft and non-public types are excluded) lives there.
+		return ReviewFns::isPublicReviewTarget( $post_id );
+	}
+
+	/**
 	 * Get reviews by meta.
 	 *
 	 * @since 1.0.0
@@ -61,6 +88,12 @@ class ReviewAjax {
 		$per_page = get_option( 'comments_per_page' );
 		$cur_page = isset( $_REQUEST['current_page'] ) ? absint( $_REQUEST['current_page'] ) : 1;
 		$post_id  = isset( $_REQUEST['post_id'] ) ? absint( $_REQUEST['post_id'] ) : null;
+
+		// Never render reviews for a post the caller could not otherwise view.
+		if ( ! $this->is_public_review_target( $post_id ) ) {
+			return;
+		}
+
 		$offset   = ( $cur_page - 1 ) * $per_page;
 		$args     = [
 			'number'  => $per_page,
@@ -189,8 +222,21 @@ class ReviewAjax {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$post_id = isset( $_REQUEST['post_id'] ) ? absint( $_REQUEST['post_id'] ) : null;
 
+		// Never disclose a count for a post the caller could not otherwise view.
+		if ( ! $this->is_public_review_target( $post_id ) ) {
+			return 0;
+		}
+
 		$args = [
 			'post_id' => $post_id,
+			// SECURITY: this count reaches anonymous callers through the nopriv
+			// review filter/pagination handlers, which take the post ID from the
+			// request. Without a status bound WP_Comment_Query defaults to 'all',
+			// which is `comment_approved IN ( '0', '1' )` — approved *and*
+			// pending — so the count disclosed how many unapproved reviews were
+			// awaiting moderation on any post. Mirrors the visibility boundary
+			// get_reviews() already applies to review content.
+			'status'  => 'approve',
 			'count'   => true,
 		];
 
@@ -218,6 +264,12 @@ class ReviewAjax {
 		}
 
 		$args = apply_filters( 'rtrs_review_sort_args', $args, $sort_by );
+
+		// Re-assert the visibility bound after the filter: a hook may return
+		// whatever it likes, and this value is the security control on a count
+		// that anonymous callers can reach. Sorting and rating filters are hook
+		// business; the approved-only boundary is not.
+		$args['status'] = 'approve';
 
 		if ( $filter_by ) {
 			$filter_by_value = [ 1, 5 ];
@@ -417,6 +469,11 @@ class ReviewAjax {
 					wp_update_attachment_metadata( $attach_id, wp_generate_attachment_metadata( $attach_id, $filename ) );
 					update_post_meta( $attach_id, 'attach_type', 'review' );
 
+					// Stamp guest uploads with the uploader's token so only they can remove it.
+					if ( ! is_user_logged_in() ) {
+						update_post_meta( $attach_id, ReviewFns::GUEST_OWNER_META, ReviewFns::getGuestUploadToken( true ) );
+					}
+
 					$file_info = [
 						'id'  => $attach_id,
 						'url' => wp_get_attachment_image_url( $attach_id, 'thumbnail' ),
@@ -517,6 +574,11 @@ class ReviewAjax {
 				if ( ! is_wp_error( $attach_id ) ) {
 					update_post_meta( $attach_id, 'attach_type', 'review' );
 
+					// Stamp guest uploads with the uploader's token so only they can remove it.
+					if ( ! is_user_logged_in() ) {
+						update_post_meta( $attach_id, ReviewFns::GUEST_OWNER_META, ReviewFns::getGuestUploadToken( true ) );
+					}
+
 					$file_info = [
 						'id'   => $attach_id,
 						'name' => preg_replace( '/\.[^.]+$/', '', basename( $filename ) ),
@@ -552,15 +614,23 @@ class ReviewAjax {
 			wp_send_json_error();
 		}
 
-		// Guests may only remove an unattached review upload they just created
-		// (post_parent 0 = not yet linked to a saved review). Logged-in users
-		// fall back to the standard capability check.
+		// Guests may only remove a review upload THEY created, proven by the
+		// ownership token stamped on the attachment at upload time and held in
+		// the uploader's cookie.
+		//
+		// The previous check authorized on object properties alone
+		// (attach_type + post_parent 0). Review uploads are inserted with
+		// post_parent 0 and are never re-parented, so that condition is
+		// permanently true for every review attachment — it let any anonymous
+		// caller with the public page nonce delete any review attachment by
+		// enumerating IDs. Ownership must be bound to the caller, not the object.
 		$is_removable_guest_upload = ReviewFns::isGuestUploadEnabled()
 			&& 'review' === get_post_meta( $attachment_id, 'attach_type', true )
-			&& 0 === (int) wp_get_post_parent_id( $attachment_id );
+			&& 0 === (int) wp_get_post_parent_id( $attachment_id )
+			&& ReviewFns::ownsGuestUpload( $attachment_id );
 
 		if ( ! current_user_can( 'delete_post', $attachment_id ) && ! $is_removable_guest_upload ) {
-			return;
+			wp_send_json_error( [ 'message' => 'Not allowed' ], 403 );
 		}
 
 		$deleted = wp_delete_attachment( $attachment_id );
@@ -588,7 +658,21 @@ class ReviewAjax {
 		$comment_id      = isset( $_REQUEST['comment_id'] ) ? absint( $_REQUEST['comment_id'] ) : null;
 		$comment_data    = get_comment( $comment_id );
 		$review_edit     = rtrs()->get_options( 'rtrs_review_settings', [ 'review_edit', 'yes' ] );
-		if ( $review_edit != 'yes' || $comment_data->user_id != get_current_user_id() ) {
+
+		// Ownership must be strict and authenticated.
+		//
+		// The previous check was `$comment_data->user_id != get_current_user_id()`.
+		// A guest comment stores user_id "0" and an anonymous caller's
+		// get_current_user_id() is int 0, so "0" != 0 is false in PHP's loose
+		// comparison and the gate passed for EVERY guest-authored comment —
+		// letting an anonymous caller read any guest review, including
+		// unapproved, spam and trashed ones, by enumerating comment IDs.
+		// There is no way to identify a guest as the owner of a comment here, so
+		// editing requires a logged-in owner and a strict integer match.
+		if ( ! $comment_data instanceof \WP_Comment
+			|| 'yes' != $review_edit
+			|| ! is_user_logged_in()
+			|| (int) $comment_data->user_id !== get_current_user_id() ) {
 			wp_send_json_error( esc_html__( 'Sorry! You do not have permission.', 'review-schema' ) );
 		}
 		// review edit global settings
@@ -817,17 +901,34 @@ class ReviewAjax {
 		 * Hook to render anonymous edit form field (Pro feature).
 		 */
 		do_action( 'rtrs_review_edit_form_anonymous_field', $p_meta, $comment_id, $review_edit_field );
+
+		/**
+		 * Review → Misc labels.
+		 *
+		 * The main review form receives these through the
+		 * `rtrs_review_form_string_list` filter; this modal builds its own markup,
+		 * so it resolves the same canonical settings group directly.
+		 * {@see ReviewFns::getMiscSettings()} handles the canonical
+		 * `rtrs_review_misc_settings` option and its legacy fallback.
+		 *
+		 * An empty setting keeps this modal's existing default, and the values stay
+		 * raw here because every one of them is escaped at its point of output.
+		 */
+		$misc_settings            = ReviewFns::getMiscSettings();
+		$edit_title_placeholder   = ! empty( $misc_settings['title_field_placeholder'] ) ? $misc_settings['title_field_placeholder'] : __( 'Title', 'review-schema' );
+		$edit_comment_placeholder = ! empty( $misc_settings['comment_field_placeholder'] ) ? $misc_settings['comment_field_placeholder'] : __( 'Write your review', 'review-schema' );
+		$edit_label_submit        = ! empty( $misc_settings['label_submit'] ) ? $misc_settings['label_submit'] : __( 'Submit Review', 'review-schema' );
 		?>
-		
+
 		<?php if ( in_array( 'title', $review_edit_field ) ) { ?>
 		<div class="rtrs-form-group rtrs-hide-reply">
-			<input id="rt_title" class="rtrs-form-control" placeholder="<?php esc_attr_e( 'Title', 'review-schema' ); ?>" name="rt_title" value="<?php echo esc_attr( get_comment_meta( $comment_id, 'rt_title', true ) ); ?>" type="text" value="" size="30" aria-required="true">
+			<input id="rt_title" class="rtrs-form-control" placeholder="<?php echo esc_attr( $edit_title_placeholder ); ?>" name="rt_title" value="<?php echo esc_attr( get_comment_meta( $comment_id, 'rt_title', true ) ); ?>" type="text" value="" size="30" aria-required="true">
 		</div>
 		<?php } ?>
 		
 		<?php if ( in_array( 'desc', $review_edit_field ) ) { ?>
 		<div class="rtrs-form-group">
-			<textarea id="message" class="rtrs-form-control" placeholder="<?php esc_attr_e( 'Write your review', 'review-schema' ); ?>" name="comment" aria-required="true" rows="6" cols="45"><?php
+			<textarea id="message" class="rtrs-form-control" placeholder="<?php echo esc_attr( $edit_comment_placeholder ); ?>" name="comment" aria-required="true" rows="6" cols="45"><?php
 			$comment = get_comment( intval( $comment_id ) );
 			echo wp_kses_post( trim( (string) $comment->comment_content ) );
 			?></textarea>
@@ -835,7 +936,7 @@ class ReviewAjax {
 		<?php } ?>
 
 		<div class="rtrs-form-group">
-			<input name="submit" type="submit" id="submit" class="rtrs-submit-btn rtrs-review-edit-submit" value="<?php esc_attr_e( 'Submit Review', 'review-schema' ); ?>"> 
+			<input name="submit" type="submit" id="submit" class="rtrs-submit-btn rtrs-review-edit-submit" value="<?php echo esc_attr( $edit_label_submit ); ?>">
 			<input type="hidden" name="action" value="rtrs_review_edit">
 			<input type="hidden" name="comment_post_ID" value="<?php echo esc_attr( $comment_post_id ); ?>" id="comment_post_ID">
 			<input type="hidden" name="comment_ID" value="<?php echo esc_attr( $comment_id ); ?>" id="comment_ID">
@@ -868,17 +969,31 @@ class ReviewAjax {
 		}
 
 		$comment_id = isset( $_POST['comment_ID'] ) ? absint( $_POST['comment_ID'] ) : 0;
+
 		// WordFence Responsible Disclosure Reported Issue Fixed.
+		//
+		// Authorization: the capability check is primary. The owner fallback is
+		// deliberately narrow — it requires a logged-in user and a strict
+		// integer match. A loose `!=` here would compare an anonymous caller's
+		// int 0 against a guest comment's "0" and evaluate false, letting any
+		// visitor edit any guest-authored review. This handler is registered
+		// without `wp_ajax_nopriv_`, so anonymous callers cannot reach it today;
+		// the guard is explicit so that stays true if registration ever changes.
+		$comment = get_comment( $comment_id );
+		if ( ! $comment instanceof \WP_Comment ) {
+			return;
+		}
 		if ( ! current_user_can( 'edit_comment', $comment_id ) ) {
-			$comment = get_comment( $comment_id );
-			if ( get_current_user_id() != $comment->user_id ) {
+			if ( ! is_user_logged_in() || (int) $comment->user_id !== get_current_user_id() ) {
 				return;
 			}
 		}
 
 		// not isset means not enable criteria
 		if ( ! isset( $_POST['rt_rating'] ) ) {
-			$post_id = isset( $_POST['comment_post_ID'] ) ? absint( $_POST['comment_post_ID'] ) : 0;
+			// Criteria configuration belongs to the post the comment is on, so
+			// read it from the comment rather than from request data.
+			$post_id = (int) $comment->comment_post_ID;
 
 			$p_meta         = Functions::getMetaByPostType( get_post_type( $post_id ) );
 			$multi_criteria = isset( $p_meta['multi_criteria'] ) ? unserialize( $p_meta['multi_criteria'][0] ) : null;
@@ -923,14 +1038,35 @@ class ReviewAjax {
 		do_action( 'rtrs_review_edit_pro_meta_save', $comment_id );
 
 		// add image & video
-		$attachments = [];
-		if ( isset( $_POST['rt_image_source'] ) && $_POST['rt_image_source'] == 'self' ) {
-			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- External image URL; sanitized via esc_url_raw().
-			if ( isset( $_POST['rt_attachment']['imgs'] ) && ( '' !== $_POST['rt_attachment']['imgs'] ) ) {
-				$attachments['imgs']         = array_map( 'absint', $_POST['rt_attachment']['imgs'] );
+		//
+		// SECURITY: passing the `edit_comment` capability check — or the narrow
+		// owner fallback above — authorises editing THIS review. It does not
+		// authorise referencing arbitrary media. Without this validation a
+		// subscriber who owns a review could attach any Media Library ID (a
+		// featured image, the site logo) and have an administrator permanently
+		// destroy it later via All Reviews → Delete Permanently.
+		//
+		// Values the review already references are preserved so legacy uploads
+		// and media an administrator picked keep working — but preservation
+		// grants no deletion ownership; only `bindable` IDs are bound.
+		$stored_attachment  = get_comment_meta( $comment_id, 'rt_attachment', true );
+		$attachment_context = [
+			'comment_id'    => $comment_id,
+			'preserve'      => $stored_attachment,
+			'image_allowed' => ReviewFns::canAttachReviewMedia( (int) $comment->comment_post_ID, 'image' ),
+			'video_allowed' => ReviewFns::canAttachReviewMedia( (int) $comment->comment_post_ID, 'video' ),
+		];
+
+		$attachments  = [];
+		$image_source = isset( $_POST['rt_image_source'] ) ? ReviewFns::sanitizeRequestKey( $_POST['rt_image_source'] ) : '';
+
+		if ( 'self' === $image_source ) {
+			if ( isset( $_POST['rt_attachment']['imgs'] ) ) {
+				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Normalised to int[] here; authorized by ReviewFns::sanitizeReviewAttachmentIds() below.
+				$attachments['imgs']         = ReviewFns::normalizeSubmittedAttachmentIds( wp_unslash( $_POST['rt_attachment']['imgs'] ) );
 				$attachments['image_source'] = 'self';
 			}
-		} elseif ( isset( $_POST['rt_image_source'] ) && $_POST['rt_image_source'] == 'external' ) {
+		} elseif ( 'external' === $image_source ) {
 			if ( ! empty( $_POST['rt_external_image'] ) ) {
 				$external_url = esc_url_raw( wp_unslash( $_POST['rt_external_image'] ) );
 				if ( filter_var( $external_url, FILTER_VALIDATE_URL ) && preg_match( '/^https?:\/\//i', $external_url ) ) {
@@ -938,16 +1074,26 @@ class ReviewAjax {
 					$attachments['image_source'] = 'external';
 				}
 			}
-		} elseif ( isset( $_POST['rt_attachment']['imgs'] ) && ( '' !== $_POST['rt_attachment']['imgs'] ) ) {
-			$attachments['imgs'] = array_map( 'absint', $_POST['rt_attachment']['imgs'] );
+		} elseif ( isset( $_POST['rt_attachment']['imgs'] ) ) {
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Normalised to int[] here; authorized by ReviewFns::sanitizeReviewAttachmentIds() below.
+			$attachments['imgs'] = ReviewFns::normalizeSubmittedAttachmentIds( wp_unslash( $_POST['rt_attachment']['imgs'] ) );
 		}
 
 		// Allow pro plugin to add video attachment data.
-		$attachments = apply_filters( 'rtrs_review_attachment_data', $attachments );
+		$attachments = apply_filters( 'rtrs_review_attachment_data', $attachments, $attachment_context );
+
+		// Authoritative pass: validate every ID that reached the payload —
+		// including anything added by an extension — before it is persisted.
+		$secured     = ReviewFns::secureReviewAttachmentData( $attachments, $attachment_context );
+		$attachments = $secured['attachments'];
 
 		if ( isset( $attachments['imgs'] ) || isset( $attachments['videos'] ) ) {
 			update_comment_meta( $comment_id, 'rt_attachment', $attachments );
 		}
+
+		// Bind only what the editor proved they uploaded. This is the sole grant
+		// of deletion ownership to the plugin.
+		ReviewFns::bindReviewAttachments( $secured['bindable'], $comment_id );
 
 		if ( isset( $_POST['comment'] ) ) {
 			// comment data
@@ -958,6 +1104,23 @@ class ReviewAjax {
 			// update data in the database
 			wp_update_comment( $commentarr );
 		}
+
+		// Recalculate the post's aggregate rating after an edit.
+		//
+		// This used to happen as a side effect of the `comment_save_pre`
+		// callback firing during wp_update_comment() above. That callback is now
+		// a pass-through (it took its target from request data and was an IDOR),
+		// so the recalculation is done explicitly here — using the post ID from
+		// the comment being edited, never from $_POST['comment_post_ID'].
+		$target_post_id = (int) $comment->comment_post_ID;
+		if ( $target_post_id ) {
+			$avRatingValue = ReviewFns::getAvgRatings( $target_post_id );
+			$ratingCount   = ReviewFns::getTotalRatings( $target_post_id );
+			update_post_meta( $target_post_id, 'rtrs_avg_rating', $avRatingValue );
+			update_post_meta( $target_post_id, 'rtrs_rating_count', (int) $ratingCount );
+			do_action( 'rtrs_avg_rating_meta_save', $avRatingValue, $comment_id, $target_post_id );
+		}
+
 		wp_send_json_success();
 	}
 

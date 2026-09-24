@@ -11,7 +11,7 @@ $rtrs_options = [
 		'type'  => 'title',
 	],
 	'title_reply'               => [
-		'title'       => esc_html__( 'Reply title', 'review-schema' ),
+		'title'       => esc_html__( 'Review Form Heading', 'review-schema' ),
 		'type'        => 'text',
 		'class'       => 'regular-text',
 		'description' => esc_html__( 'Leave Empty For default Text.', 'review-schema' ),

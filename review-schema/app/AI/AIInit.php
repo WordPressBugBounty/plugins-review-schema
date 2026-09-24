@@ -53,6 +53,300 @@ class AIInit {
 	const OPTION_NAME = 'rtrs_ai_settings';
 
 	/**
+	 * Setting keys that hold a provider credential.
+	 *
+	 * These never live in OPTION_NAME (which is autoloaded on every request and
+	 * is shipped to the browser as part of the settings payload). Each is stored
+	 * in its own non-autoloaded option instead. `api_key` is the pre-provider
+	 * unified key, kept so existing installs keep working.
+	 *
+	 * @var string[]
+	 */
+	const SECRET_KEYS = [ 'openai_api_key', 'anthropic_api_key', 'gemini_api_key', 'api_key' ];
+
+	/**
+	 * Option-name prefix for an individual stored credential.
+	 *
+	 * @var string
+	 */
+	const SECRET_OPTION_PREFIX = 'rtrs_ai_secret_';
+
+	/**
+	 * Flag option marking the one-time move of secrets out of OPTION_NAME.
+	 *
+	 * @var string
+	 */
+	const SECRET_MIGRATED_FLAG = 'rtrs_ai_secrets_migrated';
+
+	/**
+	 * Sentinel the settings UI submits to clear a stored credential.
+	 *
+	 * An empty submitted value means "unchanged" — the browser no longer holds
+	 * the secret, so it cannot echo it back, and treating empty as "erase" would
+	 * wipe the key every time an unrelated AI setting is saved.
+	 *
+	 * @var string
+	 */
+	const SECRET_REMOVE = '__rtrs_remove_secret__';
+
+	/**
+	 * wp-config.php constant that overrides each stored credential.
+	 *
+	 * @var array<string,string>
+	 */
+	const SECRET_CONSTANTS = [
+		'openai_api_key'    => 'RTRS_OPENAI_API_KEY',
+		'anthropic_api_key' => 'RTRS_ANTHROPIC_API_KEY',
+		'gemini_api_key'    => 'RTRS_GEMINI_API_KEY',
+		'api_key'           => 'RTRS_AI_API_KEY',
+	];
+
+	/**
+	 * Whether a setting key holds a provider credential.
+	 *
+	 * @param string $key Setting key.
+	 * @return bool
+	 */
+	public static function isSecretKey( $key ) {
+		return in_array( $key, self::SECRET_KEYS, true );
+	}
+
+	/**
+	 * Option name holding a given credential.
+	 *
+	 * @param string $key Setting key.
+	 * @return string
+	 */
+	public static function secretOptionName( $key ) {
+		return self::SECRET_OPTION_PREFIX . $key;
+	}
+
+	/**
+	 * Read a credential: wp-config.php constant first, then its own option.
+	 *
+	 * Falls back to the legacy location inside OPTION_NAME so a site whose
+	 * migration has not run yet (or ran on a request that never reached
+	 * admin_init) still authenticates instead of failing closed.
+	 *
+	 * @param string $key Setting key.
+	 * @return string Credential, or '' when unset.
+	 */
+	public static function getSecret( $key ) {
+		if ( ! self::isSecretKey( $key ) ) {
+			return '';
+		}
+
+		$constant = self::SECRET_CONSTANTS[ $key ] ?? '';
+		if ( $constant && defined( $constant ) ) {
+			$value = constant( $constant );
+			if ( is_string( $value ) && '' !== trim( $value ) ) {
+				return trim( $value );
+			}
+		}
+
+		$stored = get_option( self::secretOptionName( $key ), '' );
+		if ( is_string( $stored ) && '' !== $stored ) {
+			return $stored;
+		}
+
+		// Pre-migration fallback — read only, never written back here.
+		$legacy = get_option( self::OPTION_NAME, [] );
+
+		return ( is_array( $legacy ) && ! empty( $legacy[ $key ] ) && is_string( $legacy[ $key ] ) )
+			? $legacy[ $key ]
+			: '';
+	}
+
+	/**
+	 * Store a credential in its own non-autoloaded option.
+	 *
+	 * @param string $key   Setting key.
+	 * @param string $value Credential.
+	 * @return void
+	 */
+	public static function setSecret( $key, $value ) {
+		if ( ! self::isSecretKey( $key ) ) {
+			return;
+		}
+		update_option( self::secretOptionName( $key ), (string) $value, false );
+	}
+
+	/**
+	 * Delete a stored credential.
+	 *
+	 * @param string $key Setting key.
+	 * @return void
+	 */
+	public static function deleteSecret( $key ) {
+		if ( ! self::isSecretKey( $key ) ) {
+			return;
+		}
+		delete_option( self::secretOptionName( $key ) );
+	}
+
+	/**
+	 * Where a credential comes from: 'constant' | 'db' | 'none'.
+	 *
+	 * @param string $key Setting key.
+	 * @return string
+	 */
+	public static function secretSource( $key ) {
+		$constant = self::SECRET_CONSTANTS[ $key ] ?? '';
+		if ( $constant && defined( $constant ) && is_string( constant( $constant ) ) && '' !== trim( constant( $constant ) ) ) {
+			return 'constant';
+		}
+
+		return '' !== self::getSecret( $key ) ? 'db' : 'none';
+	}
+
+	/**
+	 * Non-reversible display hint for a configured credential.
+	 *
+	 * Shows only the last four characters, and only when the credential is long
+	 * enough that those four cannot meaningfully narrow it down.
+	 *
+	 * @param string $value Credential.
+	 * @return string Masked hint, or '' when there is nothing to hint at.
+	 */
+	public static function secretHint( $value ) {
+		$value = (string) $value;
+		if ( '' === $value ) {
+			return '';
+		}
+		$tail = strlen( $value ) >= 12 ? substr( $value, -4 ) : '';
+
+		return str_repeat( "\xE2\x80\xA2", 8 ) . $tail;
+	}
+
+	/**
+	 * Replace credentials in a settings array with safe browser-facing state.
+	 *
+	 * The plaintext is dropped entirely and described instead by
+	 * `<key>_set`, `<key>_hint` and `<key>_source`, so the settings UI can show
+	 * "configured", offer Replace/Remove, and mark constant-backed providers as
+	 * read-only — without the secret ever reaching the browser.
+	 *
+	 * @param array $settings Raw settings array.
+	 * @return array Redacted copy.
+	 */
+	public static function redactSettings( $settings ) {
+		if ( ! is_array( $settings ) ) {
+			return $settings;
+		}
+
+		foreach ( self::SECRET_KEYS as $key ) {
+			$secret = self::getSecret( $key );
+			$source = self::secretSource( $key );
+
+			$settings[ $key ]             = '';
+			$settings[ $key . '_set' ]    = '' !== $secret;
+			$settings[ $key . '_hint' ]   = self::secretHint( $secret );
+			$settings[ $key . '_source' ] = $source;
+		}
+
+		return $settings;
+	}
+
+	/**
+	 * Sanitize the AI settings before they are written.
+	 *
+	 * Credentials are pulled out of the array so they never re-enter the
+	 * autoloaded option, and are applied with explicit keep / replace / remove
+	 * semantics. Everything else is passed through untouched so unrelated AI
+	 * settings keep their existing behaviour.
+	 *
+	 * @param array $settings Submitted settings.
+	 * @return array Settings to store in OPTION_NAME.
+	 */
+	public static function sanitizeSettings( $settings ) {
+		if ( ! is_array( $settings ) ) {
+			return $settings;
+		}
+
+		foreach ( self::SECRET_KEYS as $key ) {
+			// Browser-facing descriptors are never persisted.
+			unset( $settings[ $key . '_set' ], $settings[ $key . '_hint' ], $settings[ $key . '_source' ] );
+
+			if ( ! array_key_exists( $key, $settings ) ) {
+				continue;
+			}
+
+			$submitted = is_string( $settings[ $key ] ) ? trim( $settings[ $key ] ) : '';
+			unset( $settings[ $key ] );
+
+			// A constant-backed credential is not editable from the settings UI.
+			if ( 'constant' === self::secretSource( $key ) ) {
+				continue;
+			}
+
+			if ( self::SECRET_REMOVE === $submitted ) {
+				self::deleteSecret( $key );
+				continue;
+			}
+
+			if ( '' === $submitted ) {
+				continue; // Unchanged — keep whatever is stored.
+			}
+
+			self::setSecret( $key, sanitize_text_field( $submitted ) );
+		}
+
+		return $settings;
+	}
+
+	/**
+	 * Run the secret migration once, then stay out of the way.
+	 *
+	 * @return void
+	 */
+	public static function maybeMigrateSecrets() {
+		if ( get_option( self::SECRET_MIGRATED_FLAG ) ) {
+			return;
+		}
+		self::migrateSecrets();
+	}
+
+	/**
+	 * Move any plaintext credentials out of the autoloaded settings option.
+	 *
+	 * Idempotent: it is safe to call on every request. Credentials are copied to
+	 * their own non-autoloaded option first and only then stripped from
+	 * OPTION_NAME, so an interrupted run cannot lose a key. Non-secret settings
+	 * are preserved exactly.
+	 *
+	 * @return void
+	 */
+	public static function migrateSecrets() {
+		$settings = get_option( self::OPTION_NAME, [] );
+		if ( ! is_array( $settings ) ) {
+			update_option( self::SECRET_MIGRATED_FLAG, 1, false );
+			return;
+		}
+
+		$changed = false;
+		foreach ( self::SECRET_KEYS as $key ) {
+			if ( ! array_key_exists( $key, $settings ) ) {
+				continue;
+			}
+
+			$value = is_string( $settings[ $key ] ) ? trim( $settings[ $key ] ) : '';
+			if ( '' !== $value && '' === (string) get_option( self::secretOptionName( $key ), '' ) ) {
+				// Copy before removing, so a failure here never loses the key.
+				self::setSecret( $key, $value );
+			}
+
+			unset( $settings[ $key ] );
+			$changed = true;
+		}
+
+		if ( $changed ) {
+			update_option( self::OPTION_NAME, $settings );
+		}
+
+		update_option( self::SECRET_MIGRATED_FLAG, 1, false );
+	}
+
+	/**
 	 * Initialize AI module components and hooks.
 	 *
 	 * @return void
@@ -78,6 +372,11 @@ class AIInit {
 	 * @return void
 	 */
 	private function initHooks() {
+		// Credentials are pulled out of the settings array before it is stored,
+		// and any pre-existing plaintext is moved out of the autoloaded option.
+		add_filter( 'rtrs_settings_api_sanitized_fields_' . self::OPTION_NAME, [ __CLASS__, 'sanitizeSettings' ] );
+		add_action( 'admin_init', [ __CLASS__, 'maybeMigrateSecrets' ] );
+
 		add_action( 'enqueue_block_editor_assets', [ $this, 'enqueueEditorAssets' ] );
 		add_action( 'add_meta_boxes', [ $this, 'addClassicEditorMetabox' ], 10, 2 );
 		add_action( 'admin_enqueue_scripts', [ $this, 'enqueueClassicEditorAssets' ] );
@@ -150,6 +449,14 @@ class AIInit {
 	 * @return mixed Setting value.
 	 */
 	public static function getSetting( $key, $default = '' ) {
+		// Credentials live outside the settings option; resolve them through the
+		// secret store so every existing caller keeps working unchanged.
+		if ( self::isSecretKey( $key ) ) {
+			$secret = self::getSecret( $key );
+
+			return '' !== $secret ? $secret : $default;
+		}
+
 		$options = get_option( self::OPTION_NAME, [] );
 
 		return $options[ $key ] ?? $default;
@@ -563,6 +870,19 @@ class AIInit {
 			'applyMetaWithAi'           => __( 'Apply meta with AI', 'review-schema' ),
 			'refining'                  => __( 'Refining…', 'review-schema' ),
 			'suggestLeadWithAi'         => __( 'Improve with AI', 'review-schema' ),
+			'generateMetaDesc'          => __( 'Generate meta description', 'review-schema' ),
+
+			/* Internal-link suggestions (AI panel + Elementor drawer). */
+			'applyLink'                 => __( 'Apply', 'review-schema' ),
+			'applied'                   => __( 'Applied', 'review-schema' ),
+			'anchorNotFound'            => __( 'Anchor not found — copy instead', 'review-schema' ),
+			'anchorNotFoundEl'          => __( 'Text not found — copy instead', 'review-schema' ),
+			'copyLink'                  => __( 'Copy link', 'review-schema' ),
+			'copySentence'              => __( 'Copy sentence', 'review-schema' ),
+			'copyPhrase'                => __( 'Copy phrase', 'review-schema' ),
+			'noLinks'                   => __( 'No internal link suggestions were found.', 'review-schema' ),
+			'relatedOpp'                => __( 'Related content opportunity', 'review-schema' ),
+			'recHelp'                   => __( 'These pages are relevant, but your content has no phrase to link yet. Copy a suggested sentence below — it comes with the link already applied — and paste it into your article where it fits.', 'review-schema' ),
 			'configure'                 => __( 'Configure', 'review-schema' ),
 			'cancel'                    => __( 'Cancel', 'review-schema' ),
 			'aiNotConfigured'           => __( 'AI is not configured', 'review-schema' ),

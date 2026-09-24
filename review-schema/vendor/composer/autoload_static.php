@@ -38,6 +38,7 @@ class ComposerStaticInit03759c3ebb78ce941e01f9c891f48ce7
         'Rtrs\\Controllers\\Admin\\Activation' => __DIR__ . '/../..' . '/app/Controllers/Admin/Activation.php',
         'Rtrs\\Controllers\\Admin\\AdminController' => __DIR__ . '/../..' . '/app/Controllers/Admin/AdminController.php',
         'Rtrs\\Controllers\\Admin\\AdminSettings' => __DIR__ . '/../..' . '/app/Controllers/Admin/AdminSettings.php',
+        'Rtrs\\Controllers\\Admin\\DeactivationFeedback' => __DIR__ . '/../..' . '/app/Controllers/Admin/DeactivationFeedback.php',
         'Rtrs\\Controllers\\Admin\\Meta\\AddMetaBox' => __DIR__ . '/../..' . '/app/Controllers/Admin/Meta/AddMetaBox.php',
         'Rtrs\\Controllers\\Admin\\Notifications' => __DIR__ . '/../..' . '/app/Controllers/Admin/Notifications.php',
         'Rtrs\\Controllers\\Admin\\ScriptLoader' => __DIR__ . '/../..' . '/app/Controllers/Admin/ScriptLoader.php',

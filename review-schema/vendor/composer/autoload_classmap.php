@@ -23,6 +23,7 @@ return array(
     'Rtrs\\Controllers\\Admin\\Activation' => $baseDir . '/app/Controllers/Admin/Activation.php',
     'Rtrs\\Controllers\\Admin\\AdminController' => $baseDir . '/app/Controllers/Admin/AdminController.php',
     'Rtrs\\Controllers\\Admin\\AdminSettings' => $baseDir . '/app/Controllers/Admin/AdminSettings.php',
+    'Rtrs\\Controllers\\Admin\\DeactivationFeedback' => $baseDir . '/app/Controllers/Admin/DeactivationFeedback.php',
     'Rtrs\\Controllers\\Admin\\Meta\\AddMetaBox' => $baseDir . '/app/Controllers/Admin/Meta/AddMetaBox.php',
     'Rtrs\\Controllers\\Admin\\Notifications' => $baseDir . '/app/Controllers/Admin/Notifications.php',
     'Rtrs\\Controllers\\Admin\\ScriptLoader' => $baseDir . '/app/Controllers/Admin/ScriptLoader.php',

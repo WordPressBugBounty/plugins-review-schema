@@ -5,7 +5,7 @@ Tags: schema, rich snippets, review, structured data, seo
 Requires at least: 6.0
 Requires PHP: 7.4
 Tested up to: 7.1
-Stable tag: 3.1.0
+Stable tag: 3.1.1
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -272,6 +272,9 @@ Schema configuration and per-post overrides are stored in your WordPress databas
 
 Yes. Every property is editable in Manual mode and editable after generation in Auto and AI modes. You can also disable any field you do not want to publish.
 
+= Where do I report security bugs found in this plugin? =
+
+Please report security bugs found in the source code of the undefined plugin through the [Patchstack Vulnerability Disclosure  Program](https://patchstack.com/database/vdp/9e5fbeae-8aba-4578-9512-4dffd8b731da). The Patchstack team will assist you with verification, CVE assignment, and notify the developers of this plugin.
 
 == Screenshots ==
 
@@ -288,6 +291,14 @@ Yes. Every property is editable in Manual mode and editable after generation in 
 
 
 == Changelog ==
+
+= 3.1.1 (September 24, 2026) =
+* Added: Cross-page review display — show an existing post's reviews anywhere with [rtrs-review-list post_id="123"] and [rtrs-review-summary post_id="123"]. The average-rating stars and count shortcodes already accepted post_id.
+* Added: "Review Source Post ID" control on the Elementor Review List and Review Summary widgets. Leave it empty to use the current post.
+* Improved: Reviews stay owned by their original post — nothing is moved or copied, and the source post's own review settings and layout are used instead of the host page's.
+* Improved: Sorting, star filtering and pagination on a cross-page review list act on the selected source post.
+* Security: A post_id may only point at a publicly viewable post. Draft, pending, private, trashed and password-protected posts never expose their reviews, and the average-rating shortcodes now enforce the same rule.
+* Note: Omitting post_id keeps the existing behaviour exactly — the current post is used. The review form is unchanged and always submits to the page it is placed on.
 
 = 3.1.0 (September 16, 2026) =
 * Added: SEO Report — an in-editor 0–100 SEO score with a pass/warn checklist for Title & Meta, Heading Hierarchy and Internal Links.

@@ -36,9 +36,25 @@ class FaqAttributes {
 		);
 	}
 
+	/**
+	 * Layout attributes.
+	 *
+	 * `layout` intentionally declares NO default. WordPress only fills a
+	 * missing attribute when the schema carries one
+	 * (WP_Block_Type::prepare_attributes_for_render()), so leaving it out keeps
+	 * "absent" distinguishable from "explicitly set" at render time.
+	 *
+	 * That distinction is what preserves pre-3.1.0 content: the editor omits any
+	 * attribute equal to its registered default, so FAQ blocks authored while
+	 * the default was 'accordion' were serialised with no `layout` key at all.
+	 * FaqRenderer::resolve_layout() maps that absence back to 'accordion'.
+	 * New blocks receive an explicit layout from the block's default variation.
+	 *
+	 * @return array
+	 */
 	private static function layout_attributes(): array {
 		return [
-			'layout'       => [ 'type' => 'string',  'default' => 'list' ],
+			'layout'       => [ 'type' => 'string' ],
 			'gridColumns'  => [ 'type' => 'object',  'default' => [ 'desktop' => 2, 'tablet' => 2, 'mobile' => 1 ] ],
 			'headingLevel' => [ 'type' => 'number',  'default' => 3 ],
 		];

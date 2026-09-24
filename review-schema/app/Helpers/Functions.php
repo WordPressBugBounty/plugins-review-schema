@@ -452,26 +452,48 @@ class Functions {
 	 *
 	 * @since 1.0
 	 */
-	private static $enable_post_type = null;
+	private static $enable_post_type = [];
 
     /**
      * Check if review is enabled for the given post type.
      *
-     * @param string|null $p_type Target post type (e.g., 'page').
+     * The per-request memoisation is keyed by BOTH arguments. It used to be a
+     * single scalar written on the first call and returned for every subsequent
+     * one regardless of the post type asked about, so whichever caller ran first
+     * decided the answer for the whole request — wrong whenever one request
+     * asks about more than one post type (a page rendering another post's
+     * reviews, the AI content extractor, the LMS/e-commerce integrations, and
+     * AggregateRatingInjector all do exactly that).
+     *
+     * @since 1.0
+     *
+     * @param string|null $p_type  Target post type (e.g., 'page').
+     * @param int         $post_id Post the check is about. Defaults to the
+     *                             global post. Only consulted for the 'page'
+     *                             allow-list below; pass the SOURCE post when
+     *                             resolving reviews for a post other than the
+     *                             one being rendered.
      * @return bool True if enabled, false otherwise.
      */
-    public static function isEnableReviewByPostType( $p_type = null ) {
+    public static function isEnableReviewByPostType( $p_type = null, $post_id = 0 ) {
+
+        global $post;
+        $current_post_id = absint( $post_id );
+        if ( ! $current_post_id ) {
+            $current_post_id = is_object( $post ) && isset( $post->ID ) ? (int) $post->ID : 0;
+        }
+
+        // Cache key must carry every input the answer depends on.
+        $cache_key = (string) $p_type . '|' . $current_post_id;
 
         // Return cached result if available.
-        if ( self::$enable_post_type !== null ) {
-            return self::$enable_post_type;
+        if ( isset( self::$enable_post_type[ $cache_key ] ) ) {
+            return self::$enable_post_type[ $cache_key ];
         }
         if ( ! Functions::review_enabled() ){
-            self::$enable_post_type = false;
-            return self::$enable_post_type;
+            self::$enable_post_type[ $cache_key ] = false;
+            return self::$enable_post_type[ $cache_key ];
         }
-        global $post;
-        $current_post_id = is_object( $post ) && isset( $post->ID ) ? $post->ID : 0;
         // Query only IDs to reduce memory usage.
         $args = [
             'posts_per_page' => -1,
@@ -496,30 +518,37 @@ class Functions {
         $post_ids = get_posts( $args );
         // No matched review-config posts.
         if ( empty( $post_ids ) ) { // Empty for not match post type.
-            self::$enable_post_type = false;
-            return self::$enable_post_type ;
+            self::$enable_post_type[ $cache_key ] = false;
+            return self::$enable_post_type[ $cache_key ];
         }
         // For pages → check if the specific page is allowed.
+        //
+        // The allow-list answers "may this page OWN reviews", so it is evaluated
+        // against $current_post_id — which is the SOURCE post when a caller
+        // passes one. A host page displaying another page's reviews therefore
+        // does not need to be on the list, while a page that is not on the list
+        // still cannot own reviews of its own. The restriction is preserved, not
+        // bypassed.
         if ( 'page' === $p_type ) {
             foreach ( $post_ids as $id ) {
                 $page_ids = get_post_meta( $id, 'rtrs_page_id', false );
                 // If empty → global enable
                 if ( empty( $page_ids ) ) {
-                    self::$enable_post_type = true;
+                    self::$enable_post_type[ $cache_key ] = true;
                     break;
                 }
                 // If current page is in allowed list
                 if ( in_array( $current_post_id, array_map( 'absint', $page_ids ), true ) ) {
-                    self::$enable_post_type = true;
+                    self::$enable_post_type[ $cache_key ] = true;
                     break;
                 }
                 // No match
-                self::$enable_post_type = false;
+                self::$enable_post_type[ $cache_key ] = false;
             }
-            return self::$enable_post_type;
+            return self::$enable_post_type[ $cache_key ];
         }
-        self::$enable_post_type = true;
-        return self::$enable_post_type ;
+        self::$enable_post_type[ $cache_key ] = true;
+        return self::$enable_post_type[ $cache_key ];
     }
 
 	/**
@@ -529,11 +558,17 @@ class Functions {
 	 *
 	 * @since 1.0
 	 */
-	private static $post_meta = null;
+	private static $post_meta = [];
 
 	public static function getMetaByPostType($p_type = null) {
-		if (self::$post_meta != null) {
-			return self::$post_meta;
+		// Memoised per post type. This used to be a single shared slot returned
+		// for any argument, so the first post type resolved in a request supplied
+		// the layout, criteria labels, toggles and pagination for every later
+		// call — visibly wrong as soon as one request renders two post types,
+		// which is exactly what cross-page review display does.
+		$cache_key = (string) $p_type;
+		if (isset(self::$post_meta[$cache_key])) {
+			return self::$post_meta[$cache_key];
 		}
 
 		$args = [
@@ -555,10 +590,10 @@ class Functions {
 		$query     = new \WP_Query($args);
 		$all_metas = null;
 		if (! empty($query->posts)) {
-			$sc_id              = $query->posts[0]->ID;
-			$all_metas          = get_post_meta($sc_id);
-			$all_metas['sc_id'] = $sc_id;
-			self::$post_meta    = $all_metas;
+			$sc_id                       = $query->posts[0]->ID;
+			$all_metas                   = get_post_meta($sc_id);
+			$all_metas['sc_id']          = $sc_id;
+			self::$post_meta[$cache_key] = $all_metas;
 		}
 
 		return $all_metas;

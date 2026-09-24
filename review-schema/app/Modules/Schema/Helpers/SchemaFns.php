@@ -257,4 +257,80 @@ class SchemaFns {
 
 		return false;
 	}
+
+	/**
+	 * Rating bound/count properties that must never be negative.
+	 *
+	 * @var string[]
+	 */
+	private static $rating_bound_props = [ 'bestRating', 'worstRating', 'ratingCount', 'reviewCount' ];
+
+	/**
+	 * Strip negative rating values from a schema graph.
+	 *
+	 * Google rejects negative ratings outright ("Negative values for the rating
+	 * are not acceptable"), so emitting one costs the whole rich result. Rather
+	 * than guard ~90 individual builders — and still miss AI output, legacy meta
+	 * saved before the admin fields clamped at 0, and third-party sources such as
+	 * WooCommerce averages or imported comment meta — this runs once over the
+	 * finished graph, immediately before it is encoded.
+	 *
+	 * A negative `ratingValue` drops the entire rating object: no rating at all
+	 * is valid markup, a clamped one would invent a score the site never earned.
+	 * A negative bound/count drops only that property, since schema.org defaults
+	 * cover the absence (worstRating 1, bestRating 5).
+	 *
+	 * @since 3.1.0
+	 *
+	 * @param  mixed $data Graph node, list of nodes, or any nested value.
+	 * @return mixed       The same structure with negative ratings removed.
+	 */
+	public static function normalize_rating_values( $data ) {
+		if ( ! is_array( $data ) ) {
+			return $data;
+		}
+
+		$is_list  = array_keys( $data ) === range( 0, count( $data ) - 1 );
+		$dropped  = false;
+
+		foreach ( $data as $key => $value ) {
+			if ( is_array( $value ) ) {
+				$value = self::normalize_rating_values( $value );
+
+				if ( self::has_negative_rating_value( $value ) ) {
+					unset( $data[ $key ] );
+					$dropped = true;
+					continue;
+				}
+
+				$data[ $key ] = $value;
+				continue;
+			}
+
+			if ( in_array( $key, self::$rating_bound_props, true )
+				&& is_numeric( $value ) && (float) $value < 0
+			) {
+				unset( $data[ $key ] );
+			}
+		}
+
+		// Unsetting from a list leaves a gap, which json_encode would turn into an
+		// object instead of an array. Re-index so @graph stays a JSON array.
+		return ( $is_list && $dropped ) ? array_values( $data ) : $data;
+	}
+
+	/**
+	 * Whether a node is a rating carrying a negative ratingValue.
+	 *
+	 * @since 3.1.0
+	 *
+	 * @param  mixed $node Candidate rating object.
+	 * @return bool
+	 */
+	private static function has_negative_rating_value( $node ) {
+		return is_array( $node )
+			&& isset( $node['ratingValue'] )
+			&& is_numeric( $node['ratingValue'] )
+			&& (float) $node['ratingValue'] < 0;
+	}
 }

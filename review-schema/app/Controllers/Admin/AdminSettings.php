@@ -78,6 +78,7 @@ class AdminSettings {
 			}
 
 			$sanitized_new_settings = apply_filters( 'rtrs_settings_api_sanitized_fields_' . $option_name, $settings, $this );
+			$sanitized_new_settings = $this->preserve_masked_license_key( $option_name, $sanitized_new_settings );
 			do_action( 'rtrs_admin_settings_before_ddd_' . $option_name, $sanitized_new_settings, $settings, $this );
 			update_option( $option_name, $sanitized_new_settings );
 			// Fire the same hook the legacy save() uses so Pro can activate licences, etc.
@@ -126,7 +127,7 @@ class AdminSettings {
 				}
 			}
 		}
-		wp_send_json_success( [ 'options' => $options ] );
+		wp_send_json_success( [ 'options' => $this->redact_secrets( $options ) ] );
 	}
 	/**
 	 * Support EDD for review system.
@@ -246,6 +247,95 @@ class AdminSettings {
 	 * Get all Fields
 	 * return array
 	 */
+	/**
+	 * Strip provider credentials from a settings payload bound for the browser.
+	 *
+	 * Every settings group leaves the server through this, so a secret can only
+	 * reach the browser if it is added to a group that is not redacted here.
+	 *
+	 * @param array $options Settings keyed by option name.
+	 * @return array Redacted copy.
+	 */
+	private function redact_secrets( $options ) {
+		if ( isset( $options[ \Rtrs\AI\AIInit::OPTION_NAME ] ) && is_array( $options[ \Rtrs\AI\AIInit::OPTION_NAME ] ) ) {
+			$options[ \Rtrs\AI\AIInit::OPTION_NAME ] = \Rtrs\AI\AIInit::redactSettings( $options[ \Rtrs\AI\AIInit::OPTION_NAME ] );
+		}
+
+		// The Pro licence key lives in rtrs_tools_settings and was reaching the
+		// settings page in clear text. It is a paid credential and the server
+		// reads it from the option directly, so the browser never needs its value.
+		// A masked placeholder is sent instead; preserve_masked_license_key()
+		// turns it back into the stored key on save, so an unchanged field does
+		// not wipe the licence.
+		if ( isset( $options['rtrs_tools_settings']['license_key'] )
+			&& is_string( $options['rtrs_tools_settings']['license_key'] )
+			&& '' !== $options['rtrs_tools_settings']['license_key'] ) {
+			$options['rtrs_tools_settings']['license_key'] = self::mask_license_key( $options['rtrs_tools_settings']['license_key'] );
+		}
+
+		return $options;
+	}
+
+	/**
+	 * Build the masked placeholder shown in place of a stored licence key.
+	 *
+	 * Keeps the last four characters so an admin can recognise which key is
+	 * stored, without exposing the credential itself.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $key Stored licence key.
+	 * @return string Masked placeholder.
+	 */
+	private static function mask_license_key( $key ) {
+		$key  = (string) $key;
+		$tail = strlen( $key ) > 4 ? substr( $key, -4 ) : '';
+
+		return str_repeat( '*', 8 ) . $tail;
+	}
+
+	/**
+	 * Restore the stored licence key when the field came back unchanged.
+	 *
+	 * The settings page only ever receives the mask, so a save that did not
+	 * touch the field posts the mask back. Treat that as "unchanged" and keep
+	 * what is stored. An empty value still clears the key, and any other value
+	 * is treated as a genuine replacement.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $option_name Option being written.
+	 * @param mixed  $settings    Sanitized settings about to be stored.
+	 * @return mixed Settings with the licence key resolved.
+	 */
+	private function preserve_masked_license_key( $option_name, $settings ) {
+		if ( 'rtrs_tools_settings' !== $option_name || ! is_array( $settings ) ) {
+			return $settings;
+		}
+
+		if ( ! array_key_exists( 'license_key', $settings ) || ! is_string( $settings['license_key'] ) ) {
+			return $settings;
+		}
+
+		$stored     = get_option( 'rtrs_tools_settings', [] );
+		$stored_key = is_array( $stored ) && isset( $stored['license_key'] ) ? (string) $stored['license_key'] : '';
+
+		if ( '' === $stored_key ) {
+			return $settings;
+		}
+
+		// Treat ANY mask-shaped value as "unchanged", not just the mask of the
+		// key stored right now. A page loaded before the key changed elsewhere
+		// (a second admin, or licence activation in another tab) holds a stale
+		// mask; matching only the current mask would write the literal
+		// "********XXXX" into the option and corrupt the licence.
+		if ( 1 === preg_match( '/^\*{8}/', $settings['license_key'] ) ) {
+			$settings['license_key'] = $stored_key;
+		}
+
+		return $settings;
+	}
+
 	private function get_settings_value() {
 		$allFields      = $this->get_all_fields();
 		$settingsTabs   = $this->tabs;
@@ -272,7 +362,8 @@ class AdminSettings {
 				}
 			}
 		}
-		return $options;
+
+		return $this->redact_secrets( $options );
 	}
 	/**
 	 * Get all Fields

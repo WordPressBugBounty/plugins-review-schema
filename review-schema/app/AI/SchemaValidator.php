@@ -474,6 +474,31 @@ class SchemaValidator {
 				$this->errors[] = "{$prefix}: 'aggregateRating.ratingValue' cannot exceed 'bestRating'";
 			}
 		}
+
+		$this->validate_rating_not_negative( $rating, "{$prefix}: 'aggregateRating" );
+	}
+
+	/**
+	 * Flag negative rating numbers.
+	 *
+	 * Google rejects these outright — "Negative values for the rating are not
+	 * acceptable" — so they are errors, not warnings.
+	 *
+	 * @since 3.1.0
+	 * @param array  $rating Rating or AggregateRating data.
+	 * @param string $prefix Error prefix, left open for the property suffix.
+	 * @return void
+	 */
+	public function validate_rating_not_negative( $rating, $prefix ) {
+		if ( ! is_array( $rating ) ) {
+			return;
+		}
+
+		foreach ( [ 'ratingValue', 'bestRating', 'worstRating', 'ratingCount', 'reviewCount' ] as $prop ) {
+			if ( isset( $rating[ $prop ] ) && is_numeric( $rating[ $prop ] ) && (float) $rating[ $prop ] < 0 ) {
+				$this->errors[] = "{$prefix}.{$prop}' cannot be negative — negative values for the rating are not acceptable";
+			}
+		}
 	}
 
 	/**
@@ -496,6 +521,8 @@ class SchemaValidator {
 			$this->warnings[] = "{$prefix}: Review #{$n} missing recommended 'reviewRating'";
 		} elseif ( is_array( $review['reviewRating'] ) && empty( $review['reviewRating']['ratingValue'] ) ) {
 			$this->errors[] = "{$prefix}: Review #{$n} 'reviewRating' must have a 'ratingValue'";
+		} elseif ( is_array( $review['reviewRating'] ) ) {
+			$this->validate_rating_not_negative( $review['reviewRating'], "{$prefix}: Review #{$n} 'reviewRating" );
 		}
 
 		if ( ! empty( $review['datePublished'] ) && ! $this->is_iso8601( $review['datePublished'] ) ) {

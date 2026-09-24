@@ -185,9 +185,10 @@ class MetaOptions {
 				'label'  => esc_html__( 'Hide Review Summary?', 'review-schema' ),
 				'option' => esc_html__( 'Hide', 'review-schema' ),
 				'desc'   => sprintf(
-					/* translators: %s: shortcode tag */
-					esc_html__( 'When enabled, the review summary will be hidden, but you can still display it using the %s shortcode.', 'review-schema' ),
-					'<strong>[rtrs-review-summary]</strong>'
+					/* translators: 1: shortcode tag, 2: shortcode with post_id attribute */
+					esc_html__( 'When enabled, the review summary will be hidden, but you can still display it using the %1$s shortcode. It can also be shown on any other page with %2$s, which reads the reviews belonging to that post — reviews stay owned by the source post, nothing is moved or copied.', 'review-schema' ),
+					'<strong>[rtrs-review-summary]</strong>',
+					'<strong>[rtrs-review-summary post_id="123"]</strong>'
 				),
 			],
 			[
@@ -197,9 +198,10 @@ class MetaOptions {
 				'label'  => esc_html__( 'Hide Review List?', 'review-schema' ),
 				'option' => esc_html__( 'Disable', 'review-schema' ),
 				'desc'   => sprintf(
-					/* translators: %s: shortcode tag */
-					esc_html__( 'When enabled, the review list will be hidden, but you can still display it using the %s shortcode.', 'review-schema' ),
-					'<strong>[rtrs-review-list]</strong>'
+					/* translators: 1: shortcode tag, 2: shortcode with post_id attribute */
+					esc_html__( 'When enabled, the review list will be hidden, but you can still display it using the %1$s shortcode. It can also be shown on any other page with %2$s, which reads the reviews belonging to that post — reviews stay owned by the source post, nothing is moved or copied.', 'review-schema' ),
+					'<strong>[rtrs-review-list]</strong>',
+					'<strong>[rtrs-review-list post_id="123"]</strong>'
 				),
 			],
 			[
@@ -210,7 +212,7 @@ class MetaOptions {
 				'option' => esc_html__( 'Disable', 'review-schema' ),
 				'desc'   => sprintf(
 					/* translators: %s: shortcode tag */
-					esc_html__( 'When enabled, the review form will be hidden, but you can still display it using the %s shortcode.', 'review-schema' ),
+					esc_html__( 'When enabled, the review form will be hidden, but you can still display it using the %s shortcode. The form always submits reviews to the page it is placed on, so it does not take a source post.', 'review-schema' ),
 					'<strong>[rtrs-review-form]</strong>'
 				),
 			],

@@ -13,6 +13,9 @@ use Rtrs\Block\Faq\FaqBlock;
 use Rtrs\Helpers\Functions;
 use Rtrs\Modules\Review\ReviewInit;
 use Rtrs\Modules\Schema\SchemaInit;
+use Rtrs\Modules\Seo\SeoInit;
+use Rtrs\Modules\Aeo\AeoInit;
+use Rtrs\Modules\Geo\GeoInit;
 use Rtrs\AI\AIInit;
 use Rtrs\Supports\Academy\AcademyReview;
 use Rtrs\Supports\FluentCart\FluentCartReview;
@@ -72,6 +75,16 @@ class ModulesInit {
 		if ( 'yes' === AIInit::getSetting( 'ai_enabled', 'no' ) ) {
 			AIInit::getInstance();
 		}
+
+		// SEO / AEO / GEO are content-analysis channels, not schema output: they
+		// score titles, headings, links, answerability and generative readiness.
+		// They are booted unconditionally for the same reason as the AI module
+		// above — they were previously nested inside SchemaInit, so turning the
+		// Schema module off silently unregistered their REST routes and the
+		// editor panel's requests 404'd while its buttons stayed clickable.
+		SeoInit::getInstance();
+		AeoInit::getInstance();
+		GeoInit::getInstance();
 
 		FaqBlock::getInstance();
 
