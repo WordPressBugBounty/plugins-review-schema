@@ -431,6 +431,7 @@ class AdminSettings {
 				'recommendedPlugins' => $this->get_recommended_plugins(),
 				'pluginInstallNonce' => wp_create_nonce( 'updates' ),
 				'pluginActivateBase' => esc_url( admin_url( 'plugins.php' ) ),
+				'proUpdateNotice'    => ProCompatibilityNotice::get_settings_notice(),
 			]
 		);
 		?>
@@ -570,12 +571,6 @@ class AdminSettings {
 				'is_pro'        => false,
 				'section_group' => 'IDENTITY',
 				'iconHtml'      => '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="3.5" cy="8" r="1.5"/><circle cx="12" cy="3.5" r="1.5"/><circle cx="12" cy="12.5" r="1.5"/><path d="M5 7l5.5-2.5M5 9l5.5 2.5"/></svg>',
-			],
-			'sub_organization'   => [
-				'label'         => esc_html__( 'Sub Organization', 'review-schema' ),
-				'is_pro'        => true,
-				'section_group' => 'IDENTITY',
-				'iconHtml'      => '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="11" rx="1"/><path d="M5 5h2M5 8h2M5 11h2M9 5h2M9 8h2M9 11h2"/></svg>',
 			],
 			'corporate_contacts' => [
 				'label'         => esc_html__( 'Corporate Contacts', 'review-schema' ),

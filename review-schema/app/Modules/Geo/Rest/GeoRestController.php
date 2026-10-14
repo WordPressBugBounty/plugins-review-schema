@@ -95,6 +95,16 @@ class GeoRestController {
 	public function get_report( $request ) {
 		$post_id = absint( $request['post_id'] );
 
+		// AI review on Elementor-built posts belongs in the Elementor editor
+		// (workflow guard). Deterministic analysis and "Remove AI review"
+		// (clear) are not AI calls and stay available everywhere.
+		if ( ! empty( $request['verify'] ) && empty( $request['clear'] ) ) {
+			$elementor_guard = \Rtrs\AI\AIInit::elementorEditorGuard( $request, $post_id );
+			if ( is_wp_error( $elementor_guard ) ) {
+				return $elementor_guard;
+			}
+		}
+
 		$opts = [];
 		if ( $request->has_param( 'content' ) ) {
 			$opts['content'] = (string) $request['content'];

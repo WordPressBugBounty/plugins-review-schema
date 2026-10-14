@@ -5,7 +5,7 @@ Tags: schema, rich snippets, review, structured data, seo
 Requires at least: 6.0
 Requires PHP: 7.4
 Tested up to: 7.1
-Stable tag: 3.1.1
+Stable tag: 3.1.2
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -291,6 +291,17 @@ Please report security bugs found in the source code of the undefined plugin thr
 
 
 == Changelog ==
+
+= 3.1.2 (October 13, 2026) =
+* Added: Latest AI models — GPT-6 Astra, GPT-6.1 Sol and newer GPT-6/5.x models; Claude Opus, Sonnet and Haiku 5.5 and Fable 5.1; Gemini 3.8 and 3.6 Flash.
+* Changed: AI model lists show the recommended model first and label older models; legacy, preview and deprecated models are removed. Saved selections are kept.
+* Changed: New default AI models — Gemini 3.8 Flash and Claude Haiku 5.5. The OpenAI default (GPT-4.1) is now also used when no model is saved.
+* Changed: Retiring AI models switch to the provider's replacement on their shutdown date (filter: rtrs_ai_model_shutdowns).
+* Changed: On Elementor-built pages, AI tools are used in the Elementor editor; the WordPress editor shows an "Open in Elementor" notice.
+* Improved: Gemini 3 models use Google's recommended temperature.
+* Fixed: "Failed to fetch schema report" on Elementor pages.
+* Fixed: Review notices now show above the review form.
+* Fixed: A damaged AI model setting no longer causes an error.
 
 = 3.1.1 (September 24, 2026) =
 * Added: Cross-page review display — show an existing post's reviews anywhere with [rtrs-review-list post_id="123"] and [rtrs-review-summary post_id="123"]. The average-rating stars and count shortcodes already accepted post_id.

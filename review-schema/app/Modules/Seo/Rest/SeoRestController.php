@@ -125,6 +125,17 @@ class SeoRestController {
 		$post_id = absint( $request['post_id'] );
 		$want_ai = rest_sanitize_boolean( $request['ai'] );
 
+		// AI refine / AI review on Elementor-built posts belong in the Elementor
+		// editor (workflow guard). Deterministic analysis and "Remove AI review"
+		// (clear) are not AI calls and stay available everywhere.
+		$wants_ai_call = $want_ai || ( rest_sanitize_boolean( $request['verify'] ) && ! rest_sanitize_boolean( $request['clear'] ) );
+		if ( $wants_ai_call ) {
+			$elementor_guard = \Rtrs\AI\AIInit::elementorEditorGuard( $request, $post_id );
+			if ( is_wp_error( $elementor_guard ) ) {
+				return $elementor_guard;
+			}
+		}
+
 		// Live overrides — render any Yoast/Rank Math template tokens first so
 		// the measured length matches what actually renders.
 		$opts = [];

@@ -61,8 +61,10 @@ class ReviewFrontend {
 		// filter comment avater type.
 		add_filter( 'get_avatar_comment_types', [ $this, 'comment_avater_types' ] );
 		add_filter( 'rtrs_review_form_string_list', [ $this, 'review_form_string_list' ] );
-		// Comment cookies.
-		add_action( 'set_comment_cookies', [ $this, 'rtrs_set_comment_cookies' ] );
+		// Comment cookies. Three args: core passes the comment, its author and the
+		// cookie consent, and the comment is the only reliable way to know which
+		// post was reviewed — wp-comments-post.php never populates $post.
+		add_action( 'set_comment_cookies', [ $this, 'rtrs_set_comment_cookies' ], 10, 3 );
 		add_action( 'init', [ $this, 'display_comment_cookies' ] );
 		add_action( 'comment_form_before', [ $this, 'display_recaptcha_error' ] );
 
@@ -186,52 +188,88 @@ class ReviewFrontend {
 	}
 
 	/**
-	 * Comment Submitted cookies.
+	 * Record the submission state after a review is posted.
 	 *
+	 * Hooked to `set_comment_cookies`, which core fires from
+	 * wp-comments-post.php. That entry point never runs the main query, so the
+	 * `$post` global is null there and the previous implementation always
+	 * returned before writing anything. The post is taken from the comment
+	 * instead, and the approved/pending state is stored rather than a bare flag
+	 * so the notice can tell the two outcomes apart.
+	 *
+	 * The cookie is only a fallback — `ReviewScriptLoader::redirect_after_review()`
+	 * carries the same state in the redirect URL, which survives a page cache.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param \WP_Comment $comment         Comment just created.
+	 * @param \WP_User    $user            Comment author. Unused.
+	 * @param bool        $cookies_consent Cookie consent. Unused.
 	 * @return void
 	 */
-	public function rtrs_set_comment_cookies() {
-		global $post;
+	public function rtrs_set_comment_cookies( $comment = null, $user = null, $cookies_consent = null ) {
+		if ( ! $comment instanceof \WP_Comment ) {
+			return;
+		}
+
+		$post = get_post( (int) $comment->comment_post_ID );
 		if ( ! $post instanceof \WP_Post ) {
 			return;
 		}
-		if ( Functions::isEnableReviewByPostType( $post->post_type ) ) {
-			setcookie( 'rtrs_comment_wait_approval', '1', 0, '/' );
+
+		if ( ! Functions::isEnableReviewByPostType( $post->post_type ) ) {
+			return;
 		}
+
+		if ( headers_sent() ) {
+			return;
+		}
+
+		setcookie( ReviewFns::SUBMITTED_COOKIE, ReviewFns::submissionStateForComment( $comment ), 0, '/' );
 	}
 
 	/**
-	 * Comment Submitted cookies.
+	 * Arrange for the post-submission notice to be printed above the form.
+	 *
+	 * Runs on `init`. The one-shot state is consumed here — the fallback cookie
+	 * is expired immediately so a reload cannot repeat the notice — while
+	 * `$_COOKIE` is deliberately left intact so that later reads inside the same
+	 * request (the locked-form branch) still resolve the same state.
+	 *
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
 	public function display_comment_cookies() {
-		if ( isset( $_COOKIE['rtrs_comment_wait_approval'] ) && '1' === $_COOKIE['rtrs_comment_wait_approval'] ) {
-			setcookie( 'rtrs_comment_wait_approval', '0', 0, '/' );
-			add_action(
-				'comment_form_before',
-				function () {
-					$message = apply_filters( 'rtrs_review_form_submited_notice', __( 'Your review has been submitted and is awaiting approval. Thank you for your feedback!', 'review-schema' ) );
-					?>
-					<div id="rtrs-review-success" style="margin: 20px 0; padding: 16px 20px; background: #f0fdf4; border: 1px solid #bbf7d0; border-left: 4px solid #22c55e; border-radius: 8px; display: flex; align-items: flex-start; gap: 12px;">
-						<span style="flex-shrink: 0; width: 24px; height: 24px; background: #22c55e; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-top: 1px;">
-							<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-						</span>
-						<div>
-							<strong style="display: block; color: #166534; font-size: 15px; margin-bottom: 2px;"><?php esc_html_e( 'Review Submitted Successfully!', 'review-schema' ); ?></strong>
-							<span style="color: #15803d; font-size: 14px;"><?php echo esc_html( $message ); ?></span>
-						</div>
-					</div>
-					<script>
-						(function(){
-							var el = document.getElementById('rtrs-review-success');
-							if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-						})();
-					</script>
-					<?php
-				}
-			);
+		if ( isset( $_COOKIE[ ReviewFns::SUBMITTED_COOKIE ] ) && ! headers_sent() ) {
+			setcookie( ReviewFns::SUBMITTED_COOKIE, '', time() - YEAR_IN_SECONDS, '/' );
 		}
+
+		if ( ! ReviewFns::getSubmissionState() ) {
+			return;
+		}
+
+		add_action( 'comment_form_before', [ $this, 'display_submission_notice' ] );
+	}
+
+	/**
+	 * Print the post-submission notice on `comment_form_before`.
+	 *
+	 * `comment_form_before` fires for every comment form on the site, so the
+	 * post type is re-checked here: a plain post whose type has reviews disabled
+	 * must never show a review notice above its native comment form.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	public function display_submission_notice() {
+		$post_type = get_post_type();
+		if ( ! $post_type || ! Functions::isEnableReviewByPostType( $post_type ) ) {
+			return;
+		}
+
+		ReviewFns::renderSubmissionNotice();
 	}
 
 	/**
@@ -1055,6 +1093,15 @@ class ReviewFrontend {
 		}
 		if ( ! empty( $misc_settings['comment_field_placeholder'] ) ) {
 			$string['comment_field_placeholder'] = esc_html( $misc_settings['comment_field_placeholder'] );
+		}
+
+		// Notice copy. Left unescaped on purpose, unlike the field labels above:
+		// these three are printed through esc_html() by ReviewFns::renderNotice(),
+		// so escaping here as well would double-encode entities and apostrophes.
+		foreach ( [ 'review_submitted_notice', 'review_pending_notice', 'already_reviewed_notice' ] as $notice_key ) {
+			if ( ! empty( $misc_settings[ $notice_key ] ) ) {
+				$string[ $notice_key ] = $misc_settings[ $notice_key ];
+			}
 		}
 
 		return $string;

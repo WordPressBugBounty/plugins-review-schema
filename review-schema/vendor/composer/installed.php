@@ -3,7 +3,7 @@
         'name' => 'mahbubur001/review-schema',
         'pretty_version' => 'dev-master',
         'version' => 'dev-master',
-        'reference' => '02e32f4247b238d43899bc9818fc9e649625ac7d',
+        'reference' => 'e616201ee981bd3a47ebd4b74995f2e151faf8f2',
         'type' => 'library',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -13,7 +13,7 @@
         'mahbubur001/review-schema' => array(
             'pretty_version' => 'dev-master',
             'version' => 'dev-master',
-            'reference' => '02e32f4247b238d43899bc9818fc9e649625ac7d',
+            'reference' => 'e616201ee981bd3a47ebd4b74995f2e151faf8f2',
             'type' => 'library',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),

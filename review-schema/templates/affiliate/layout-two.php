@@ -89,7 +89,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 			</h3>
 			<ul class="rtrs-feedback-list">
 				<?php foreach ( $rtrs_pros as $rtrs_value ) { ?>
-				<li><?php echo esc_html( $value ); ?></li>
+				<li><?php echo esc_html( $rtrs_value ); ?></li>
 				<?php } ?>
 			</ul>
 		</div>
@@ -106,7 +106,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 			</h3>
 			<ul class="rtrs-feedback-list">
 				<?php foreach ( $rtrs_cons as $rtrs_value ) { ?>
-				<li><?php echo esc_html( $value ); ?></li>
+				<li><?php echo esc_html( $rtrs_value ); ?></li>
 				<?php } ?>
 			</ul>
 		</div>

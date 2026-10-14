@@ -55,9 +55,8 @@ class SchemaExtractor {
 		$entity_data       = AIInit::getEntityData();
 		$this->entity_type = $entity_data['entity_type'];
 
-		$site_url        = rtrim( $full_payload['contextual']['site_url'] ?? home_url( '/' ), '/' );
-		$fragment        = ( 'Person' === $this->entity_type ) ? 'person' : 'organization';
-		$this->entity_id = $site_url . '/#' . $fragment;
+		// Same @id as the emitted site entity node (see AIInit::getEntityData()).
+		$this->entity_id = $entity_data['entity_id'];
 
 		$system_prompt = $this->build_system_prompt( $primary_type, $secondary_types );
 		$user_prompt   = $this->build_user_prompt( $full_payload );

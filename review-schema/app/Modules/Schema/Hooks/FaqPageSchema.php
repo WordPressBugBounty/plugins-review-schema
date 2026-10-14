@@ -57,6 +57,11 @@ class FaqPageSchema {
 			return $schema_graph_list;
 		}
 
+		// Skip if an enabled Divi accordion supplies FAQs — DiviFaq handles schema and takes precedence.
+		if ( DiviFaq::has_divi_faq( $post_id ) ) {
+			return $schema_graph_list;
+		}
+
 		$faq_meta = get_post_meta( $post_id, FaqPageMeta::META_KEY, true );
 		if ( empty( $faq_meta ) || ! is_array( $faq_meta ) ) {
 			return $schema_graph_list;

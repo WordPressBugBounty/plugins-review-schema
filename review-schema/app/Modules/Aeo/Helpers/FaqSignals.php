@@ -40,20 +40,23 @@ class FaqSignals {
 		$has_faq_block = AeoContent::has_faq_block( $html );
 		$has_dl        = AeoContent::has_definition_list( $html );
 
-		// FAQPage schema can come from five parallel sources — check them all so a
+		// FAQPage schema can come from six parallel sources — check them all so a
 		// FAQ built any supported way is credited (the plugin FAQ block emits
 		// schema on render; the others store it):
 		//   metabox (_rtrs_faqpage_data), AI (_aise_schema_data),
-		//   traditional schema tab (_rtrs_faq_schema), Elementor accordion.
+		//   traditional schema tab (_rtrs_faq_schema), Elementor accordion,
+		//   Divi accordion.
 		$meta_questions      = self::meta_faq_questions( $post_id );
 		$ai_questions        = self::ai_faq_questions( $post_id );
 		$trad_questions      = self::traditional_faq_questions( $post_id );
 		$elementor_questions = self::elementor_faq_questions( $post_id );
+		$divi_questions      = self::divi_faq_questions( $post_id );
 
 		$meta_pairs      = count( $meta_questions );
 		$ai_pairs        = count( $ai_questions );
 		$trad_pairs      = count( $trad_questions );
 		$elementor_pairs = count( $elementor_questions );
+		$divi_pairs      = count( $divi_questions );
 
 		// Plugin FAQ block question headings (class-scoped to
 		// `rtrs-faq-question-text`, never arbitrary article headings).
@@ -72,7 +75,7 @@ class FaqSignals {
 
 		// Schema-backed sources emit FAQPage structured data; a bare <dl> or a
 		// manual content FAQ does not.
-		$has_schema  = $has_faq_block || $meta_pairs > 0 || $ai_pairs > 0 || $trad_pairs > 0 || $elementor_pairs > 0;
+		$has_schema  = $has_faq_block || $meta_pairs > 0 || $ai_pairs > 0 || $trad_pairs > 0 || $elementor_pairs > 0 || $divi_pairs > 0;
 		$has_content = $has_schema || $has_dl || $content_pairs > 0;
 
 		// Coverage counts the largest single FAQ source (schema sources or the
@@ -83,6 +86,7 @@ class FaqSignals {
 			$ai_pairs,
 			$trad_pairs,
 			$elementor_pairs,
+			$divi_pairs,
 			$content_pairs
 		);
 
@@ -94,6 +98,7 @@ class FaqSignals {
 			$ai_questions,
 			$trad_questions,
 			$elementor_questions,
+			$divi_questions,
 			$content_questions,
 		] );
 
@@ -281,5 +286,22 @@ class FaqSignals {
 		}
 
 		return \Rtrs\Modules\Schema\Hooks\ElementorFaq::get_faq_questions( $post_id );
+	}
+
+	/**
+	 * Question texts from a Divi accordion with the "Enable FAQ Schema" toggle on.
+	 *
+	 * Same pairs DiviFaq emits as FAQPage (empty, duplicate, placeholder and
+	 * dynamic-content items excluded).
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string[]
+	 */
+	private static function divi_faq_questions( $post_id ) {
+		if ( ! $post_id || ! class_exists( '\Rtrs\Modules\Schema\Hooks\DiviFaq' ) ) {
+			return [];
+		}
+
+		return \Rtrs\Modules\Schema\Hooks\DiviFaq::get_faq_questions( $post_id );
 	}
 }

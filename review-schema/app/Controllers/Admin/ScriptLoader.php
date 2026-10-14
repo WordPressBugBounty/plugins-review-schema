@@ -65,6 +65,13 @@ class ScriptLoader {
 		wp_enqueue_script( 'rtrs-admin' );
 		wp_enqueue_media();
 
+		// Shared "edit with Elementor" notice/modal for the schema report's AI
+		// actions on Elementor-built posts (post edit screens only).
+		$edit_post = Functions::is_edit_page() ? get_post() : null;
+		if ( $edit_post instanceof \WP_Post && $edit_post->ID ) {
+			wp_enqueue_script( \Rtrs\AI\AIInit::registerElementorRequiredScript( $edit_post->ID ) );
+		}
+
 		wp_localize_script(
 			'rtrs-admin',
 			'rtrs',
@@ -190,21 +197,7 @@ class ScriptLoader {
 	 * @return string
 	 */
 	private static function get_elementor_edit_url( $post_id ) {
-		if ( class_exists( '\Elementor\Plugin' ) && isset( \Elementor\Plugin::$instance->documents ) ) {
-			try {
-				$document = \Elementor\Plugin::$instance->documents->get( $post_id );
-				if ( $document && method_exists( $document, 'get_edit_url' ) ) {
-					$url = $document->get_edit_url();
-					if ( ! empty( $url ) ) {
-						return $url;
-					}
-				}
-			} catch ( \Exception $e ) {
-				// Fall through to the static URL below.
-			}
-		}
-
-		return admin_url( 'post.php?post=' . absint( $post_id ) . '&action=elementor' );
+		return \Rtrs\AI\AIInit::getElementorEditUrl( $post_id );
 	}
 
 	/**

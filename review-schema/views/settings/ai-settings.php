@@ -4,6 +4,47 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+use Rtrs\AI\AIClient;
+
+/*
+ * Model dropdown catalog policy (all providers). Listed: generally available,
+ * stable text-generation models that work with the request format AIClient
+ * sends (OpenAI Chat Completions + json_object, Anthropic Messages, Gemini
+ * generateContent) and that the provider does not mark legacy, preview,
+ * deprecated or shutdown-scheduled. Order, display-only:
+ *   1. The model the provider recommends (labelled Recommended).
+ *   2. Other models in the provider's current lineup.
+ *   3. Older models outside the current lineup (labelled Older) — still
+ *      supported, not deprecated.
+ * Within a group: newest provider version first; same version, larger tier first.
+ * A saved model that is no longer listed keeps working (shut-down models are
+ * remapped via AIClient::MODEL_SHUTDOWNS) and the field shows its raw ID.
+ *
+ * OpenAI current lineup (models page "Flagship"): gpt-6-astra, gpt-6.1-sol, gpt-6-luna.
+ */
+$rtrs_openai_models = [
+	'gpt-6-astra'   => esc_html__( 'GPT-6 Astra (Recommended)', 'review-schema' ),
+	'gpt-6.1-sol'   => esc_html__( 'GPT-6.1 Sol', 'review-schema' ),
+	'gpt-6-luna'    => esc_html__( 'GPT-6 Luna', 'review-schema' ),
+	'gpt-6-sol'     => esc_html__( 'GPT-6 Sol (Older)', 'review-schema' ),
+	'gpt-5.6-sol'   => esc_html__( 'GPT-5.6 Sol (Older)', 'review-schema' ),
+	'gpt-5.6-terra' => esc_html__( 'GPT-5.6 Terra (Older)', 'review-schema' ),
+	'gpt-5.6-luna'  => esc_html__( 'GPT-5.6 Luna (Older)', 'review-schema' ),
+	'gpt-5.5'       => esc_html__( 'GPT-5.5 (Older)', 'review-schema' ),
+	'gpt-5.4'       => esc_html__( 'GPT-5.4 (Older)', 'review-schema' ),
+	'gpt-5.4-mini'  => esc_html__( 'GPT-5.4 Mini (Older)', 'review-schema' ),
+	'gpt-5.2'       => esc_html__( 'GPT-5.2 (Older)', 'review-schema' ),
+	'gpt-5'         => esc_html__( 'GPT-5 (Older)', 'review-schema' ),
+	'gpt-5-mini'    => esc_html__( 'GPT-5 Mini (Older)', 'review-schema' ),
+	'gpt-4.1'       => esc_html__( 'GPT-4.1 (Older)', 'review-schema' ),
+	'gpt-4.1-mini'  => esc_html__( 'GPT-4.1 Mini (Older)', 'review-schema' ),
+	'gpt-4o'        => esc_html__( 'GPT-4o (Older)', 'review-schema' ),
+	'gpt-4o-mini'   => esc_html__( 'GPT-4o Mini (Older)', 'review-schema' ),
+];
+
+// OpenAI models whose reasoning tokens count toward Max Tokens (drives the notice below).
+$rtrs_reasoning_models = array_values( array_filter( array_keys( $rtrs_openai_models ), [ AIClient::class, 'is_reasoning_model' ] ) );
+
 $rtrs_options = [
 	'api_section'          => [
 		'title' => esc_html__( 'API Configuration', 'review-schema' ),
@@ -39,16 +80,8 @@ $rtrs_options = [
 	'openai_model'         => [
 		'title'       => esc_html__( 'OpenAI Model', 'review-schema' ),
 		'type'        => 'select',
-		'default'     => 'gpt-4.1',
-		'options'     => [
-			'gpt-4o-mini'  => esc_html__( 'GPT-4o Mini', 'review-schema' ),
-			'gpt-4o'       => esc_html__( 'GPT-4o', 'review-schema' ),
-			'gpt-4.1-nano' => esc_html__( 'GPT-4.1 Nano', 'review-schema' ),
-			'gpt-4.1-mini' => esc_html__( 'GPT-4.1 Mini', 'review-schema' ),
-			'gpt-4.1'      => esc_html__( 'GPT-4.1 (Recommended)', 'review-schema' ),
-			'gpt-5-mini'   => esc_html__( 'GPT-5 Mini', 'review-schema' ),
-			'gpt-5'        => esc_html__( 'GPT-5', 'review-schema' ),
-		],
+		'default'     => AIClient::DEFAULT_OPENAI_MODEL,
+		'options'     => $rtrs_openai_models,
 		'description' => esc_html__( 'Select the OpenAI model to use.', 'review-schema' ),
 		'depends'     => [
 			'on' => [
@@ -79,12 +112,15 @@ $rtrs_options = [
 	'anthropic_model'      => [
 		'title'       => esc_html__( 'Anthropic Model', 'review-schema' ),
 		'type'        => 'select',
-		'default'     => 'claude-haiku-4-5-20251001',
+		'default'     => AIClient::DEFAULT_ANTHROPIC_MODEL,
+		// Order: see the note above $rtrs_openai_models. Current: Opus 5.5 (Recommended), Sonnet 5.5,
+		// Haiku 5.5, Fable 5.1.
+		// Newer Claude models think by default; thinking counts toward Max Tokens.
 		'options'     => [
-			'claude-haiku-4-5-20251001'  => esc_html__( 'Claude Haiku 4.5', 'review-schema' ),
-			'claude-sonnet-4-5-20250929' => esc_html__( 'Claude Sonnet 4.5', 'review-schema' ),
-			'claude-sonnet-4-6'          => esc_html__( 'Claude Sonnet 4.6', 'review-schema' ),
-			'claude-opus-4-6'            => esc_html__( 'Claude Opus 4.6 (Recommended)', 'review-schema' ),
+			'claude-opus-5-5'            => esc_html__( 'Claude Opus 5.5 (Recommended)', 'review-schema' ),
+			'claude-sonnet-5-5'          => esc_html__( 'Claude Sonnet 5.5', 'review-schema' ),
+			'claude-haiku-5-5'           => esc_html__( 'Claude Haiku 5.5', 'review-schema' ),
+			'claude-fable-5-1'           => esc_html__( 'Claude Fable 5.1', 'review-schema' ),
 		],
 		'description' => esc_html__( 'Select the Anthropic model to use.', 'review-schema' ),
 		'depends'     => [
@@ -116,13 +152,14 @@ $rtrs_options = [
 	'gemini_model'         => [
 		'title'       => esc_html__( 'Gemini Model', 'review-schema' ),
 		'type'        => 'select',
-		'default'     => 'gemini-2.5-flash',
+		'default'     => AIClient::DEFAULT_GEMINI_MODEL,
+		// Order: see the note above $rtrs_openai_models. Current: 3.8 Flash (Recommended), 3.5 Flash-Lite.
+		// Older: 3.6 Flash (Google: "previous-generation"). Not listed: 3.1 Flash-Lite (shuts down
+		// 2027-05-07), 3.1 Pro / 3 Flash (preview), 2.5 family (limited access).
 		'options'     => [
-			'gemini-3.5-flash-lite'  => esc_html__( 'Gemini 3.5 Flash Lite', 'review-schema' ),
-			'gemini-2.5-flash'       => esc_html__( 'Gemini 2.5 Flash (Recommended)', 'review-schema' ),
-			'gemini-2.5-pro'         => esc_html__( 'Gemini 2.5 Pro', 'review-schema' ),
-			'gemini-3-flash-preview' => esc_html__( 'Gemini 3 Flash', 'review-schema' ),
-			'gemini-3.1-pro-preview' => esc_html__( 'Gemini 3.1 Pro', 'review-schema' ),
+			'gemini-3.8-flash'       => esc_html__( 'Gemini 3.8 Flash (Recommended)', 'review-schema' ),
+			'gemini-3.5-flash-lite'  => esc_html__( 'Gemini 3.5 Flash Lite (Lower cost)', 'review-schema' ),
+			'gemini-3.6-flash'       => esc_html__( 'Gemini 3.6 Flash (Older)', 'review-schema' ),
 		],
 		'description' => esc_html__( 'Select the Google Gemini model to use.', 'review-schema' ),
 		'depends'     => [
@@ -141,6 +178,40 @@ $rtrs_options = [
 		'default'     => 4096,
 		'class'       => 'small-text',
 		'description' => esc_html__( 'Maximum number of tokens for the AI response. Higher values allow longer/more detailed schema output but cost more. Default: 4096.', 'review-schema' ),
+	],
+	'reasoning_notice'     => [
+		'title'        => esc_html__( 'Reasoning Model Notice', 'review-schema' ),
+		'type'         => 'html',
+		'html_content' => '<div class="rtrs-field-notice" style="background:#fef7e0;border-left:3px solid #e37400;padding:8px 12px;border-radius:4px;font-size:13px;color:#6b5900;">'
+			. esc_html(
+				sprintf(
+					/* translators: %s: recommended Max Tokens value. */
+					__( 'The selected OpenAI model is a reasoning model. Its internal reasoning tokens count toward the Max Tokens limit, so a low limit can leave too little room for the schema and the output may be incomplete. A limit of %s or more is recommended. Your Max Tokens value is always sent exactly as configured.', 'review-schema' ),
+					number_format_i18n( AIClient::REASONING_RECOMMENDED_MAX_TOKENS )
+				)
+			)
+			. '</div>',
+		// Visible only for an OpenAI reasoning model with Max Tokens below the recommendation.
+		'depends'      => [
+			'relation' => 'and',
+			'on'       => [
+				[
+					'field'     => 'rtrs_ai_settings.api_provider',
+					'value'     => 'openai',
+					'condition' => '=',
+				],
+				[
+					'field'     => 'rtrs_ai_settings.openai_model',
+					'value'     => $rtrs_reasoning_models,
+					'condition' => 'includes',
+				],
+				[
+					'field'     => 'rtrs_ai_settings.max_tokens',
+					'value'     => AIClient::REASONING_RECOMMENDED_MAX_TOKENS,
+					'condition' => '<',
+				],
+			],
+		],
 	],
 
 	'general_section'      => [

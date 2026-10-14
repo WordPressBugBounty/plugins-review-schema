@@ -16,5 +16,6 @@ class AdminController {
 		new AdminSettings();
 		new Notifications();
 		new AutoGenProgress();
+		new ProCompatibilityNotice();
 	}
 }

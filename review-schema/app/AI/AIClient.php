@@ -13,6 +13,92 @@ defined( 'ABSPATH' ) || exit;
 class AIClient {
 
 	/**
+	 * Recommended minimum Max Tokens for OpenAI reasoning models.
+	 *
+	 * Reasoning tokens count toward max_completion_tokens, so a low limit can
+	 * leave too little budget for the visible output. This is a recommendation
+	 * shown to the user only — it is never applied to the request.
+	 *
+	 * @var int
+	 */
+	const REASONING_RECOMMENDED_MAX_TOKENS = 25000;
+
+	/**
+	 * Default OpenAI model, used when no model has been explicitly selected.
+	 *
+	 * Shared by the settings field default and the runtime fallback so the
+	 * model the settings page shows is the model actually requested.
+	 *
+	 * @var string
+	 */
+	const DEFAULT_OPENAI_MODEL = 'gpt-4.1';
+
+	/**
+	 * Default Gemini model, used when no model has been explicitly selected.
+	 *
+	 * Gemini 2.5 access is limited to keys that have used it before, so new
+	 * installs default to the stable model Google names as its replacement.
+	 *
+	 * @var string
+	 */
+	const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
+
+	/**
+	 * Default Anthropic model, used when no model has been explicitly selected.
+	 *
+	 * Claude Haiku 4.5 is a legacy model; Claude Haiku 5.5 is Anthropic's
+	 * current Haiku and the lowest-cost current Claude model.
+	 *
+	 * @var string
+	 */
+	const DEFAULT_ANTHROPIC_MODEL = 'claude-haiku-5-5';
+
+	/**
+	 * Allowed shape for a filter-supplied replacement model ID, and for the
+	 * final Gemini model ID placed in the request URL.
+	 *
+	 * Must start with a letter or digit, then letters, digits, '.', '_' or '-'.
+	 * Rejects '', '.', '..', whitespace, control characters and slashes.
+	 * Replacements from 'rtrs_ai_model_shutdowns' or
+	 * 'rtrs_gemini_model_replacements' that do not match are ignored.
+	 *
+	 * @var string
+	 */
+	const MODEL_ID_PATTERN = '/^[A-Za-z0-9][A-Za-z0-9._-]*$/D';
+
+	/**
+	 * Provider-announced model shutdowns, keyed by provider then model ID.
+	 *
+	 * From the 'from' date (UTC, inclusive) requests for the model are sent to
+	 * the provider's recommended replacement instead. Saved settings are never
+	 * rewritten — the remap is applied at request time only.
+	 *
+	 * Sources:
+	 * - OpenAI deprecations (2026-04-22 notice): gpt-4.1-nano → gpt-5.6-luna on 2026-10-23.
+	 * - Anthropic model deprecations (2026-09-30 notice): claude-sonnet-4-5-20250929 → claude-sonnet-5-5 on 2026-11-30.
+	 *
+	 * @var array<string, array<string, array{replacement: string, from: string}>>
+	 */
+	const MODEL_SHUTDOWNS = [
+		'openai'    => [
+			'gpt-4.1-nano'            => [
+				'replacement' => 'gpt-5.6-luna',
+				'from'        => '2026-10-23',
+			],
+			'gpt-4.1-nano-2025-04-14' => [
+				'replacement' => 'gpt-5.6-luna',
+				'from'        => '2026-10-23',
+			],
+		],
+		'anthropic' => [
+			'claude-sonnet-4-5-20250929' => [
+				'replacement' => 'claude-sonnet-5-5',
+				'from'        => '2026-11-30',
+			],
+		],
+	];
+
+	/**
 	 * API provider identifier.
 	 *
 	 * @var string
@@ -55,19 +141,27 @@ class AIClient {
 	public function __construct() {
 		$this->provider = AIInit::getSetting( 'api_provider', 'openai' );
 
+		// A corrupted (non-string) provider already falls through to OpenAI below; make that explicit.
+		if ( ! is_string( $this->provider ) ) {
+			$this->provider = 'openai';
+		}
+
 		// Read the correct API key and model based on the selected provider.
 		switch ( $this->provider ) {
 			case 'anthropic':
+				$default_model = self::DEFAULT_ANTHROPIC_MODEL;
 				$this->api_key = AIInit::getSetting( 'anthropic_api_key', '' );
-				$this->model   = AIInit::getSetting( 'anthropic_model', 'claude-haiku-4-5-20251001' );
+				$this->model   = self::model_setting_string( AIInit::getSetting( 'anthropic_model', $default_model ) );
 				break;
 			case 'gemini':
+				$default_model = self::DEFAULT_GEMINI_MODEL;
 				$this->api_key = AIInit::getSetting( 'gemini_api_key', '' );
-				$this->model   = self::map_gemini_model( AIInit::getSetting( 'gemini_model', 'gemini-2.5-flash' ) );
+				$this->model   = self::model_setting_string( AIInit::getSetting( 'gemini_model', $default_model ) );
 				break;
 			default:
+				$default_model = self::DEFAULT_OPENAI_MODEL;
 				$this->api_key = AIInit::getSetting( 'openai_api_key', '' );
-				$this->model   = AIInit::getSetting( 'openai_model', 'gpt-4o-mini' );
+				$this->model   = self::model_setting_string( AIInit::getSetting( 'openai_model', $default_model ) );
 				break;
 		}
 
@@ -78,8 +172,15 @@ class AIClient {
 
 		// Backward compatibility: fall back to the old unified 'model' setting.
 		if ( empty( $this->model ) ) {
-			$this->model = AIInit::getSetting( 'model', 'gpt-4o-mini' );
+			$this->model = self::model_setting_string( AIInit::getSetting( 'model', $default_model ) );
 		}
+
+		// A corrupted (non-string) saved model must not reach the request builders.
+		if ( '' === $this->model ) {
+			$this->model = $default_model;
+		}
+
+		$this->model = self::resolve_model( $this->provider, $this->model );
 
 		// Output token budget comes from the "Max Tokens" settings control.
 		$this->max_tokens = (int) AIInit::getSetting( 'max_tokens', 4096 );
@@ -105,9 +206,136 @@ class AIClient {
 	}
 
 	/**
-	 * Remap Gemini model IDs that Google has retired to their current
-	 * replacements, so an already-saved deprecated selection keeps working
-	 * without the user having to re-pick it in the settings.
+	 * Whether an OpenAI model ID belongs to a reasoning model family.
+	 *
+	 * Matches the o-series (o1, o3-mini, o4-mini…) and the GPT-5 / GPT-6
+	 * families (gpt-5, gpt-5-mini, gpt-5.1, gpt-6-luna…). The family must be
+	 * followed by "-" or the end of the ID, so IDs such as gpt-4o, gpt-4.1,
+	 * gpt-50 or omni-moderation are not matched.
+	 *
+	 * @since 3.1.2
+	 *
+	 * @param string $model OpenAI model ID.
+	 * @return bool
+	 */
+	public static function is_reasoning_model( $model ) {
+		if ( ! is_string( $model ) || '' === $model ) {
+			return false;
+		}
+
+		return 1 === preg_match( '/^(?:o\d+|gpt-[56](?:\.\d+)?)(?:-|$)/', $model );
+	}
+
+	/**
+	 * Resolve the model ID actually sent to the provider.
+	 *
+	 * Applies provider-announced shutdowns from their effective date, then the
+	 * legacy Gemini replacement map. The saved setting is left untouched, so a
+	 * user's explicit selection is never overwritten in the database.
+	 *
+	 * @since 3.1.2
+	 *
+	 * @param string   $provider  Provider identifier (openai|anthropic|gemini).
+	 * @param string   $model     Saved model ID.
+	 * @param int|null $timestamp Unix time to evaluate shutdown dates at. Defaults to now.
+	 * @return string Model ID to send.
+	 */
+	public static function resolve_model( $provider, $model, $timestamp = null ) {
+		$model = self::model_setting_string( $model );
+
+		if ( '' === $model ) {
+			return $model;
+		}
+
+		$provider  = is_string( $provider ) ? $provider : '';
+		$timestamp = null === $timestamp ? time() : (int) $timestamp;
+		$shutdowns = self::MODEL_SHUTDOWNS[ $provider ] ?? [];
+
+		/**
+		 * Filter the provider-announced model shutdowns.
+		 *
+		 * Return an empty array to disable remapping, or add entries to route a
+		 * shut-down model to another replacement from a given UTC date. A
+		 * replacement that does not match MODEL_ID_PATTERN is ignored.
+		 *
+		 * @since 3.1.2
+		 *
+		 * @param array  $shutdowns model_id => [ 'replacement' => string, 'from' => 'Y-m-d' ].
+		 * @param string $provider  Provider identifier.
+		 * @param string $model     Saved model ID being resolved.
+		 */
+		$shutdowns = apply_filters( 'rtrs_ai_model_shutdowns', $shutdowns, $provider, $model );
+
+		$entry = is_array( $shutdowns ) && isset( $shutdowns[ $model ] ) && is_array( $shutdowns[ $model ] ) ? $shutdowns[ $model ] : null;
+
+		if (
+			$entry
+			&& isset( $entry['replacement'] ) && is_string( $entry['replacement'] )
+			&& self::is_valid_model_id( $entry['replacement'] )
+			&& ! empty( $entry['from'] ) && is_string( $entry['from'] )
+			&& gmdate( 'Y-m-d', $timestamp ) >= $entry['from']
+		) {
+			$model = $entry['replacement'];
+		}
+
+		if ( 'gemini' === $provider ) {
+			$model = self::map_gemini_model( $model );
+		}
+
+		return $model;
+	}
+
+	/**
+	 * Normalise a saved model setting to a string.
+	 *
+	 * Valid string IDs are returned unchanged; a corrupted non-string value
+	 * (array, object, number, null) becomes '' so callers can fall back to a
+	 * default instead of throwing a TypeError in the request builders.
+	 *
+	 * @since 3.1.2
+	 *
+	 * @param mixed $value Saved model setting.
+	 * @return string
+	 */
+	private static function model_setting_string( $value ) {
+		return is_string( $value ) ? $value : '';
+	}
+
+	/**
+	 * Whether a Gemini model ID belongs to the Gemini 3 generation or later.
+	 *
+	 * Google recommends keeping temperature at its default of 1.0 for all
+	 * Gemini 3 models; lowering it can cause looping or degraded output.
+	 *
+	 * @since 3.1.2
+	 *
+	 * @param string $model Gemini model ID.
+	 * @return bool
+	 */
+	public static function is_gemini_3_or_later( $model ) {
+		return is_string( $model ) && 1 === preg_match( '/^gemini-(\d+)(?:[.-]|$)/', $model, $m ) && (int) $m[1] >= 3;
+	}
+
+	/**
+	 * Whether a value is a well-formed model ID per MODEL_ID_PATTERN.
+	 *
+	 * @since 3.1.2
+	 *
+	 * @param mixed $model Candidate model ID.
+	 * @return bool
+	 */
+	public static function is_valid_model_id( $model ) {
+		return is_string( $model ) && 1 === preg_match( self::MODEL_ID_PATTERN, $model );
+	}
+
+	/**
+	 * Remap legacy Gemini model IDs to their current replacements, so an
+	 * already-saved selection keeps working without the user having to
+	 * re-pick it in the settings.
+	 *
+	 * A replacement that is not a valid model ID is ignored and the incoming
+	 * model (the saved ID, or an already-validated shutdown replacement) is
+	 * kept, so the filter can never redirect a request to a malformed ID.
 	 *
 	 * @param string $model Saved Gemini model ID.
 	 * @return string Current model ID.
@@ -118,14 +346,16 @@ class AIClient {
 		];
 
 		/**
-		 * Filter the map of retired Gemini model IDs to their replacements.
+		 * Filter the map of legacy Gemini model IDs to their replacements.
+		 *
+		 * A replacement that does not match MODEL_ID_PATTERN is ignored.
 		 *
 		 * @param array  $replacements old_id => new_id pairs.
 		 * @param string $model        The saved model ID being resolved.
 		 */
 		$replacements = apply_filters( 'rtrs_gemini_model_replacements', $replacements, $model );
 
-		return isset( $replacements[ $model ] ) ? $replacements[ $model ] : $model;
+		return is_array( $replacements ) && isset( $replacements[ $model ] ) && self::is_valid_model_id( $replacements[ $model ] ) ? $replacements[ $model ] : $model;
 	}
 
 	/**
@@ -352,6 +582,10 @@ class AIClient {
 		// Handle truncated responses.
 		$finish_reason = $body['choices'][0]['finish_reason'] ?? '';
 		if ( 'length' === $finish_reason ) {
+			if ( self::is_reasoning_model( $this->model ) ) {
+				return new \WP_Error( 'api_error', $this->build_reasoning_truncation_message( $body ) );
+			}
+
 			return new \WP_Error( 'api_error', __( 'AI response was truncated. Increase Max Tokens in the AI settings, or try a simpler schema type.', 'review-schema' ) );
 		}
 
@@ -367,6 +601,55 @@ class AIClient {
 		}
 
 		return $this->extract_json( $content );
+	}
+
+	/**
+	 * Build the truncation message for an OpenAI reasoning model.
+	 *
+	 * Reports the reasoning-token count only when the response actually
+	 * carries usage.completion_tokens_details.reasoning_tokens; otherwise
+	 * explains the cause without quoting a number.
+	 *
+	 * @since 3.1.2
+	 *
+	 * @param array $body Decoded Chat Completions response body.
+	 * @return string
+	 */
+	private function build_reasoning_truncation_message( $body ) {
+		$reasoning   = $body['usage']['completion_tokens_details']['reasoning_tokens'] ?? null;
+		$recommended = self::format_token_count( self::REASONING_RECOMMENDED_MAX_TOKENS );
+
+		if ( is_int( $reasoning ) && $reasoning >= 0 ) {
+			return sprintf(
+				/* translators: 1: reasoning tokens used, 2: configured Max Tokens limit, 3: recommended Max Tokens. */
+				__( 'AI response was truncated at the Max Tokens limit (%2$s tokens), of which %1$s were used for the model\'s internal reasoning. Reasoning tokens count toward this limit. Review the Max Tokens setting in the AI settings — %3$s or more is recommended for reasoning models.', 'review-schema' ),
+				self::format_token_count( $reasoning ),
+				self::format_token_count( $this->max_tokens ),
+				$recommended
+			);
+		}
+
+		return sprintf(
+			/* translators: 1: configured Max Tokens limit, 2: recommended Max Tokens. */
+			__( 'AI response was truncated at the Max Tokens limit (%1$s tokens). This is a reasoning model: its internal reasoning tokens count toward that limit and can leave too little room for the schema. Review the Max Tokens setting in the AI settings — %2$s or more is recommended for reasoning models.', 'review-schema' ),
+			self::format_token_count( $this->max_tokens ),
+			$recommended
+		);
+	}
+
+	/**
+	 * Format a token count for a plain-text error message.
+	 *
+	 * number_format_i18n() may return "&nbsp;" as the thousands separator for
+	 * some locales; error messages are rendered as text, so decode it.
+	 *
+	 * @since 3.1.2
+	 *
+	 * @param int $count Token count.
+	 * @return string
+	 */
+	private static function format_token_count( $count ) {
+		return html_entity_decode( number_format_i18n( $count ), ENT_QUOTES, 'UTF-8' );
 	}
 
 	/**
@@ -417,12 +700,29 @@ class AIClient {
 	 * @return array|\WP_Error Parsed JSON response or WP_Error.
 	 */
 	private function call_gemini( $system_prompt, $user_prompt ) {
+		// The model ID becomes a URL path segment: refuse anything malformed
+		// rather than send a request to an unexpected model.
+		if ( ! self::is_valid_model_id( $this->model ) ) {
+			return new \WP_Error( 'invalid_model', __( 'The selected Gemini model ID is not valid. Choose a Gemini model in the AI settings.', 'review-schema' ) );
+		}
+
 		// The key goes in a header, never the URL: request URLs surface in
 		// Query Monitor, server access logs and error messages.
 		$url = sprintf(
 			'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent',
 			rawurlencode( $this->model )
 		);
+
+		$generation_config = [
+			'temperature'      => 0.2,
+			'maxOutputTokens'  => $this->max_tokens,
+			'responseMimeType' => 'application/json',
+		];
+
+		// Gemini 3+ should run at the provider's default temperature (1.0).
+		if ( self::is_gemini_3_or_later( $this->model ) ) {
+			unset( $generation_config['temperature'] );
+		}
 
 		$response = wp_remote_post(
 			$url,
@@ -447,11 +747,7 @@ class AIClient {
 								[ 'text' => $system_prompt ],
 							],
 						],
-						'generationConfig'  => [
-							'temperature'      => 0.2,
-							'maxOutputTokens'  => $this->max_tokens,
-							'responseMimeType' => 'application/json',
-						],
+						'generationConfig'  => $generation_config,
 					]
 				),
 			]

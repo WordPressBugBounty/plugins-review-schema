@@ -2,6 +2,7 @@
 namespace Rtrs\Modules\Review\Scripts;
 
 use Rtrs\Helpers\Functions;
+use Rtrs\Modules\Review\Helpers\ReviewFns;
 use Rtrs\Traits\SingletonTrait;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -30,13 +31,67 @@ class ReviewScriptLoader {
 	 */
 	public function review_script_init() {
 		add_action( 'wp_enqueue_scripts', [ $this, 'register_script' ] );
-		add_filter( 'comment_post_redirect', [ $this, 'redirect_after_review' ] );
+		add_filter( 'comment_post_redirect', [ $this, 'redirect_after_review' ], 10, 2 );
 	}
-	// Auto redirect to first review page instead of last.
-	function redirect_after_review( $location ) {
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Server HTTP_REFERER; used only to skip loading when referer matches.
-		$referer = isset( $_SERVER['HTTP_REFERER'] ) ? wp_unslash( $_SERVER['HTTP_REFERER'] ) : $location;
-		return esc_url( $referer . '#comments' );
+
+	/**
+	 * Send the reviewer back to the first review page, carrying the state.
+	 *
+	 * The referer is still the landing page — that is what puts the reviewer on
+	 * page one of the reviews instead of the last paginated page. What changed is
+	 * that the query string is no longer thrown away with it: core's moderation
+	 * hand-off args are copied across, and the approved/pending state is added so
+	 * the destination page can print the right notice without depending on a
+	 * cookie (which a full-page cache would swallow).
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string           $location Redirect target built by core.
+	 * @param \WP_Comment|null $comment  Comment just created.
+	 * @return string Redirect target.
+	 */
+	public function redirect_after_review( $location, $comment = null ) {
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Server HTTP_REFERER; wp_safe_redirect() applies the host allow-list.
+		$referer = isset( $_SERVER['HTTP_REFERER'] ) ? wp_unslash( $_SERVER['HTTP_REFERER'] ) : '';
+		$base    = $referer ? $referer : $location;
+
+		// Never stack our own one-shot args from a previous submission.
+		$base = remove_query_arg( [ ReviewFns::SUBMITTED_ARG, 'rtrs_error' ], $base );
+
+		$hash_pos = strpos( $base, '#' );
+		if ( false !== $hash_pos ) {
+			$base = substr( $base, 0, $hash_pos );
+		}
+
+		$carry = [];
+
+		// Preserve the args core added to $location: without these an unapproved
+		// comment can never be shown back to the person who wrote it.
+		$query = wp_parse_url( $location, PHP_URL_QUERY );
+		if ( $query ) {
+			$location_args = [];
+			wp_parse_str( $query, $location_args );
+			foreach ( [ 'unapproved', 'moderation-hash' ] as $key ) {
+				if ( isset( $location_args[ $key ] ) ) {
+					$carry[ $key ] = $location_args[ $key ];
+				}
+			}
+		}
+
+		if (
+			$comment instanceof \WP_Comment
+			&& Functions::isEnableReviewByPostType( get_post_type( (int) $comment->comment_post_ID ) )
+		) {
+			$carry[ ReviewFns::SUBMITTED_ARG ] = ReviewFns::submissionStateForComment( $comment );
+		}
+
+		if ( $carry ) {
+			$base = add_query_arg( $carry, $base );
+		}
+
+		// esc_url_raw, not esc_url: this value goes to wp_safe_redirect(), which
+		// needs a real "&" separator, and which applies its own host allow-list.
+		return esc_url_raw( $base . '#comments' );
 	}
 	function register_script_both_end() {
 		wp_register_style( 'rtrs-app', rtrs()->get_assets_uri( 'css/app.css' ), [], $this->version );

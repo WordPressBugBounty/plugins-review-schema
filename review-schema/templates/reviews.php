@@ -184,39 +184,9 @@ $rtrs_parent_class = isset( $rtrs_p_meta['parent_class'] ) ? $rtrs_p_meta['paren
 			<?php
 		}
 	endif;
-	if ( empty( $rtrs_p_meta['review-form-hide'][0] ) ) {
-		if ( is_user_logged_in() ) {
-			global $current_user;
-			$rtrs_is_commented    = get_comments(
-				[
-					'user_id'    => $current_user->ID,
-					'post_id'    => get_the_ID(),
-					// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Necessary to detect whether the current user has already left a rating on this post.
-					'meta_query' => [
-						[
-							'key'     => 'rating',
-							'value'   => [ 1, 5 ],
-							'compare' => 'BETWEEN',
-						],
-					],
-				]
-			);
-			$rtrs_multiple_review = rtrs()->get_options( 'rtrs_review_settings', [ 'multiple_review', 'no' ] );
-			if ( $rtrs_is_commented && $rtrs_multiple_review == 'no' ) {
-				echo '<div class="rtrs-multiple-comment">';
-					ReviewFns::the_comment_form(); // comment_form();
-				echo '</div>';
-			} else {
-				ReviewFns::the_comment_form();
-			}
-		} else {
-			ReviewFns::the_comment_form();
-		}
-		?>
-		<script>
-			jQuery( document ).ready(function($) {
-				$('#comment_form').removeAttr('novalidate');
-			});
-		</script>
-	<?php } ?>
-</div> 
+	// Form visibility, the already-submitted notice and the form itself all live
+	// in ReviewFns so this template, the [rtrs-review-form] shortcode and the
+	// Elementor Review Form widget cannot drift apart.
+	ReviewFns::render_review_form_area( $rtrs_p_meta );
+	?>
+</div>

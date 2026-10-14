@@ -757,6 +757,11 @@ class ContentExtractor {
 	 * @return bool
 	 */
 	private function has_faq_block( $content ) {
+		// An enabled Divi accordion emits FAQPage schema like the FAQ block does.
+		if ( \Rtrs\Modules\Schema\Hooks\DiviFaq::has_divi_faq( $this->post->ID ) ) {
+			return true;
+		}
+
 		$blocks = parse_blocks( $content );
 
 		return $this->check_blocks_for_faq( $blocks );

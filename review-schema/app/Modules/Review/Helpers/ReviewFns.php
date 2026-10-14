@@ -20,6 +20,34 @@ if ( ! defined( 'ABSPATH' ) ) {
 class ReviewFns {
 
 	/**
+	 * Submission state: the review was published immediately.
+	 *
+	 * @var string
+	 */
+	const SUBMITTED_APPROVED = 'approved';
+
+	/**
+	 * Submission state: the review was held for moderation.
+	 *
+	 * @var string
+	 */
+	const SUBMITTED_PENDING = 'pending';
+
+	/**
+	 * Query arg carrying the submission state across the post-submit redirect.
+	 *
+	 * @var string
+	 */
+	const SUBMITTED_ARG = 'rtrs_submitted';
+
+	/**
+	 * Legacy/fallback cookie carrying the submission state.
+	 *
+	 * @var string
+	 */
+	const SUBMITTED_COOKIE = 'rtrs_comment_wait_approval';
+
+	/**
 	 * Whether a post may have its reviews rendered to the public.
 	 *
 	 * The single visibility boundary for review display. It is applied wherever a
@@ -1211,6 +1239,414 @@ class ReviewFns {
 				update_post_meta( $attachment_id, self::REVIEW_BINDING_META, $comment_id );
 			}
 		}
+	}
+
+	/**
+	 * Whether the current user may submit more than one review per post.
+	 *
+	 * Mirrors the historic comparison exactly: the Review → "Multiple review"
+	 * checkbox stores an empty string when unchecked, which `get_options()`
+	 * resolves to the `'no'` default, so an unconfigured site keeps the
+	 * one-review-per-user behaviour it has always had.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return bool True when multiple reviews are allowed.
+	 */
+	public static function isMultipleReviewAllowed() {
+		return 'no' !== rtrs()->get_options( 'rtrs_review_settings', [ 'multiple_review', 'no' ] );
+	}
+
+	/**
+	 * Whether a user has already left a rated review on a post.
+	 *
+	 * This is the persistent state behind the "already submitted" notice: it is
+	 * derived from the comments table on every request, so it survives page
+	 * caches, cookie expiry and a new browser session.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $post_id Post ID. Defaults to the post being rendered.
+	 * @param int $user_id User ID. Defaults to the current user.
+	 * @return bool True when a rated review by that user exists on that post.
+	 */
+	public static function hasUserReviewed( $post_id = 0, $user_id = 0 ) {
+		$post_id = $post_id ? absint( $post_id ) : (int) get_the_ID();
+		$user_id = $user_id ? absint( $user_id ) : (int) get_current_user_id();
+
+		if ( ! $post_id || ! $user_id ) {
+			return false;
+		}
+
+		$existing = get_comments(
+			[
+				'user_id'    => $user_id,
+				'post_id'    => $post_id,
+				'count'      => true,
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Necessary to detect whether the current user has already left a rating on this post.
+				'meta_query' => [
+					[
+						'key'     => 'rating',
+						'value'   => [ 1, 5 ],
+						'compare' => 'BETWEEN',
+					],
+				],
+			]
+		);
+
+		return (int) $existing > 0;
+	}
+
+	/**
+	 * Whether the review form must be replaced by the "already submitted" notice.
+	 *
+	 * Guests are never locked out here — the historic check only ever applied to
+	 * logged-in users, and widening it is a separate concern from this UX fix.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $post_id Post ID. Defaults to the post being rendered.
+	 * @return bool True when the form should not be rendered.
+	 */
+	public static function isReviewFormLocked( $post_id = 0 ) {
+		if ( ! is_user_logged_in() || self::isMultipleReviewAllowed() ) {
+			return false;
+		}
+
+		return self::hasUserReviewed( $post_id );
+	}
+
+	/**
+	 * Map a freshly submitted comment to the submission state to advertise.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param \WP_Comment $comment Comment just created by the submission.
+	 * @return string Either self::SUBMITTED_APPROVED or self::SUBMITTED_PENDING.
+	 */
+	public static function submissionStateForComment( $comment ) {
+		return ( $comment instanceof \WP_Comment && '1' === (string) $comment->comment_approved )
+			? self::SUBMITTED_APPROVED
+			: self::SUBMITTED_PENDING;
+	}
+
+	/**
+	 * Resolve the one-shot post-submission state for this request.
+	 *
+	 * The redirect query arg is authoritative because it survives a full-page
+	 * cache; the cookie is kept only as a fallback for installs whose redirect
+	 * is rewritten by something else, and for the legacy `1` flag written by
+	 * earlier releases.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return string self::SUBMITTED_APPROVED, self::SUBMITTED_PENDING, or ''.
+	 */
+	public static function getSubmissionState() {
+		$allowed = [ self::SUBMITTED_APPROVED, self::SUBMITTED_PENDING ];
+
+		// sanitizeRequestKey(), not sanitize_key(): this runs on `init` for every
+		// request, and `?rtrs_submitted[]=x` (or an array-shaped cookie) would
+		// otherwise reach strtolower() with an array. Current WordPress guards
+		// that inside sanitize_key() itself, so on a supported host this is
+		// defence-in-depth rather than a live fix — it costs nothing and keeps
+		// the behaviour correct on hosts running below the declared minimum.
+		// Reuses the existing helper so every request-key read shares one rule.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only display state; no action is taken and the value is allow-listed below.
+		if ( ! empty( $_GET[ self::SUBMITTED_ARG ] ) ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$state = self::sanitizeRequestKey( $_GET[ self::SUBMITTED_ARG ] );
+			if ( in_array( $state, $allowed, true ) ) {
+				return $state;
+			}
+		}
+
+		if ( ! empty( $_COOKIE[ self::SUBMITTED_COOKIE ] ) ) {
+			$state = self::sanitizeRequestKey( $_COOKIE[ self::SUBMITTED_COOKIE ] );
+			if ( in_array( $state, $allowed, true ) ) {
+				return $state;
+			}
+			// Flag written by releases that recorded no state at all.
+			if ( '1' === $state ) {
+				return self::SUBMITTED_PENDING;
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Review notice copy, overridable from Review → Misc.
+	 *
+	 * Routed through the existing `rtrs_review_form_string_list` filter so every
+	 * review-form string keeps a single extension point. Values are returned
+	 * unescaped and escaped once at the point of output.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return array Keyed notice strings.
+	 */
+	public static function getReviewNoticeStrings() {
+		$defaults = [
+			'review_submitted_notice' => __( 'Thank you! Your review has been published.', 'review-schema' ),
+			'review_pending_notice'   => __( 'Your review has been submitted and is awaiting approval. Thank you for your feedback!', 'review-schema' ),
+			'already_reviewed_notice' => __( 'You have already submitted a review for this item.', 'review-schema' ),
+		];
+
+		$strings = (array) apply_filters( 'rtrs_review_form_string_list', $defaults );
+		$strings = wp_parse_args( array_intersect_key( $strings, $defaults ), $defaults );
+
+		// Settings are persisted without type coercion and the filter is public,
+		// so either source can hand back a non-string. Cast before the values
+		// reach esc_html(), which fatals on an array under PHP 8.
+		foreach ( $strings as $key => $value ) {
+			$strings[ $key ] = is_scalar( $value ) ? (string) $value : $defaults[ $key ];
+		}
+
+		return $strings;
+	}
+
+	/**
+	 * Print one review notice block.
+	 *
+	 * Deliberately SVG-free: the Elementor Review Form widget passes the whole
+	 * shortcode output through `wp_kses()` with an allow-list that contains no
+	 * `svg`, so an icon drawn with SVG silently disappears on that surface only.
+	 * A text glyph renders identically on all three surfaces and needs no change
+	 * to the security-reviewed allow-list.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array $args {
+	 *     @type string $id      Element id, also used by the scroll helper.
+	 *     @type string $title   Bold heading. Escaped here.
+	 *     @type string $message Body copy. Escaped here.
+	 *     @type string $glyph   Plain-text icon character. Escaped here, so pass
+	 *                          a literal such as '✓' — not an HTML entity.
+	 *     @type array  $palette bg, border, accent, heading, body colours.
+	 *     @type bool   $scroll  Whether to scroll the notice into view.
+	 * }
+	 * @return void
+	 */
+	private static function renderNotice( $args ) {
+		$palette = $args['palette'];
+		$style   = sprintf(
+			'margin: 20px 0; padding: 16px 20px; background: %1$s; border: 1px solid %2$s; border-left: 4px solid %3$s; border-radius: 8px; display: flex; align-items: flex-start; gap: 12px;',
+			$palette['bg'],
+			$palette['border'],
+			$palette['accent']
+		);
+		$badge   = sprintf(
+			'flex-shrink: 0; width: 24px; height: 24px; background: %1$s; border-radius: 50%%; display: flex; align-items: center; justify-content: center; margin-top: 1px; color: #fff; font-size: 14px; font-weight: 700; line-height: 1;',
+			$palette['accent']
+		);
+		?>
+		<div id="<?php echo esc_attr( $args['id'] ); ?>" class="rtrs-review-notice" style="<?php echo esc_attr( $style ); ?>">
+			<span style="<?php echo esc_attr( $badge ); ?>" aria-hidden="true"><?php echo esc_html( $args['glyph'] ); ?></span>
+			<div>
+				<strong style="display: block; color: <?php echo esc_attr( $palette['heading'] ); ?>; font-size: 15px; margin-bottom: 2px;"><?php echo esc_html( $args['title'] ); ?></strong>
+				<span style="color: <?php echo esc_attr( $palette['body'] ); ?>; font-size: 14px;"><?php echo esc_html( $args['message'] ); ?></span>
+			</div>
+		</div>
+		<?php
+		if ( empty( $args['scroll'] ) ) {
+			return;
+		}
+		?>
+		<?php // This script must contain no bare &, < or >: the Elementor Review Form widget pipes the whole output through wp_kses(), which entity-encodes them even inside <script> — "&&" would arrive as "&amp;&amp;" and throw a SyntaxError, silently killing the URL clean-up below. Hence the nested ifs rather than &&. ?>
+		<script>
+			(function(){
+				var el = document.getElementById(<?php echo wp_json_encode( $args['id'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ); ?>);
+				if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+				// Drop the one-shot state from the URL so a reload does not repeat the notice.
+				if (window.history) {
+					if (window.history.replaceState) {
+						try {
+							var url = new URL(window.location.href);
+							url.searchParams.delete(<?php echo wp_json_encode( self::SUBMITTED_ARG, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ); ?>);
+							window.history.replaceState({}, document.title, url.pathname + (url.search ? url.search : '') + url.hash);
+						} catch (e) {}
+					}
+				}
+			})();
+		</script>
+		<?php
+	}
+
+	/**
+	 * Print the post-submission confirmation, at most once per request.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	public static function renderSubmissionNotice() {
+		static $rendered = false;
+		if ( $rendered ) {
+			return;
+		}
+
+		$state = self::getSubmissionState();
+		if ( ! $state ) {
+			return;
+		}
+
+		$rendered = true;
+		$strings  = self::getReviewNoticeStrings();
+
+		if ( self::SUBMITTED_APPROVED === $state ) {
+			$title   = __( 'Review Submitted Successfully!', 'review-schema' );
+			$message = $strings['review_submitted_notice'];
+		} else {
+			$title   = __( 'Review Submitted', 'review-schema' );
+			$message = $strings['review_pending_notice'];
+		}
+
+		/**
+		 * Filters the post-submission notice body.
+		 *
+		 * Retained for backward compatibility: before the approved and pending
+		 * states were told apart there was a single message, and this filter was
+		 * the only way to change it. It still receives whichever body is about to
+		 * be printed, and now also the resolved state.
+		 *
+		 * @since 1.0.0
+		 *
+		 * @param string $message Notice body.
+		 * @param string $state   self::SUBMITTED_APPROVED or self::SUBMITTED_PENDING.
+		 */
+		$filtered = apply_filters( 'rtrs_review_form_submited_notice', $message, $state );
+
+		// Same guard as getReviewNoticeStrings(): a third party returning a
+		// non-scalar must not reach esc_html(), which fatals on an array.
+		$message = is_scalar( $filtered ) ? (string) $filtered : $message;
+
+		self::renderNotice(
+			[
+				'id'      => 'rtrs-review-success',
+				'title'   => $title,
+				'message' => $message,
+				'glyph'   => '✓',
+				'scroll'  => true,
+				'palette' => [
+					'bg'      => '#f0fdf4',
+					'border'  => '#bbf7d0',
+					'accent'  => '#22c55e',
+					'heading' => '#166534',
+					'body'    => '#15803d',
+				],
+			]
+		);
+	}
+
+	/**
+	 * Print the persistent "you already reviewed this" notice, at most once.
+	 *
+	 * Rendered in place of the form, not before it: the form is not output at
+	 * all in this state, so there is nothing for `comment_form_before` to
+	 * precede.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	public static function renderAlreadyReviewedNotice() {
+		static $rendered = false;
+		if ( $rendered ) {
+			return;
+		}
+		$rendered = true;
+
+		$strings = self::getReviewNoticeStrings();
+
+		self::renderNotice(
+			[
+				'id'      => 'rtrs-review-already-submitted',
+				'title'   => __( 'Review Already Submitted', 'review-schema' ),
+				'message' => $strings['already_reviewed_notice'],
+				'glyph'   => 'i',
+				'scroll'  => false,
+				'palette' => [
+					'bg'      => '#eff6ff',
+					'border'  => '#bfdbfe',
+					'accent'  => '#3b82f6',
+					'heading' => '#1e40af',
+					'body'    => '#1d4ed8',
+				],
+			]
+		);
+	}
+
+	/**
+	 * Render the whole review-form area.
+	 *
+	 * Single owner of form visibility for every surface — the native comments
+	 * template, the `[rtrs-review-form]` shortcode, and the Elementor Review
+	 * Form widget (which renders through the shortcode). It decides, in order:
+	 *
+	 *   1. `review-form-hide` post-type option → render nothing at all.
+	 *   2. Form locked (multiple reviews off + user already reviewed) → render a
+	 *      notice instead of the form. A submission that just happened gets its
+	 *      confirmation; every later visit gets the persistent notice.
+	 *   3. Otherwise → the review form, preceded by the submission notice which
+	 *      `comment_form_before` prints from inside `comment_form()`.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array $p_meta Post-type review configuration from Functions::getMetaByPostType().
+	 * @return void
+	 */
+	public static function render_review_form_area( $p_meta = [] ) {
+		if ( ! empty( $p_meta['review-form-hide'][0] ) ) {
+			return;
+		}
+
+		if ( self::isReviewFormLocked() ) {
+			if ( self::getSubmissionState() ) {
+				self::renderSubmissionNotice();
+			} else {
+				self::renderAlreadyReviewedNotice();
+			}
+
+			// Users who may answer reviews keep the form in the DOM, hidden by
+			// `.rtrs-multiple-comment .rtrs-review-form` exactly as before this
+			// change: comment-reply.js relocates that single `#respond`
+			// container underneath the review being answered, and
+			// `.rtrs-review-list .rtrs-review-form` makes it visible there.
+			// Removing it for them would leave a dead Reply link. For everyone
+			// else the form is not emitted at all, so there is no usable review
+			// form and no blank area — just the notice.
+			if ( self::has_reply_permition() ) {
+				echo '<div class="rtrs-multiple-comment">';
+				self::render_comment_form();
+				echo '</div>';
+			}
+
+			return;
+		}
+
+		self::render_comment_form();
+	}
+
+	/**
+	 * Print the review form plus the novalidate fix-up that ships with it.
+	 *
+	 * The fix-up removes the `novalidate` attribute WordPress adds to the
+	 * comment form so the browser enforces the required review fields.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	private static function render_comment_form() {
+		self::the_comment_form();
+		?>
+		<script>
+			jQuery( document ).ready(function($) {
+				$('#comment_form').removeAttr('novalidate');
+			});
+		</script>
+		<?php
 	}
 
 	/**

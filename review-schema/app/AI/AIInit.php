@@ -53,6 +53,29 @@ class AIInit {
 	const OPTION_NAME = 'rtrs_ai_settings';
 
 	/**
+	 * Request param the Elementor editor adds to its AI requests (see
+	 * elementorEditorGuard() — a workflow marker, not a security boundary).
+	 *
+	 * @var string
+	 */
+	const EDITOR_CONTEXT_PARAM = 'rtrs_editor';
+
+	/**
+	 * Value of EDITOR_CONTEXT_PARAM sent from the Elementor editor.
+	 *
+	 * @var string
+	 */
+	const EDITOR_CONTEXT_ELEMENTOR = 'elementor';
+
+	/**
+	 * WP_Error code returned when an AI action on an Elementor-managed post is
+	 * requested from outside the Elementor editor.
+	 *
+	 * @var string
+	 */
+	const ELEMENTOR_REQUIRED_CODE = 'rtrs_elementor_editor_required';
+
+	/**
 	 * Setting keys that hold a provider credential.
 	 *
 	 * These never live in OPTION_NAME (which is autoloaded on every request and
@@ -492,6 +515,168 @@ class AIInit {
 	}
 
 	/**
+	 * Whether a post is built with Elementor, so its AI tools belong in the
+	 * Elementor editor rather than the normal WordPress editor.
+	 *
+	 * True only when Elementor is loaded, the post type supports Elementor and
+	 * `_elementor_edit_mode` is exactly 'builder' (Elementor deletes the meta on
+	 * "Back to WordPress Editor"). An empty Elementor layout still counts.
+	 * Revision and autosave IDs resolve to their parent post first. Anything
+	 * that cannot be determined falls back to "not Elementor-managed" so
+	 * unrelated content is never blocked.
+	 *
+	 * @param int $post_id Post, revision or autosave ID.
+	 * @return bool
+	 */
+	public static function isElementorManaged( $post_id ) {
+		$post_id = absint( $post_id );
+		$managed = false;
+
+		if ( $post_id ) {
+			// wp_is_post_revision() covers autosaves too and returns the parent ID.
+			$parent = wp_is_post_revision( $post_id );
+			if ( $parent ) {
+				$post_id = (int) $parent;
+			}
+
+			$post_type = get_post_type( $post_id );
+
+			$managed = class_exists( '\Elementor\Plugin' )
+				&& $post_type
+				&& post_type_supports( $post_type, 'elementor' )
+				&& 'builder' === get_post_meta( $post_id, '_elementor_edit_mode', true );
+		}
+
+		/**
+		 * Filter whether a post is treated as Elementor-managed for AI tools.
+		 *
+		 * @param bool $managed Whether the post is Elementor-managed.
+		 * @param int  $post_id Resolved (parent) post ID.
+		 */
+		return (bool) apply_filters( 'rtrs_ai_is_elementor_managed', $managed, $post_id );
+	}
+
+	/**
+	 * Build the "Edit with Elementor" URL for a post.
+	 *
+	 * Prefers Elementor's document API so the URL carries whatever params the
+	 * installed version expects; falls back to the documented
+	 * `post.php?...&action=elementor` form.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string
+	 */
+	public static function getElementorEditUrl( $post_id ) {
+		$post_id = absint( $post_id );
+
+		if ( class_exists( '\Elementor\Plugin' ) && isset( \Elementor\Plugin::$instance->documents ) ) {
+			try {
+				$document = \Elementor\Plugin::$instance->documents->get( $post_id );
+				if ( $document && method_exists( $document, 'get_edit_url' ) ) {
+					$url = $document->get_edit_url();
+					if ( ! empty( $url ) ) {
+						return $url;
+					}
+				}
+			} catch ( \Exception $e ) {
+				// Fall through to the static URL below.
+			}
+		}
+
+		return admin_url( 'post.php?post=' . $post_id . '&action=elementor' );
+	}
+
+	/**
+	 * Workflow guard for AI requests on Elementor-managed posts.
+	 *
+	 * Call it inside an AI route callback — i.e. after the route's own
+	 * permission callback has already authorised the user. It only ever adds a
+	 * rejection; it never grants access.
+	 *
+	 * The Elementor editor marks its requests with `rtrs_editor=elementor`.
+	 * That marker is client-supplied and is NOT a security boundary: anyone
+	 * allowed to call the route can already open the post in Elementor and run
+	 * the same action there. It only keeps AI actions from running out of the
+	 * normal WordPress editor (or any other entry point) on Elementor pages.
+	 *
+	 * @param \WP_REST_Request|null $request REST request.
+	 * @param int                   $post_id Post ID.
+	 * @return \WP_Error|null WP_Error to return from the route, or null to continue.
+	 */
+	public static function elementorEditorGuard( $request, $post_id ) {
+		if ( ! self::isElementorManaged( $post_id ) ) {
+			return null;
+		}
+
+		$editor = $request instanceof \WP_REST_Request ? $request->get_param( self::EDITOR_CONTEXT_PARAM ) : null;
+
+		if ( is_string( $editor ) && self::EDITOR_CONTEXT_ELEMENTOR === $editor ) {
+			return null;
+		}
+
+		return new \WP_Error(
+			self::ELEMENTOR_REQUIRED_CODE,
+			__( 'This page is built with Elementor. To use AI tools, open this page in Elementor and access the AI panel there.', 'review-schema' ),
+			[
+				'status'   => 409,
+				'edit_url' => self::getElementorEditUrl( $post_id ),
+			]
+		);
+	}
+
+	/**
+	 * Register the shared "edit with Elementor" notice/modal script for a
+	 * normal-editor screen and localize its state for the given post.
+	 *
+	 * Handle: `rtrs-ai-elementor-required` → `window.rtrsElementorRequired`.
+	 * Only loaded on normal-editor screens; the Elementor editor never loads it,
+	 * so nothing is restricted there.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string Script handle, for use as a dependency.
+	 */
+	public static function registerElementorRequiredScript( $post_id ) {
+		$handle = 'rtrs-ai-elementor-required';
+
+		if ( ! wp_script_is( $handle, 'registered' ) ) {
+			wp_register_script(
+				$handle,
+				rtrs()->get_assets_uri( 'ai/js/elementor-required.js' ),
+				[],
+				rtrs()->get_assets_version( 'ai/js/elementor-required.js' ),
+				true
+			);
+		}
+
+		// Never restrict inside the Elementor editor itself (post.php?action=elementor),
+		// which is where these AI tools are supposed to be used.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen detection; no state change.
+		$in_elementor_editor = isset( $_GET['action'] ) && 'elementor' === sanitize_key( wp_unslash( $_GET['action'] ) );
+		$restricted          = ! $in_elementor_editor && self::isElementorManaged( $post_id );
+
+		wp_localize_script(
+			$handle,
+			'rtrsElementorRequiredData',
+			[
+				'restricted' => $restricted,
+				'editUrl'    => $restricted ? self::getElementorEditUrl( $post_id ) : '',
+				'errorCode'  => self::ELEMENTOR_REQUIRED_CODE,
+				'i18n'       => [
+					'bannerTitle' => __( 'This page is built with Elementor', 'review-schema' ),
+					'bannerBody'  => __( 'To use the AI tools for this page, open it in Elementor.', 'review-schema' ),
+					'modalTitle'  => __( 'Please Edit This Page with Elementor', 'review-schema' ),
+					'modalBody'   => __( 'This page is built with Elementor. To use AI tools, open this page in Elementor and access the AI panel there.', 'review-schema' ),
+					'open'        => __( 'Open in Elementor', 'review-schema' ),
+					'cancel'      => __( 'Cancel', 'review-schema' ),
+					'newTab'      => __( '(opens in a new tab)', 'review-schema' ),
+				],
+			]
+		);
+
+		return $handle;
+	}
+
+	/**
 	 * Get supported post types for schema generation.
 	 *
 	 * @return array List of supported post type slugs.
@@ -538,8 +723,9 @@ class AIInit {
 			$entity_type = $is_person ? 'Person' : 'Organization';
 		}
 
-		$fragment  = $is_person ? 'person' : 'organization';
-		$entity_id = $site_url . '/#' . $fragment;
+		// Must equal the @id of the site entity node the frontend actually emits
+		// (Schema::site_schema()), so AI publisher/author/seller references resolve.
+		$entity_id = ( new \Rtrs\Modules\Schema\Models\Schema() )->get_site_schema_id();
 
 		// Name.
 		$name = ! empty( $settings['name'] ) ? $settings['name'] : get_bloginfo( 'name' );
@@ -903,6 +1089,7 @@ class AIInit {
 			'aiReviewFailed'            => __( 'AI review failed', 'review-schema' ),
 			'saving'                    => __( 'Saving…', 'review-schema' ),
 			'saved'                     => __( 'Saved', 'review-schema' ),
+			'savedCopyHint'             => __( "If it isn't saved, copy the content and paste it into the relevant field.", 'review-schema' ),
 			'discard'                   => __( 'Discard', 'review-schema' ),
 			'save'                      => __( 'Save', 'review-schema' ),
 
@@ -1001,10 +1188,14 @@ class AIInit {
 			rtrs()->get_assets_version( 'ai/css/editor-panel.css' )
 		);
 
+		// Shared "edit with Elementor" notice/modal (restricts AI actions on
+		// Elementor-built posts in this normal editor).
+		$elementor_required = self::registerElementorRequiredScript( get_the_ID() );
+
 		wp_enqueue_script(
 			'rtrs-ai-editor-panel',
 			rtrs()->get_assets_uri( 'ai/js/editor-panel.js' ),
-			[ 'wp-plugins', 'wp-edit-post', 'wp-element', 'wp-components', 'wp-data', 'wp-api-fetch', 'wp-blocks', 'wp-hooks' ],
+			[ 'wp-plugins', 'wp-edit-post', 'wp-element', 'wp-components', 'wp-data', 'wp-api-fetch', 'wp-blocks', 'wp-hooks', $elementor_required ],
 			rtrs()->get_assets_version( 'ai/js/editor-panel.js' ),
 			true
 		);
@@ -1062,6 +1253,8 @@ class AIInit {
 				),
 				'proSchemaTypes' => self::getProSchemaTypes(),
 				'isPro'              => function_exists( 'rtrsp' ),
+				// REST path for saving edited schema; provided by the Pro add-on.
+				'schemaEditPath'     => (string) apply_filters( 'rtrs_ai_schema_edit_rest_path', '' ),
 				'seoActivePlugin'    => self::getActiveSeoPlugin(),
 				'aiEnabled'          => 'yes' === self::getSetting( 'ai_enabled', 'no' ),
 				'schemaEnabled'      => \Rtrs\Helpers\Functions::schema_enabled(),
@@ -1174,20 +1367,24 @@ class AIInit {
 			RTRS_VERSION
 		);
 
-		/** Classic editor vanilla JS panel. */
-		wp_enqueue_script(
-			'rtrs-ai-classic-editor-panel',
-			rtrs()->get_assets_uri( 'ai/js/classic-editor-panel.js' ),
-			[ 'wp-api-fetch', 'wp-hooks' ],
-			RTRS_VERSION,
-			true
-		);
-
 		/** Resolve the post ID. */
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin screen read-only check; no state change.
 		$post_id = isset( $_GET['post'] ) ? absint( $_GET['post'] ) :
 				   // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Admin screen read-only check; no state change.
 				   ( isset( $_POST['post_ID'] ) ? absint( $_POST['post_ID'] ) : get_the_ID() );
+
+		// Shared "edit with Elementor" notice/modal (restricts AI actions on
+		// Elementor-built posts in this normal editor).
+		$elementor_required = self::registerElementorRequiredScript( $post_id );
+
+		/** Classic editor vanilla JS panel. */
+		wp_enqueue_script(
+			'rtrs-ai-classic-editor-panel',
+			rtrs()->get_assets_uri( 'ai/js/classic-editor-panel.js' ),
+			[ 'wp-api-fetch', 'wp-hooks', $elementor_required ],
+			RTRS_VERSION,
+			true
+		);
 
 		wp_localize_script(
 			'rtrs-ai-classic-editor-panel',
@@ -1909,6 +2106,8 @@ class AIInit {
 			),
 			'proSchemaTypes' => self::getProSchemaTypes(),
 			'isPro'              => function_exists( 'rtrsp' ),
+			// REST path for saving edited schema; provided by the Pro add-on.
+			'schemaEditPath'     => (string) apply_filters( 'rtrs_ai_schema_edit_rest_path', '' ),
 			'aiEnabled'          => 'yes' === self::getSetting( 'ai_enabled', 'no' ),
 			'schemaEnabled'      => \Rtrs\Helpers\Functions::schema_enabled(),
 			'hasFaqData'         => $has_faq_data,

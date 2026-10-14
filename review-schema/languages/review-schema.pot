@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv3.
 msgid ""
 msgstr ""
-"Project-Id-Version: SchemaEngine AI – AI Schema Markup, Reviews & Rich Snippets for SEO 3.1.1\n"
+"Project-Id-Version: SchemaEngine AI – AI Schema Markup, Reviews & Rich Snippets for SEO 3.1.2\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/review-schema\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-09-24T10:30:24+00:00\n"
+"POT-Creation-Date: 2026-10-14T04:53:10+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: review-schema\n"
@@ -39,69 +39,118 @@ msgstr ""
 msgid "https://radiustheme.com"
 msgstr ""
 
-#: app/AI/AIClient.php:143
+#: app/AI/AIClient.php:373
 msgid "AI API key is not configured. Add your provider API key in the AI settings."
 msgstr ""
 
-#: app/AI/AIClient.php:201
+#: app/AI/AIClient.php:431
 msgid "Your AI API key is invalid or expired. Update it in the AI settings."
 msgstr ""
 
-#: app/AI/AIClient.php:204
+#: app/AI/AIClient.php:434
 msgid "The AI provider denied access. Check your API key permissions and billing status in the AI settings."
 msgstr ""
 
-#: app/AI/AIClient.php:207
+#: app/AI/AIClient.php:437
 msgid "The selected AI model was not found. Choose a valid model in the AI settings."
 msgstr ""
 
-#: app/AI/AIClient.php:210
+#: app/AI/AIClient.php:440
 msgid "AI provider rate limit or quota exceeded. Check your plan/usage and try again shortly."
 msgstr ""
 
-#: app/AI/AIClient.php:214
+#: app/AI/AIClient.php:444
 msgid "The AI provider rejected the request. Check the selected model and Max Tokens in the AI settings."
 msgstr ""
 
-#: app/AI/AIClient.php:220
+#: app/AI/AIClient.php:450
 msgid "The AI provider is temporarily unavailable. Please try again in a moment."
 msgstr ""
 
 #. translators: %d: HTTP status code.
-#: app/AI/AIClient.php:224
+#: app/AI/AIClient.php:454
 #, php-format
 msgid "The AI request failed (HTTP %d)."
 msgstr ""
 
-#: app/AI/AIClient.php:349
+#: app/AI/AIClient.php:579
 msgid "Could not decode API response."
 msgstr ""
 
-#: app/AI/AIClient.php:355
-#: app/AI/AIClient.php:395
-#: app/AI/AIClient.php:486
+#: app/AI/AIClient.php:589
+#: app/AI/AIClient.php:678
+#: app/AI/AIClient.php:782
 msgid "AI response was truncated. Increase Max Tokens in the AI settings, or try a simpler schema type."
 msgstr ""
 
-#: app/AI/AIClient.php:366
+#: app/AI/AIClient.php:600
 msgid "AI returned an empty response."
 msgstr ""
 
+#. translators: 1: reasoning tokens used, 2: configured Max Tokens limit, 3: recommended Max Tokens.
+#: app/AI/AIClient.php:625
+#, php-format
+msgid "AI response was truncated at the Max Tokens limit (%2$s tokens), of which %1$s were used for the model's internal reasoning. Reasoning tokens count toward this limit. Review the Max Tokens setting in the AI settings — %3$s or more is recommended for reasoning models."
+msgstr ""
+
+#. translators: 1: configured Max Tokens limit, 2: recommended Max Tokens.
+#: app/AI/AIClient.php:634
+#, php-format
+msgid "AI response was truncated at the Max Tokens limit (%1$s tokens). This is a reasoning model: its internal reasoning tokens count toward that limit and can leave too little room for the schema. Review the Max Tokens setting in the AI settings — %2$s or more is recommended for reasoning models."
+msgstr ""
+
+#: app/AI/AIClient.php:706
+msgid "The selected Gemini model ID is not valid. Choose a Gemini model in the AI settings."
+msgstr ""
+
 #. translators: %s: JSON error message
-#: app/AI/AIClient.php:548
+#: app/AI/AIClient.php:844
 #, php-format
 msgid "The AI returned data that could not be read (%s). Click Regenerate to try again, or raise Max Tokens in the AI settings if the schema is large."
 msgstr ""
 
-#: app/AI/AIInit.php:802
+#: app/AI/AIInit.php:619
+#: app/AI/AIInit.php:668
+msgid "This page is built with Elementor. To use AI tools, open this page in Elementor and access the AI panel there."
+msgstr ""
+
+#: app/AI/AIInit.php:665
+msgid "This page is built with Elementor"
+msgstr ""
+
+#: app/AI/AIInit.php:666
+msgid "To use the AI tools for this page, open it in Elementor."
+msgstr ""
+
+#: app/AI/AIInit.php:667
+msgid "Please Edit This Page with Elementor"
+msgstr ""
+
+#: app/AI/AIInit.php:669
+msgid "Open in Elementor"
+msgstr ""
+
+#: app/AI/AIInit.php:670
+#: app/AI/AIInit.php:1073
+#: app/AI/AIInit.php:1133
+#: app/Controllers/Admin/ScriptLoader.php:96
+#: app/Modules/Review/Helpers/ReviewFns.php:1746
+msgid "Cancel"
+msgstr ""
+
+#: app/AI/AIInit.php:671
+msgid "(opens in a new tab)"
+msgstr ""
+
+#: app/AI/AIInit.php:988
 msgid "Open SEO Report settings"
 msgstr ""
 
-#: app/AI/AIInit.php:805
-#: app/AI/AIInit.php:1126
-#: app/AI/AIInit.php:1398
-#: app/AI/AIInit.php:1536
-#: app/AI/AIInit.php:1723
+#: app/AI/AIInit.php:991
+#: app/AI/AIInit.php:1319
+#: app/AI/AIInit.php:1595
+#: app/AI/AIInit.php:1733
+#: app/AI/AIInit.php:1920
 #: app/Controllers/Admin/AdminSettings.php:145
 #: app/Controllers/Admin/AdminSettings.php:146
 #: app/Helpers/Functions.php:2119
@@ -109,678 +158,707 @@ msgstr ""
 msgid "SchemaEngine AI"
 msgstr ""
 
-#: app/AI/AIInit.php:806
+#: app/AI/AIInit.php:992
 msgid "Structured data powered by AI"
 msgstr ""
 
-#: app/AI/AIInit.php:809
+#: app/AI/AIInit.php:995
 msgid "No schema generated"
 msgstr ""
 
-#: app/AI/AIInit.php:810
+#: app/AI/AIInit.php:996
 msgid "Analyzing content"
 msgstr ""
 
-#: app/AI/AIInit.php:811
+#: app/AI/AIInit.php:997
 msgid "Saving page"
 msgstr ""
 
-#: app/AI/AIInit.php:812
+#: app/AI/AIInit.php:998
 msgid "Generated — not saved yet"
 msgstr ""
 
-#: app/AI/AIInit.php:813
+#: app/AI/AIInit.php:999
 msgid "Schema active"
 msgstr ""
 
-#: app/AI/AIInit.php:816
-#: app/AI/AIInit.php:1058
-#: app/AI/AIInit.php:1905
+#: app/AI/AIInit.php:1002
+#: app/AI/AIInit.php:1249
+#: app/AI/AIInit.php:2102
 msgid "Auto-detect (AI)"
 msgstr ""
 
-#: app/AI/AIInit.php:817
+#: app/AI/AIInit.php:1003
 msgid "Select schema type..."
 msgstr ""
 
-#: app/AI/AIInit.php:818
+#: app/AI/AIInit.php:1004
 msgid "Select at least one schema type to generate."
 msgstr ""
 
-#: app/AI/AIInit.php:819
+#: app/AI/AIInit.php:1005
 msgid "Remove"
 msgstr ""
 
-#: app/AI/AIInit.php:820
+#: app/AI/AIInit.php:1006
 msgid "Clear all"
 msgstr ""
 
-#: app/AI/AIInit.php:821
+#: app/AI/AIInit.php:1007
 msgid "Search schema types..."
 msgstr ""
 
-#: app/AI/AIInit.php:822
+#: app/AI/AIInit.php:1008
 msgid "No matching schema types"
 msgstr ""
 
-#: app/AI/AIInit.php:823
+#: app/AI/AIInit.php:1009
 #: views/settings/schema-archive-settings.php:22
 #: views/settings/schema-post_types-settings.php:25
 msgid "Schema Type"
 msgstr ""
 
-#: app/AI/AIInit.php:826
+#: app/AI/AIInit.php:1012
 msgid "Generate Schema"
 msgstr ""
 
-#: app/AI/AIInit.php:827
+#: app/AI/AIInit.php:1013
 msgid "Regenerate Schema"
 msgstr ""
 
-#: app/AI/AIInit.php:828
+#: app/AI/AIInit.php:1014
 msgid "Generating"
 msgstr ""
 
-#: app/AI/AIInit.php:831
+#: app/AI/AIInit.php:1017
 msgid "Generate FAQ Content"
 msgstr ""
 
-#: app/AI/AIInit.php:832
+#: app/AI/AIInit.php:1018
 msgid "FAQ content inserted into editor."
 msgstr ""
 
-#: app/AI/AIInit.php:833
+#: app/AI/AIInit.php:1019
 msgid "FAQ generation failed."
 msgstr ""
 
-#: app/AI/AIInit.php:834
+#: app/AI/AIInit.php:1020
 msgid "Review Generated FAQ"
 msgstr ""
 
-#: app/AI/AIInit.php:835
+#: app/AI/AIInit.php:1021
 msgid "Insert FAQ"
 msgstr ""
 
-#: app/AI/AIInit.php:836
+#: app/AI/AIInit.php:1022
 msgid "FAQ added to the editor. Click Update to save the page."
 msgstr ""
 
-#: app/AI/AIInit.php:837
+#: app/AI/AIInit.php:1023
 #: app/Modules/Schema/Hooks/ElementorFaq.php:272
 #: views/metas/single/faqpage-frontend.php:28
 msgid "Frequently Asked Questions"
 msgstr ""
 
-#: app/AI/AIInit.php:838
+#: app/AI/AIInit.php:1024
 #: app/Modules/Schema/Hooks/ElementorFaq.php:273
 msgid "We've gathered the questions people ask most and answered them clearly below. Take a moment to browse through them to better understand how everything works and what to expect. If you still can't find what you're looking for, don't hesitate to reach out — our team is always happy to help."
 msgstr ""
 
-#: app/AI/AIInit.php:839
+#: app/AI/AIInit.php:1025
 msgid "FAQ saved to metabox."
 msgstr ""
 
-#: app/AI/AIInit.php:842
+#: app/AI/AIInit.php:1028
 msgid "This will regenerate the schema and replace the current one. Continue?"
 msgstr ""
 
-#: app/AI/AIInit.php:843
+#: app/AI/AIInit.php:1029
 msgid "Schema generated. Review and click \"Save Schema\"."
 msgstr ""
 
-#: app/AI/AIInit.php:844
+#: app/AI/AIInit.php:1030
 msgid "Generation failed."
 msgstr ""
 
-#: app/AI/AIInit.php:845
+#: app/AI/AIInit.php:1031
 msgid "Schema saved successfully!"
 msgstr ""
 
-#: app/AI/AIInit.php:846
+#: app/AI/AIInit.php:1032
 msgid "Save failed."
 msgstr ""
 
-#: app/AI/AIInit.php:847
+#: app/AI/AIInit.php:1033
 msgid "Delete all schema data for this post?"
 msgstr ""
 
-#: app/AI/AIInit.php:848
+#: app/AI/AIInit.php:1034
 msgid "Schema deleted."
 msgstr ""
 
-#: app/AI/AIInit.php:849
+#: app/AI/AIInit.php:1035
 msgid "Invalid JSON. Please fix syntax errors."
 msgstr ""
 
-#: app/AI/AIInit.php:850
+#: app/AI/AIInit.php:1036
 msgid "Schema saved!"
 msgstr ""
 
-#: app/AI/AIInit.php:853
+#: app/AI/AIInit.php:1039
 msgid "Copied to clipboard!"
 msgstr ""
 
-#: app/AI/AIInit.php:856
+#: app/AI/AIInit.php:1042
 msgid "AI-generated schema is stored in the database. Editing post content will not update the schema automatically. Click \"Regenerate Schema\" to update it."
 msgstr ""
 
-#: app/AI/AIInit.php:857
+#: app/AI/AIInit.php:1043
 msgid "API key not configured."
 msgstr ""
 
-#: app/AI/AIInit.php:858
+#: app/AI/AIInit.php:1044
 msgid "Configure now"
 msgstr ""
 
-#: app/AI/AIInit.php:859
+#: app/AI/AIInit.php:1045
 #: app/Modules/Review/Admin/Meta/AddReviewMetaBox.php:268
 msgid "Open AI Settings"
 msgstr ""
 
-#: app/AI/AIInit.php:862
+#: app/AI/AIInit.php:1048
 msgid "JSON-LD Schema"
 msgstr ""
 
-#: app/AI/AIInit.php:863
-#: app/Controllers/Admin/ScriptLoader.php:88
-#: app/Modules/Review/Ajax/ReviewAjax.php:697
-#: app/Modules/Review/Ajax/ReviewAjax.php:1146
+#: app/AI/AIInit.php:1049
+#: app/Controllers/Admin/ScriptLoader.php:95
+#: app/Modules/Review/Ajax/ReviewAjax.php:723
+#: app/Modules/Review/Ajax/ReviewAjax.php:1193
 msgid "Close"
 msgstr ""
 
-#: app/AI/AIInit.php:864
+#: app/AI/AIInit.php:1050
 msgid "Preview"
 msgstr ""
 
-#: app/AI/AIInit.php:865
-#: app/AI/AIInit.php:961
+#: app/AI/AIInit.php:1051
+#: app/AI/AIInit.php:1148
 #: app/Modules/Review/Admin/ReviewSettings.php:211
 #: app/Modules/Review/Admin/ReviewTable.php:420
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:137
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:192
 msgid "Edit"
 msgstr ""
 
-#: app/AI/AIInit.php:866
+#: app/AI/AIInit.php:1052
 #: app/Models/Field.php:865
 msgid "Pro"
 msgstr ""
 
-#: app/AI/AIInit.php:867
+#: app/AI/AIInit.php:1053
 msgid "Pro feature"
 msgstr ""
 
-#: app/AI/AIInit.php:868
+#: app/AI/AIInit.php:1054
 #: app/Controllers/Admin/Meta/AddMetaBox.php:86
-#: app/Controllers/Admin/ScriptLoader.php:80
+#: app/Controllers/Admin/ScriptLoader.php:87
 msgid "Generate with AI"
 msgstr ""
 
-#: app/AI/AIInit.php:869
+#: app/AI/AIInit.php:1055
 msgid "Apply title with AI"
 msgstr ""
 
-#: app/AI/AIInit.php:870
+#: app/AI/AIInit.php:1056
 msgid "Apply meta with AI"
 msgstr ""
 
-#: app/AI/AIInit.php:871
+#: app/AI/AIInit.php:1057
 msgid "Refining…"
 msgstr ""
 
-#: app/AI/AIInit.php:872
+#: app/AI/AIInit.php:1058
 msgid "Improve with AI"
 msgstr ""
 
-#: app/AI/AIInit.php:873
+#: app/AI/AIInit.php:1059
 msgid "Generate meta description"
 msgstr ""
 
-#: app/AI/AIInit.php:876
+#: app/AI/AIInit.php:1062
 msgid "Apply"
 msgstr ""
 
-#: app/AI/AIInit.php:877
+#: app/AI/AIInit.php:1063
 msgid "Applied"
 msgstr ""
 
-#: app/AI/AIInit.php:878
+#: app/AI/AIInit.php:1064
 msgid "Anchor not found — copy instead"
 msgstr ""
 
-#: app/AI/AIInit.php:879
+#: app/AI/AIInit.php:1065
 msgid "Text not found — copy instead"
 msgstr ""
 
-#: app/AI/AIInit.php:880
+#: app/AI/AIInit.php:1066
 msgid "Copy link"
 msgstr ""
 
-#: app/AI/AIInit.php:881
+#: app/AI/AIInit.php:1067
 msgid "Copy sentence"
 msgstr ""
 
-#: app/AI/AIInit.php:882
+#: app/AI/AIInit.php:1068
 msgid "Copy phrase"
 msgstr ""
 
-#: app/AI/AIInit.php:883
+#: app/AI/AIInit.php:1069
 msgid "No internal link suggestions were found."
 msgstr ""
 
-#: app/AI/AIInit.php:884
+#: app/AI/AIInit.php:1070
 msgid "Related content opportunity"
 msgstr ""
 
-#: app/AI/AIInit.php:885
+#: app/AI/AIInit.php:1071
 msgid "These pages are relevant, but your content has no phrase to link yet. Copy a suggested sentence below — it comes with the link already applied — and paste it into your article where it fits."
 msgstr ""
 
-#: app/AI/AIInit.php:886
+#: app/AI/AIInit.php:1072
 msgid "Configure"
 msgstr ""
 
-#: app/AI/AIInit.php:887
-#: app/AI/AIInit.php:946
-#: app/Controllers/Admin/ScriptLoader.php:89
-#: app/Modules/Review/Helpers/ReviewFns.php:1310
-msgid "Cancel"
-msgstr ""
-
-#: app/AI/AIInit.php:888
+#: app/AI/AIInit.php:1074
 msgid "AI is not configured"
 msgstr ""
 
-#: app/AI/AIInit.php:889
+#: app/AI/AIInit.php:1075
 msgid "Enable AI and add a provider API key in the plugin settings to use AI features."
 msgstr ""
 
-#: app/AI/AIInit.php:890
+#: app/AI/AIInit.php:1076
 msgid "This is a Pro feature — upgrade to use it."
 msgstr ""
 
-#: app/AI/AIInit.php:891
+#: app/AI/AIInit.php:1077
 msgid "Enable AI and add a provider API key in the plugin settings."
 msgstr ""
 
-#: app/AI/AIInit.php:892
-#: app/AI/AIInit.php:938
+#: app/AI/AIInit.php:1078
+#: app/AI/AIInit.php:1125
 msgid "Copy"
 msgstr ""
 
-#: app/AI/AIInit.php:893
+#: app/AI/AIInit.php:1079
 msgid "Copied"
 msgstr ""
 
-#: app/AI/AIInit.php:894
-#: app/Controllers/Admin/ScriptLoader.php:81
+#: app/AI/AIInit.php:1080
+#: app/Controllers/Admin/ScriptLoader.php:88
 msgid "Review with AI"
 msgstr ""
 
-#: app/AI/AIInit.php:895
-#: app/Controllers/Admin/ScriptLoader.php:82
+#: app/AI/AIInit.php:1081
+#: app/Controllers/Admin/ScriptLoader.php:89
 msgid "Refresh AI review"
 msgstr ""
 
-#: app/AI/AIInit.php:896
-#: app/Controllers/Admin/ScriptLoader.php:83
+#: app/AI/AIInit.php:1082
+#: app/Controllers/Admin/ScriptLoader.php:90
 msgid "Remove AI review"
 msgstr ""
 
-#: app/AI/AIInit.php:897
-#: app/Controllers/Admin/ScriptLoader.php:84
+#: app/AI/AIInit.php:1083
+#: app/Controllers/Admin/ScriptLoader.php:91
 msgid "Reviewing…"
 msgstr ""
 
-#: app/AI/AIInit.php:898
-#: app/Controllers/Admin/ScriptLoader.php:85
+#: app/AI/AIInit.php:1084
+#: app/Controllers/Admin/ScriptLoader.php:92
 msgid "AI reviewed"
 msgstr ""
 
-#: app/AI/AIInit.php:899
+#: app/AI/AIInit.php:1085
 msgid "Open the \"Search Engine Listing\" section, then generate again."
 msgstr ""
 
-#: app/AI/AIInit.php:900
+#: app/AI/AIInit.php:1086
 msgid "SEO title"
 msgstr ""
 
-#: app/AI/AIInit.php:901
-#: app/AI/AIInit.php:919
+#: app/AI/AIInit.php:1087
+#: app/AI/AIInit.php:1106
 msgid "Meta description"
 msgstr ""
 
-#: app/AI/AIInit.php:902
-#: app/Controllers/Admin/ScriptLoader.php:86
+#: app/AI/AIInit.php:1088
+#: app/Controllers/Admin/ScriptLoader.php:93
 msgid "AI review notes"
 msgstr ""
 
-#: app/AI/AIInit.php:903
-#: app/Controllers/Admin/ScriptLoader.php:87
+#: app/AI/AIInit.php:1089
+#: app/Controllers/Admin/ScriptLoader.php:94
 msgid "AI review failed"
 msgstr ""
 
-#: app/AI/AIInit.php:904
+#: app/AI/AIInit.php:1090
 msgid "Saving…"
 msgstr ""
 
-#: app/AI/AIInit.php:905
+#: app/AI/AIInit.php:1091
 msgid "Saved"
 msgstr ""
 
-#: app/AI/AIInit.php:906
-#: app/AI/AIInit.php:962
+#: app/AI/AIInit.php:1092
+msgid "If it isn't saved, copy the content and paste it into the relevant field."
+msgstr ""
+
+#: app/AI/AIInit.php:1093
+#: app/AI/AIInit.php:1149
 msgid "Discard"
 msgstr ""
 
-#: app/AI/AIInit.php:907
+#: app/AI/AIInit.php:1094
 #: app/Modules/Review/Admin/ReviewSettings.php:157
 msgid "Save"
 msgstr ""
 
-#: app/AI/AIInit.php:910
+#: app/AI/AIInit.php:1097
 msgid "Confirm change"
 msgstr ""
 
-#: app/AI/AIInit.php:911
+#: app/AI/AIInit.php:1098
 msgid "Confirm"
 msgstr ""
 
-#: app/AI/AIInit.php:912
+#: app/AI/AIInit.php:1099
 msgid "Current value"
 msgstr ""
 
-#: app/AI/AIInit.php:913
+#: app/AI/AIInit.php:1100
 msgid "New value"
 msgstr ""
 
-#: app/AI/AIInit.php:914
+#: app/AI/AIInit.php:1101
 msgid "Saves to"
 msgstr ""
 
-#: app/AI/AIInit.php:915
+#: app/AI/AIInit.php:1102
 msgid "Post title"
 msgstr ""
 
-#: app/AI/AIInit.php:916
+#: app/AI/AIInit.php:1103
 msgid "Yoast SEO title"
 msgstr ""
 
-#: app/AI/AIInit.php:917
+#: app/AI/AIInit.php:1104
 msgid "Rank Math SEO title"
 msgstr ""
 
-#: app/AI/AIInit.php:918
+#: app/AI/AIInit.php:1105
 msgid "SEO meta title"
 msgstr ""
 
-#: app/AI/AIInit.php:920
+#: app/AI/AIInit.php:1107
 msgid "Focus keyword"
 msgstr ""
 
-#: app/AI/AIInit.php:921
+#: app/AI/AIInit.php:1108
 msgid "Focus keyword saved."
 msgstr ""
 
-#: app/AI/AIInit.php:922
+#: app/AI/AIInit.php:1109
 msgid "Post title updated."
 msgstr ""
 
-#: app/AI/AIInit.php:923
+#: app/AI/AIInit.php:1110
 msgid "Yoast SEO title updated."
 msgstr ""
 
-#: app/AI/AIInit.php:924
+#: app/AI/AIInit.php:1111
 msgid "Rank Math SEO title updated."
 msgstr ""
 
-#: app/AI/AIInit.php:925
+#: app/AI/AIInit.php:1112
 msgid "SEO meta title updated."
 msgstr ""
 
-#: app/AI/AIInit.php:926
+#: app/AI/AIInit.php:1113
 msgid "Meta description updated."
 msgstr ""
 
-#: app/AI/AIInit.php:927
+#: app/AI/AIInit.php:1114
 msgid "Also update the post title"
 msgstr ""
 
-#: app/AI/AIInit.php:928
+#: app/AI/AIInit.php:1115
 msgid "SEO title and post title updated."
 msgstr ""
 
-#: app/AI/AIInit.php:929
+#: app/AI/AIInit.php:1116
 msgid "First paragraph updated in the editor — click Update to save."
 msgstr ""
 
-#: app/AI/AIInit.php:930
+#: app/AI/AIInit.php:1117
 msgid "Subheading updated in the editor — click Update to save."
 msgstr ""
 
-#: app/AI/AIInit.php:931
+#: app/AI/AIInit.php:1118
 msgid "Paragraph updated to reduce keyword repetition — click Update to save."
 msgstr ""
 
-#: app/AI/AIInit.php:932
+#: app/AI/AIInit.php:1119
 msgid "Apply subheading"
 msgstr ""
 
-#: app/AI/AIInit.php:933
+#: app/AI/AIInit.php:1120
 msgid "New subheading"
 msgstr ""
 
-#: app/AI/AIInit.php:934
+#: app/AI/AIInit.php:1121
 msgid "Replaces this subheading"
 msgstr ""
 
-#: app/AI/AIInit.php:935
+#: app/AI/AIInit.php:1122
 msgid "Replace subheading"
 msgstr ""
 
-#: app/AI/AIInit.php:936
+#: app/AI/AIInit.php:1123
 msgid "No subheading found in your content. Copy the text and paste it where you want a heading."
 msgstr ""
 
-#: app/AI/AIInit.php:937
+#: app/AI/AIInit.php:1124
 msgid "Copied — paste it where you need it."
 msgstr ""
 
-#: app/AI/AIInit.php:939
-#: app/Controllers/Admin/ScriptLoader.php:90
+#: app/AI/AIInit.php:1126
+#: app/Controllers/Admin/ScriptLoader.php:97
 msgid "Something went wrong. Please try again."
 msgstr ""
 
 #. translators: %s: qualitative impact level (High, Medium, or Low).
-#: app/AI/AIInit.php:941
-#: app/Controllers/Admin/ScriptLoader.php:92
+#: app/AI/AIInit.php:1128
+#: app/Controllers/Admin/ScriptLoader.php:99
 #, php-format
 msgid "Estimated impact: %s"
 msgstr ""
 
-#: app/AI/AIInit.php:942
-#: app/Controllers/Admin/ScriptLoader.php:93
+#: app/AI/AIInit.php:1129
+#: app/Controllers/Admin/ScriptLoader.php:100
 msgid "High"
 msgstr ""
 
-#: app/AI/AIInit.php:943
-#: app/Controllers/Admin/ScriptLoader.php:94
+#: app/AI/AIInit.php:1130
+#: app/Controllers/Admin/ScriptLoader.php:101
 msgid "Medium"
 msgstr ""
 
-#: app/AI/AIInit.php:944
-#: app/Controllers/Admin/ScriptLoader.php:95
+#: app/AI/AIInit.php:1131
+#: app/Controllers/Admin/ScriptLoader.php:102
 msgid "Low"
 msgstr ""
 
-#: app/AI/AIInit.php:945
+#: app/AI/AIInit.php:1132
 msgid "Test"
 msgstr ""
 
-#: app/AI/AIInit.php:947
+#: app/AI/AIInit.php:1134
 msgid "Save Changes"
 msgstr ""
 
-#: app/AI/AIInit.php:948
+#: app/AI/AIInit.php:1135
 msgid "Save Schema"
 msgstr ""
 
-#: app/AI/AIInit.php:949
+#: app/AI/AIInit.php:1136
 msgid "lines"
 msgstr ""
 
-#: app/AI/AIInit.php:950
+#: app/AI/AIInit.php:1137
 msgid "schema(s)"
 msgstr ""
 
-#: app/AI/AIInit.php:953
+#: app/AI/AIInit.php:1140
 msgid "AI Confidence"
 msgstr ""
 
-#: app/AI/AIInit.php:954
+#: app/AI/AIInit.php:1141
 msgid "Detected Schema Types"
 msgstr ""
 
-#: app/AI/AIInit.php:955
+#: app/AI/AIInit.php:1142
 msgid "Valid Schema"
 msgstr ""
 
-#: app/AI/AIInit.php:956
+#: app/AI/AIInit.php:1143
 msgid "Validation Issues"
 msgstr ""
 
-#: app/AI/AIInit.php:957
+#: app/AI/AIInit.php:1144
 msgid "Quality Score"
 msgstr ""
 
-#: app/AI/AIInit.php:960
+#: app/AI/AIInit.php:1147
 msgid "View"
 msgstr ""
 
-#: app/AI/AIInit.php:963
+#: app/AI/AIInit.php:1150
 msgid "Delete Schema"
 msgstr ""
 
-#: app/AI/AIInit.php:964
+#: app/AI/AIInit.php:1151
 msgid "Test in Google Rich Results"
 msgstr ""
 
-#: app/AI/AIInit.php:967
-#: app/Controllers/Admin/AdminSettings.php:671
+#: app/AI/AIInit.php:1154
+#: app/Controllers/Admin/AdminSettings.php:666
 #: views/settings/seo_report-settings.php:22
 msgid "SEO Report"
 msgstr ""
 
-#: app/AI/AIInit.php:968
+#: app/AI/AIInit.php:1155
 msgid "Refresh"
 msgstr ""
 
-#: app/AI/AIInit.php:969
+#: app/AI/AIInit.php:1156
 msgid "Content Analysis"
 msgstr ""
 
-#: app/AI/AIInit.php:970
+#: app/AI/AIInit.php:1157
 msgid "No SEO data available. Save the page, then refresh."
 msgstr ""
 
-#: app/AI/AIInit.php:971
+#: app/AI/AIInit.php:1158
 msgid "Suggestions"
 msgstr ""
 
-#: app/AI/AIInit.php:972
+#: app/AI/AIInit.php:1159
 msgid "issue(s)"
 msgstr ""
 
-#: app/AI/AIInit.php:973
+#: app/AI/AIInit.php:1160
 msgid "Set a focus keyword to score this dimension."
 msgstr ""
 
 #: app/AI/ContentExtractor.php:62
-#: app/AI/ContentExtractor.php:1558
+#: app/AI/ContentExtractor.php:1563
 #: app/Modules/Schema/Ajax/SchemaPreviewAjax.php:69
 #: app/Modules/Schema/Ajax/SchemaReportAjax.php:71
 #: app/Modules/Schema/Ajax/SchemaReportAjax.php:134
 msgid "Post not found."
 msgstr ""
 
-#: app/AI/ContentExtractor.php:1164
+#: app/AI/ContentExtractor.php:1169
 msgid "Any"
 msgstr ""
 
-#: app/AI/ContentExtractor.php:1330
+#: app/AI/ContentExtractor.php:1335
 #: app/Modules/Schema/Models/Schema.php:394
 msgid "Home"
 msgstr ""
 
-#: app/AI/RestApi.php:230
+#: app/AI/RestApi.php:268
 msgid "Manually selected by user."
 msgstr ""
 
-#: app/AI/RestApi.php:238
+#: app/AI/RestApi.php:276
 msgid "Auto-detect requires Pro. Please select at least one schema type."
 msgstr ""
 
 #. translators: %s: Schema type name
-#: app/AI/RestApi.php:257
+#: app/AI/RestApi.php:295
 #, php-format
 msgid "%s schema generation requires Pro."
 msgstr ""
 
 #. translators: %s: Schema type name
-#: app/AI/RestApi.php:335
+#: app/AI/RestApi.php:373
 #, php-format
 msgid "AI could not generate %s schema from the available content. Please try again."
 msgstr ""
 
-#: app/AI/RestApi.php:405
-msgid "Editing schema requires the Pro version."
+#: app/AI/RestApi.php:539
+msgid "Schema data must be a list of schema objects."
 msgstr ""
 
-#: app/AI/RestApi.php:416
-msgid "No schema data provided."
-msgstr ""
-
-#: app/AI/RestApi.php:550
-msgid "Completeness"
-msgstr ""
-
-#: app/AI/RestApi.php:551
-msgid "Rich Results"
-msgstr ""
-
-#: app/AI/RestApi.php:552
-msgid "Cross-References"
-msgstr ""
-
-#: app/AI/RestApi.php:553
-msgid "Content Depth"
+#. translators: %d: maximum number of schema items.
+#: app/AI/RestApi.php:547
+#, php-format
+msgid "Too many schema items. The maximum is %d."
 msgstr ""
 
 #: app/AI/RestApi.php:554
+msgid "Schema data is nested too deeply or cannot be encoded."
+msgstr ""
+
+#. translators: %s: maximum size, e.g. "512 KB".
+#: app/AI/RestApi.php:562
+#, php-format
+msgid "Schema data is too large. The maximum is %s."
+msgstr ""
+
+#. translators: %d: 1-based position of the invalid schema item.
+#: app/AI/RestApi.php:582
+#, php-format
+msgid "Schema item %d is not a valid schema object (missing or invalid @type)."
+msgstr ""
+
+#: app/AI/RestApi.php:607
+msgid "No schema data provided."
+msgstr ""
+
+#. translators: %s: minimum SchemaEngine AI Pro version
+#: app/AI/RestApi.php:623
+#, php-format
+msgid "Saving edited schema requires SchemaEngine AI Pro %s or later. Please update the Pro plugin."
+msgstr ""
+
+#: app/AI/RestApi.php:632
+msgid "Editing schema requires the Pro version."
+msgstr ""
+
+#: app/AI/RestApi.php:793
+msgid "Completeness"
+msgstr ""
+
+#: app/AI/RestApi.php:794
+msgid "Rich Results"
+msgstr ""
+
+#: app/AI/RestApi.php:795
+msgid "Cross-References"
+msgstr ""
+
+#: app/AI/RestApi.php:796
+msgid "Content Depth"
+msgstr ""
+
+#: app/AI/RestApi.php:797
 msgid "Identifiers"
 msgstr ""
 
-#: app/AI/RestApi.php:555
+#: app/AI/RestApi.php:798
 msgid "Graph Structure"
 msgstr ""
 
-#: app/AI/RestApi.php:577
+#: app/AI/RestApi.php:820
 msgid "No FAQ data provided."
 msgstr ""
 
-#: app/AI/RestApi.php:599
+#: app/AI/RestApi.php:842
 msgid "FAQ data is invalid or empty."
 msgstr ""
 
-#: app/AI/RestApi.php:614
+#: app/AI/RestApi.php:857
 msgid "FAQ data saved."
 msgstr ""
 
-#: app/AI/RestApi.php:665
-#: app/AI/RestApi.php:686
+#: app/AI/RestApi.php:915
+#: app/AI/RestApi.php:936
 msgid "AI could not generate FAQ content from the available content. Please try again."
 msgstr ""
 
-#: app/AI/RestApi.php:711
+#: app/AI/RestApi.php:961
 msgid "Schema data deleted."
 msgstr ""
 
@@ -838,135 +916,129 @@ msgstr ""
 msgid "Our Plugins"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:461
+#: app/Controllers/Admin/AdminSettings.php:462
 msgid "Radius Booking"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:462
+#: app/Controllers/Admin/AdminSettings.php:463
 msgid "WordPress booking plugin for appointments, staff management..."
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:467
+#: app/Controllers/Admin/AdminSettings.php:468
 msgid "Classified Listing"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:468
+#: app/Controllers/Admin/AdminSettings.php:469
 msgid "AI-powered WordPress plugin for classified listings and directories."
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:473
+#: app/Controllers/Admin/AdminSettings.php:474
 msgid "ShopBuilder"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:474
+#: app/Controllers/Admin/AdminSettings.php:475
 msgid "Build stunning WooCommerce stores with drag-and-drop builder."
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:479
+#: app/Controllers/Admin/AdminSettings.php:480
 msgid "Food Menu"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:480
+#: app/Controllers/Admin/AdminSettings.php:481
 msgid "Create beautiful restaurant menus, categories, and layouts."
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:485
+#: app/Controllers/Admin/AdminSettings.php:486
 msgid "Team Members"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:486
+#: app/Controllers/Admin/AdminSettings.php:487
 msgid "Showcase your team with beautiful profiles and social links."
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:491
+#: app/Controllers/Admin/AdminSettings.php:492
 msgid "Testimonial Slider"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:492
+#: app/Controllers/Admin/AdminSettings.php:493
 msgid "Display customer testimonials with responsive slider and grid layouts."
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:497
+#: app/Controllers/Admin/AdminSettings.php:498
 msgid "Variation Gallery"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:498
+#: app/Controllers/Admin/AdminSettings.php:499
 msgid "WooCommerce plugin for unlimited additional variation image galleries."
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:503
+#: app/Controllers/Admin/AdminSettings.php:504
 msgid "Variation Swatches"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:504
+#: app/Controllers/Admin/AdminSettings.php:505
 msgid "WooCommerce variations into images, colors, labels, and radios."
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:563
+#: app/Controllers/Admin/AdminSettings.php:564
 #: views/settings/schema-settings.php:89
 msgid "Site Info"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:569
+#: app/Controllers/Admin/AdminSettings.php:570
 #: views/settings/schema-social_profiles-settings.php:12
 msgid "Social Profiles"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:575
-#: views/settings/schema-sub_organization-settings.php:12
-#: views/settings/schema-sub_organization-settings.php:18
-msgid "Sub Organization"
-msgstr ""
-
-#: app/Controllers/Admin/AdminSettings.php:581
+#: app/Controllers/Admin/AdminSettings.php:576
 #: views/settings/schema-corporate_contacts-settings.php:13
 msgid "Corporate Contacts"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:587
+#: app/Controllers/Admin/AdminSettings.php:582
 msgid "Post Type Mapping"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:593
+#: app/Controllers/Admin/AdminSettings.php:588
 msgid "Archive Page"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:604
+#: app/Controllers/Admin/AdminSettings.php:599
 msgid "Third Party Conflict"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:623
+#: app/Controllers/Admin/AdminSettings.php:618
 #: app/Modules/Review/Admin/Meta/AddReviewMetaBox.php:177
 #: app/Modules/Review/Admin/RegisterPostType.php:69
 msgid "Review Settings"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:628
+#: app/Controllers/Admin/AdminSettings.php:623
 msgid "Media"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:633
+#: app/Controllers/Admin/AdminSettings.php:628
 msgid "Misc"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:650
+#: app/Controllers/Admin/AdminSettings.php:645
 msgid "General"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:654
+#: app/Controllers/Admin/AdminSettings.php:649
 msgid "Schema"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:658
+#: app/Controllers/Admin/AdminSettings.php:653
 #: views/settings/schema_ecommerce-settings.php:16
 msgid "E-Commerce"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:663
+#: app/Controllers/Admin/AdminSettings.php:658
 msgid "AI Settings"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:667
+#: app/Controllers/Admin/AdminSettings.php:662
 #: app/Controllers/Admin/Meta/AddMetaBox.php:75
 #: app/Modules/Review/Admin/Meta/AddReviewMetaBox.php:328
 #: app/Modules/Review/Admin/ReviewTable.php:23
@@ -976,12 +1048,12 @@ msgstr ""
 msgid "Review"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:678
+#: app/Controllers/Admin/AdminSettings.php:673
 #: views/settings/tools-settings.php:13
 msgid "Licensing"
 msgstr ""
 
-#: app/Controllers/Admin/AdminSettings.php:684
+#: app/Controllers/Admin/AdminSettings.php:679
 #: views/settings/migration-settings.php:12
 msgid "Migration"
 msgstr ""
@@ -1085,12 +1157,12 @@ msgid "Schema Is Not Enabled."
 msgstr ""
 
 #: app/Controllers/Admin/Meta/AddMetaBox.php:116
-#: app/Controllers/Admin/ScriptLoader.php:110
+#: app/Controllers/Admin/ScriptLoader.php:117
 msgid "Schema is generated by AI. Please check the AI panel to view or edit."
 msgstr ""
 
 #: app/Controllers/Admin/Meta/AddMetaBox.php:117
-#: app/Controllers/Admin/ScriptLoader.php:111
+#: app/Controllers/Admin/ScriptLoader.php:118
 msgid "After deleting AI data, manual generation fields will be visible."
 msgstr ""
 
@@ -1110,71 +1182,94 @@ msgstr ""
 msgid "Please open a support ticket."
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:100
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:140
-msgid "Are you sure to delete?"
+#: app/Controllers/Admin/ProCompatibilityNotice.php:68
+#: app/Controllers/Admin/ProCompatibilityNotice.php:130
+#: app/Controllers/Admin/ProCompatibilityNotice.php:160
+msgid "SchemaEngine AI Pro needs an update."
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:101
-msgid "3 criteria field are allowed for free version."
+#. translators: 1: required Pro version, 2: free plugin version
+#: app/Controllers/Admin/ProCompatibilityNotice.php:72
+#, php-format
+msgid "SchemaEngine AI %2$s requires Pro %1$s or later. Until Pro is updated, Pro features that moved in this release, such as Sub Organization schema, are not output."
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:102
-msgid "3 pros field are allowed for free version."
+#: app/Controllers/Admin/ProCompatibilityNotice.php:133
+#: app/Controllers/Admin/ProCompatibilityNotice.php:163
+msgid "Go to Plugins"
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:103
-msgid "3 cons field are allowed for free version."
-msgstr ""
-
-#: app/Controllers/Admin/ScriptLoader.php:104
-msgid "Multiple schema are not allowed in free version."
-msgstr ""
-
-#: app/Controllers/Admin/ScriptLoader.php:105
-#: app/Modules/Review/Ajax/ReviewAjax.php:772
-#: app/Modules/Review/Ajax/ReviewAjax.php:780
-#: app/Modules/Review/Ajax/ReviewAjax.php:798
-#: app/Modules/Review/Ajax/ReviewAjax.php:806
-#: app/Modules/Review/Hooks/ReviewFrontend.php:756
-#: app/Modules/Review/Hooks/ReviewFrontend.php:768
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:145
-msgid "Write here!"
-msgstr ""
-
-#: app/Controllers/Admin/ScriptLoader.php:106
-msgid "At least one field require"
+#. translators: 1: installed Pro version, 2: required Pro version, 3: free plugin version
+#: app/Controllers/Admin/ProCompatibilityNotice.php:145
+#, php-format
+msgid "Version %1$s is installed, but SchemaEngine AI %3$s requires Pro %2$s or later. Until Pro is updated, Pro features that moved in this release, such as Sub Organization schema, are not output."
 msgstr ""
 
 #: app/Controllers/Admin/ScriptLoader.php:107
-msgid "3 criteria rating field are allowed for free version."
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:195
+msgid "Are you sure to delete?"
 msgstr ""
 
 #: app/Controllers/Admin/ScriptLoader.php:108
-msgid "Remove Image"
+msgid "3 criteria field are allowed for free version."
 msgstr ""
 
 #: app/Controllers/Admin/ScriptLoader.php:109
+msgid "3 pros field are allowed for free version."
+msgstr ""
+
+#: app/Controllers/Admin/ScriptLoader.php:110
+msgid "3 cons field are allowed for free version."
+msgstr ""
+
+#: app/Controllers/Admin/ScriptLoader.php:111
+msgid "Multiple schema are not allowed in free version."
+msgstr ""
+
+#: app/Controllers/Admin/ScriptLoader.php:112
+#: app/Modules/Review/Ajax/ReviewAjax.php:798
+#: app/Modules/Review/Ajax/ReviewAjax.php:806
+#: app/Modules/Review/Ajax/ReviewAjax.php:824
+#: app/Modules/Review/Ajax/ReviewAjax.php:832
+#: app/Modules/Review/Hooks/ReviewFrontend.php:794
+#: app/Modules/Review/Hooks/ReviewFrontend.php:806
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:200
+msgid "Write here!"
+msgstr ""
+
+#: app/Controllers/Admin/ScriptLoader.php:113
+msgid "At least one field require"
+msgstr ""
+
+#: app/Controllers/Admin/ScriptLoader.php:114
+msgid "3 criteria rating field are allowed for free version."
+msgstr ""
+
+#: app/Controllers/Admin/ScriptLoader.php:115
+msgid "Remove Image"
+msgstr ""
+
+#: app/Controllers/Admin/ScriptLoader.php:116
 msgid "Analyzing schema…"
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:123
+#: app/Controllers/Admin/ScriptLoader.php:130
 msgid "AI improvements are available in the AI Panel."
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:124
+#: app/Controllers/Admin/ScriptLoader.php:131
 msgid "AI improvements are available in Elementor."
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:125
+#: app/Controllers/Admin/ScriptLoader.php:132
 msgid "This report is read-only. AI improvements are not available for this content type."
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:126
+#: app/Controllers/Admin/ScriptLoader.php:133
 msgid "Open AI Panel"
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:127
+#: app/Controllers/Admin/ScriptLoader.php:134
 msgid "Open Elementor Editor"
 msgstr ""
 
@@ -1239,7 +1334,7 @@ msgstr ""
 
 #: app/Controllers/Marketing/Offer.php:73
 #: app/Controllers/Marketing/Offer.php:152
-#: app/Modules/Review/Hooks/ReviewFrontend.php:267
+#: app/Modules/Review/Hooks/ReviewFrontend.php:305
 msgid "Dismiss"
 msgstr ""
 
@@ -1528,9 +1623,9 @@ msgstr ""
 #: app/Models/Field.php:721
 #: app/Models/Field.php:761
 #: app/Modules/Review/Admin/ReviewSettings.php:518
-#: app/Modules/Review/Ajax/ReviewAjax.php:836
-#: app/Modules/Review/Hooks/ReviewFrontend.php:793
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:138
+#: app/Modules/Review/Ajax/ReviewAjax.php:862
+#: app/Modules/Review/Hooks/ReviewFrontend.php:831
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:193
 msgid "Upload Image"
 msgstr ""
 
@@ -2350,9 +2445,9 @@ msgstr ""
 
 #: app/Modules/Review/Admin/Meta/AffiliateOptions.php:71
 #: app/Modules/Review/Admin/ReviewSettings.php:395
-#: app/Modules/Review/Ajax/ReviewAjax.php:918
+#: app/Modules/Review/Ajax/ReviewAjax.php:944
 #: app/Modules/Review/Elementor/Widgets/AffiliateReview.php:96
-#: app/Modules/Review/Hooks/ReviewFrontend.php:959
+#: app/Modules/Review/Hooks/ReviewFrontend.php:997
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:230
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:684
 #: views/settings/review-settings.php:110
@@ -2428,7 +2523,7 @@ msgstr ""
 #: app/Modules/Review/Admin/Meta/MetaOptions.php:329
 #: app/Modules/Review/Admin/Meta/MetaOptions.php:355
 #: app/Modules/Review/Admin/Meta/MetaOptions.php:371
-#: views/settings/ai-settings.php:205
+#: views/settings/ai-settings.php:276
 #: views/settings/schema-archive-settings.php:19
 #: views/settings/schema-archive-settings.php:49
 #: views/settings/schema-archive-settings.php:58
@@ -2489,7 +2584,7 @@ msgstr ""
 
 #: app/Modules/Review/Admin/Meta/AffiliateOptions.php:209
 #: app/Modules/Review/Admin/ReviewSettings.php:113
-#: app/Modules/Review/Hooks/ReviewFrontend.php:956
+#: app/Modules/Review/Hooks/ReviewFrontend.php:994
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:308
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:398
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:488
@@ -2520,14 +2615,13 @@ msgstr ""
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3088
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3204
 #: views/settings/schema-settings.php:130
-#: views/settings/schema-sub_organization-settings.php:23
 msgid "Name"
 msgstr ""
 
 #: app/Modules/Review/Admin/Meta/AffiliateOptions.php:216
 #: app/Modules/Review/Admin/ReviewSettings.php:479
-#: app/Modules/Review/Ajax/ReviewAjax.php:831
-#: app/Modules/Review/Hooks/ReviewFrontend.php:787
+#: app/Modules/Review/Ajax/ReviewAjax.php:857
+#: app/Modules/Review/Hooks/ReviewFrontend.php:825
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:708
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:713
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:993
@@ -2576,7 +2670,7 @@ msgstr ""
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3117
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3211
 #: views/settings/review-settings.php:109
-#: views/settings/schema-settings.php:361
+#: views/settings/schema-settings.php:360
 msgid "Description"
 msgstr ""
 
@@ -3397,7 +3491,7 @@ msgid "Comment Author"
 msgstr ""
 
 #: app/Modules/Review/Admin/ReviewSettings.php:117
-#: app/Modules/Review/Hooks/ReviewFrontend.php:957
+#: app/Modules/Review/Hooks/ReviewFrontend.php:995
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2552
 #: views/settings/schema-corporate_contacts-settings.php:50
 #: views/settings/schema-settings.php:241
@@ -3419,7 +3513,6 @@ msgstr ""
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3256
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:3263
 #: views/settings/schema-corporate_contacts-settings.php:43
-#: views/settings/schema-sub_organization-settings.php:28
 msgid "URL"
 msgstr ""
 
@@ -3527,8 +3620,8 @@ msgstr ""
 
 #: app/Modules/Review/Admin/ReviewSettings.php:339
 #: app/Modules/Review/Admin/ReviewTable.php:240
-#: app/Modules/Review/Ajax/ReviewAjax.php:739
-#: app/Modules/Review/Hooks/ReviewFrontend.php:724
+#: app/Modules/Review/Ajax/ReviewAjax.php:765
+#: app/Modules/Review/Hooks/ReviewFrontend.php:762
 #: views/settings/review-settings.php:108
 msgid "Rating"
 msgstr ""
@@ -3757,78 +3850,86 @@ msgctxt "comment"
 msgid "Mark as Spam"
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:395
-#: app/Modules/Review/Ajax/ReviewAjax.php:508
+#: app/Modules/Review/Ajax/ReviewAjax.php:421
+#: app/Modules/Review/Ajax/ReviewAjax.php:534
 msgid "You must be logged in to upload files."
 msgstr ""
 
 #. translators: 1: uploaded file extension, 2: comma separated list of allowed file types
-#: app/Modules/Review/Ajax/ReviewAjax.php:416
-#: app/Modules/Review/Ajax/ReviewAjax.php:528
+#: app/Modules/Review/Ajax/ReviewAjax.php:442
+#: app/Modules/Review/Ajax/ReviewAjax.php:554
 #, php-format
 msgid "Invalid file type: %1$s. Supported file types: %2$s"
 msgstr ""
 
 #. translators: %s: maximum allowed upload file size
-#: app/Modules/Review/Ajax/ReviewAjax.php:430
-#: app/Modules/Review/Ajax/ReviewAjax.php:542
+#: app/Modules/Review/Ajax/ReviewAjax.php:456
+#: app/Modules/Review/Ajax/ReviewAjax.php:568
 #, php-format
 msgid "File is too large. Max. upload file size is %s"
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:676
+#: app/Modules/Review/Ajax/ReviewAjax.php:702
 msgid "Sorry! You do not have permission."
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:698
+#: app/Modules/Review/Ajax/ReviewAjax.php:724
 msgid "Edit your review"
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:763
-#: app/Modules/Review/Hooks/ReviewFrontend.php:752
+#: app/Modules/Review/Ajax/ReviewAjax.php:789
+#: app/Modules/Review/Hooks/ReviewFrontend.php:790
 #: templates/partials/pros-cons.php:28
 msgid "PROS"
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:783
-#: app/Modules/Review/Ajax/ReviewAjax.php:810
-#: app/Modules/Review/Hooks/ReviewFrontend.php:758
-#: app/Modules/Review/Hooks/ReviewFrontend.php:770
+#: app/Modules/Review/Ajax/ReviewAjax.php:809
+#: app/Modules/Review/Ajax/ReviewAjax.php:836
+#: app/Modules/Review/Hooks/ReviewFrontend.php:796
+#: app/Modules/Review/Hooks/ReviewFrontend.php:808
 msgid "Add Field"
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:789
-#: app/Modules/Review/Hooks/ReviewFrontend.php:764
+#: app/Modules/Review/Ajax/ReviewAjax.php:815
+#: app/Modules/Review/Hooks/ReviewFrontend.php:802
 #: templates/partials/pros-cons.php:42
 msgid "CONS"
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:837
-#: app/Modules/Review/Ajax/ReviewAjax.php:878
-#: app/Modules/Review/Hooks/ReviewFrontend.php:794
-#: app/Modules/Review/Hooks/ReviewFrontend.php:835
+#: app/Modules/Review/Ajax/ReviewAjax.php:863
+#: app/Modules/Review/Ajax/ReviewAjax.php:904
+#: app/Modules/Review/Hooks/ReviewFrontend.php:832
+#: app/Modules/Review/Hooks/ReviewFrontend.php:873
 msgid "External Image URL"
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:846
-#: app/Modules/Review/Hooks/ReviewFrontend.php:803
+#: app/Modules/Review/Ajax/ReviewAjax.php:872
+#: app/Modules/Review/Hooks/ReviewFrontend.php:841
 msgid "Choose Image"
 msgstr ""
 
 #. translators: %s: login URL
-#: app/Modules/Review/Ajax/ReviewAjax.php:860
-#: app/Modules/Review/Hooks/ReviewFrontend.php:817
+#: app/Modules/Review/Ajax/ReviewAjax.php:886
+#: app/Modules/Review/Hooks/ReviewFrontend.php:855
 #, php-format
 msgid "Please <a href=\"%s\">log in</a> to upload images."
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:919
+#: app/Modules/Review/Ajax/ReviewAjax.php:945
 msgid "Write your review"
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:920
-#: app/Modules/Review/Hooks/ReviewFrontend.php:953
+#: app/Modules/Review/Ajax/ReviewAjax.php:946
+#: app/Modules/Review/Hooks/ReviewFrontend.php:991
 msgid "Submit Review"
+msgstr ""
+
+#: app/Modules/Review/Ajax/ReviewAjax.php:1178
+msgid "Video not found."
+msgstr ""
+
+#: app/Modules/Review/Ajax/ReviewAjax.php:1191
+msgid "Review video"
 msgstr ""
 
 #: app/Modules/Review/Elementor/Controls/ReviewFormControls.php:26
@@ -4097,37 +4198,61 @@ msgstr ""
 msgid "No reviews found for this post. The summary will appear once reviews are submitted."
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:1228
-#: app/Modules/Review/Hooks/ReviewFrontend.php:1086
+#: app/Modules/Review/Helpers/ReviewFns.php:1391
+msgid "Thank you! Your review has been published."
+msgstr ""
+
+#: app/Modules/Review/Helpers/ReviewFns.php:1392
+msgid "Your review has been submitted and is awaiting approval. Thank you for your feedback!"
+msgstr ""
+
+#: app/Modules/Review/Helpers/ReviewFns.php:1393
+msgid "You have already submitted a review for this item."
+msgstr ""
+
+#: app/Modules/Review/Helpers/ReviewFns.php:1498
+msgid "Review Submitted Successfully!"
+msgstr ""
+
+#: app/Modules/Review/Helpers/ReviewFns.php:1501
+msgid "Review Submitted"
+msgstr ""
+
+#: app/Modules/Review/Helpers/ReviewFns.php:1565
+msgid "Review Already Submitted"
+msgstr ""
+
+#: app/Modules/Review/Helpers/ReviewFns.php:1664
+#: app/Modules/Review/Hooks/ReviewFrontend.php:1133
 msgid "Only logged in customers who have purchased this product may leave a review."
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:1264
+#: app/Modules/Review/Helpers/ReviewFns.php:1700
 msgid "Month"
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:1274
+#: app/Modules/Review/Helpers/ReviewFns.php:1710
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1776
 msgid "Day"
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:1275
+#: app/Modules/Review/Helpers/ReviewFns.php:1711
 msgid "Year"
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:1276
+#: app/Modules/Review/Helpers/ReviewFns.php:1712
 msgid "Hour"
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:1277
+#: app/Modules/Review/Helpers/ReviewFns.php:1713
 msgid "Minute"
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:1309
+#: app/Modules/Review/Helpers/ReviewFns.php:1745
 msgid "OK"
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:1325
+#: app/Modules/Review/Helpers/ReviewFns.php:1761
 msgid "ago"
 msgstr ""
 
@@ -4135,98 +4260,90 @@ msgstr ""
 msgid "Themes And Plugins ( Pro )"
 msgstr ""
 
-#: app/Modules/Review/Hooks/ReviewFrontend.php:214
-msgid "Your review has been submitted and is awaiting approval. Thank you for your feedback!"
-msgstr ""
-
-#: app/Modules/Review/Hooks/ReviewFrontend.php:221
-msgid "Review Submitted Successfully!"
-msgstr ""
-
-#: app/Modules/Review/Hooks/ReviewFrontend.php:249
+#: app/Modules/Review/Hooks/ReviewFrontend.php:287
 msgid "Please complete the reCAPTCHA verification before submitting your review."
 msgstr ""
 
-#: app/Modules/Review/Hooks/ReviewFrontend.php:250
+#: app/Modules/Review/Hooks/ReviewFrontend.php:288
 msgid "reCAPTCHA verification failed. Please try submitting your review again."
 msgstr ""
 
-#: app/Modules/Review/Hooks/ReviewFrontend.php:251
+#: app/Modules/Review/Hooks/ReviewFrontend.php:289
 msgid "It looks like you have already submitted this review. Please change your review text before submitting again."
 msgstr ""
 
-#: app/Modules/Review/Hooks/ReviewFrontend.php:264
+#: app/Modules/Review/Hooks/ReviewFrontend.php:302
 msgid "Review Submission Failed"
 msgstr ""
 
-#: app/Modules/Review/Hooks/ReviewFrontend.php:873
+#: app/Modules/Review/Hooks/ReviewFrontend.php:911
 #: views/settings/review-settings.php:78
 msgid "I agree that my review and personal data may be displayed publicly in accordance with the Privacy Policy."
 msgstr ""
 
-#: app/Modules/Review/Hooks/ReviewFrontend.php:946
+#: app/Modules/Review/Hooks/ReviewFrontend.php:984
 msgid "Leave feedback about this"
 msgstr ""
 
 #. translators: %s: comment author name
-#: app/Modules/Review/Hooks/ReviewFrontend.php:949
+#: app/Modules/Review/Hooks/ReviewFrontend.php:987
 #, php-format
 msgid "Leave feedback about this to %s"
 msgstr ""
 
-#: app/Modules/Review/Hooks/ReviewFrontend.php:952
+#: app/Modules/Review/Hooks/ReviewFrontend.php:990
 msgid "Cancel Reply"
 msgstr ""
 
-#: app/Modules/Review/Hooks/ReviewFrontend.php:958
+#: app/Modules/Review/Hooks/ReviewFrontend.php:996
 msgid "Website"
 msgstr ""
 
-#: app/Modules/Review/Hooks/ReviewFrontend.php:960
+#: app/Modules/Review/Hooks/ReviewFrontend.php:998
 msgid "Write your review *"
 msgstr ""
 
-#: app/Modules/Review/Hooks/ReviewFrontend.php:1087
+#: app/Modules/Review/Hooks/ReviewFrontend.php:1134
 msgid "Reviews can only be left by \"verified owners\""
 msgstr ""
 
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:125
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:180
 msgid " for free version."
 msgstr ""
 
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:134
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:189
 msgid "Highlight?"
 msgstr ""
 
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:135
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:190
 msgid "Remove Highlight?"
 msgstr ""
 
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:136
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:191
 msgid "Loading..."
 msgstr ""
 
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:139
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:194
 msgid "Upload Video"
 msgstr ""
 
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:141
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:196
 msgid "[PRO]"
 msgstr ""
 
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:143
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:198
 msgid " pros field are allowed"
 msgstr ""
 
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:144
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:199
 msgid " cons field are allowed"
 msgstr ""
 
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:150
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:205
 msgid "Please enter a valid image URL."
 msgstr ""
 
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:151
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:206
 msgid "Please enter a valid video URL."
 msgstr ""
 
@@ -4593,7 +4710,7 @@ msgstr ""
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1435
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1743
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2626
-#: views/settings/schema-settings.php:290
+#: views/settings/schema-settings.php:289
 msgid "Country"
 msgstr ""
 
@@ -4613,8 +4730,8 @@ msgstr ""
 #: views/settings/schema-corporate_contacts-settings.php:76
 #: views/settings/schema-post_types-settings.php:30
 #: views/settings/schema-settings.php:114
-#: views/settings/schema-settings.php:294
-#: views/settings/schema-settings.php:424
+#: views/settings/schema-settings.php:293
+#: views/settings/schema-settings.php:423
 msgid "Select One"
 msgstr ""
 
@@ -4638,7 +4755,7 @@ msgstr ""
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:536
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:625
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:868
-#: views/settings/schema-settings.php:287
+#: views/settings/schema-settings.php:286
 msgid "Postal Code"
 msgstr ""
 
@@ -4830,7 +4947,7 @@ msgid "Official URL of the department."
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:850
-#: views/settings/schema-settings.php:270
+#: views/settings/schema-settings.php:269
 msgid "Street Address"
 msgstr ""
 
@@ -4839,7 +4956,7 @@ msgid "Street address of the organization."
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:856
-#: views/settings/schema-settings.php:275
+#: views/settings/schema-settings.php:274
 msgid "Address Locality"
 msgstr ""
 
@@ -5062,7 +5179,7 @@ msgstr ""
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1420
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1728
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2611
-#: views/settings/schema-settings.php:276
+#: views/settings/schema-settings.php:275
 msgid "City (i.e Melbourne)"
 msgstr ""
 
@@ -5075,7 +5192,7 @@ msgstr ""
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1426
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1734
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2617
-#: views/settings/schema-settings.php:282
+#: views/settings/schema-settings.php:281
 msgid "State (i.e. Victoria)"
 msgstr ""
 
@@ -5292,7 +5409,7 @@ msgstr ""
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1717
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:2600
 #: views/settings/schema-settings.php:259
-#: views/settings/schema-settings.php:265
+#: views/settings/schema-settings.php:264
 msgid "Address"
 msgstr ""
 
@@ -5301,12 +5418,12 @@ msgid "GEO"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1759
-#: views/settings/schema-settings.php:312
+#: views/settings/schema-settings.php:311
 msgid "Latitude"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1764
-#: views/settings/schema-settings.php:326
+#: views/settings/schema-settings.php:325
 msgid "Longitude"
 msgstr ""
 
@@ -5329,7 +5446,7 @@ msgstr ""
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1805
 #: views/settings/schema-corporate_contacts-settings.php:38
 #: views/settings/schema-settings.php:235
-#: views/settings/schema-settings.php:408
+#: views/settings/schema-settings.php:407
 msgid "Telephone"
 msgstr ""
 
@@ -5339,7 +5456,7 @@ msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1817
 #: views/settings/schema-post_types-settings.php:154
-#: views/settings/schema-settings.php:431
+#: views/settings/schema-settings.php:430
 msgid "Serves Cuisine"
 msgstr ""
 
@@ -5348,7 +5465,7 @@ msgid "Food establishment categories only (Restaurant, Bakery, Cafe, Bar, Brewer
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1824
-#: views/settings/schema-settings.php:437
+#: views/settings/schema-settings.php:436
 msgid "Menu URL"
 msgstr ""
 
@@ -5357,12 +5474,12 @@ msgid "Link to the menu page. Use this instead of the menu sections below when t
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1831
-#: views/settings/schema-settings.php:441
+#: views/settings/schema-settings.php:440
 msgid "Accepts Reservations"
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1842
-#: views/settings/schema-settings.php:456
+#: views/settings/schema-settings.php:455
 msgid "Check-in Time"
 msgstr ""
 
@@ -5371,7 +5488,7 @@ msgid "Lodging categories only. Use 24:00 time, for example 3PM is 15:00:00."
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1849
-#: views/settings/schema-settings.php:464
+#: views/settings/schema-settings.php:463
 msgid "Check-out Time"
 msgstr ""
 
@@ -5380,7 +5497,7 @@ msgid "Lodging categories only. Use 24:00 time, for example 11AM is 11:00:00."
 msgstr ""
 
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:1857
-#: views/settings/schema-settings.php:502
+#: views/settings/schema-settings.php:501
 msgid "Medical Specialty"
 msgstr ""
 
@@ -5907,8 +6024,21 @@ msgstr ""
 msgid "No schema data generated."
 msgstr ""
 
+#: app/Modules/Schema/Hooks/DiviFaq.php:116
 #: app/Modules/Schema/Hooks/ElementorFaq.php:52
 msgid "Enable FAQ Schema"
+msgstr ""
+
+#: app/Modules/Schema/Hooks/DiviFaq.php:117
+msgid "Output this accordion as FAQPage structured data (Review Schema)."
+msgstr ""
+
+#: app/Modules/Schema/Hooks/DiviFaq.php:121
+msgid "Off"
+msgstr ""
+
+#: app/Modules/Schema/Hooks/DiviFaq.php:122
+msgid "On"
 msgstr ""
 
 #. translators: %s: plugin name
@@ -5934,9 +6064,9 @@ msgstr ""
 msgid "Search Results for \"%s\""
 msgstr ""
 
-#: app/Modules/Schema/Models/Schema.php:1387
-#: views/settings/schema-settings.php:654
-#: views/settings/schema-settings.php:669
+#: app/Modules/Schema/Models/Schema.php:1356
+#: views/settings/schema-settings.php:653
+#: views/settings/schema-settings.php:668
 msgid "Services"
 msgstr ""
 
@@ -6518,159 +6648,201 @@ msgstr ""
 msgid "Upgrade to Pro"
 msgstr ""
 
-#: views/settings/ai-settings.php:9
-msgid "API Configuration"
+#: views/settings/ai-settings.php:26
+msgid "GPT-6 Astra (Recommended)"
 msgstr ""
 
-#: views/settings/ai-settings.php:13
-msgid "API Provider"
-msgstr ""
-
-#: views/settings/ai-settings.php:17
-msgid "OpenAI"
-msgstr ""
-
-#: views/settings/ai-settings.php:18
-msgid "Anthropic (Claude)"
-msgstr ""
-
-#: views/settings/ai-settings.php:19
-msgid "Google Gemini"
-msgstr ""
-
-#: views/settings/ai-settings.php:21
-msgid "Select the AI provider for schema generation."
-msgstr ""
-
-#: views/settings/ai-settings.php:24
-msgid "OpenAI API Key"
+#: views/settings/ai-settings.php:27
+msgid "GPT-6.1 Sol"
 msgstr ""
 
 #: views/settings/ai-settings.php:28
-msgid "Enter your OpenAI API key."
+msgid "GPT-6 Luna"
+msgstr ""
+
+#: views/settings/ai-settings.php:29
+msgid "GPT-6 Sol (Older)"
+msgstr ""
+
+#: views/settings/ai-settings.php:30
+msgid "GPT-5.6 Sol (Older)"
+msgstr ""
+
+#: views/settings/ai-settings.php:31
+msgid "GPT-5.6 Terra (Older)"
+msgstr ""
+
+#: views/settings/ai-settings.php:32
+msgid "GPT-5.6 Luna (Older)"
+msgstr ""
+
+#: views/settings/ai-settings.php:33
+msgid "GPT-5.5 (Older)"
+msgstr ""
+
+#: views/settings/ai-settings.php:34
+msgid "GPT-5.4 (Older)"
+msgstr ""
+
+#: views/settings/ai-settings.php:35
+msgid "GPT-5.4 Mini (Older)"
+msgstr ""
+
+#: views/settings/ai-settings.php:36
+msgid "GPT-5.2 (Older)"
+msgstr ""
+
+#: views/settings/ai-settings.php:37
+msgid "GPT-5 (Older)"
+msgstr ""
+
+#: views/settings/ai-settings.php:38
+msgid "GPT-5 Mini (Older)"
+msgstr ""
+
+#: views/settings/ai-settings.php:39
+msgid "GPT-4.1 (Older)"
 msgstr ""
 
 #: views/settings/ai-settings.php:40
-msgid "OpenAI Model"
+msgid "GPT-4.1 Mini (Older)"
 msgstr ""
 
-#: views/settings/ai-settings.php:44
-msgid "GPT-4o Mini"
+#: views/settings/ai-settings.php:41
+msgid "GPT-4o (Older)"
 msgstr ""
 
-#: views/settings/ai-settings.php:45
-msgid "GPT-4o"
-msgstr ""
-
-#: views/settings/ai-settings.php:46
-msgid "GPT-4.1 Nano"
-msgstr ""
-
-#: views/settings/ai-settings.php:47
-msgid "GPT-4.1 Mini"
-msgstr ""
-
-#: views/settings/ai-settings.php:48
-msgid "GPT-4.1 (Recommended)"
-msgstr ""
-
-#: views/settings/ai-settings.php:49
-msgid "GPT-5 Mini"
+#: views/settings/ai-settings.php:42
+msgid "GPT-4o Mini (Older)"
 msgstr ""
 
 #: views/settings/ai-settings.php:50
-msgid "GPT-5"
+msgid "API Configuration"
 msgstr ""
 
-#: views/settings/ai-settings.php:52
-msgid "Select the OpenAI model to use."
+#: views/settings/ai-settings.php:54
+msgid "API Provider"
 msgstr ""
 
-#: views/settings/ai-settings.php:64
-msgid "Anthropic API Key"
+#: views/settings/ai-settings.php:58
+msgid "OpenAI"
 msgstr ""
 
-#: views/settings/ai-settings.php:68
-msgid "Enter your Anthropic API key."
+#: views/settings/ai-settings.php:59
+msgid "Anthropic (Claude)"
 msgstr ""
 
-#: views/settings/ai-settings.php:80
-msgid "Anthropic Model"
+#: views/settings/ai-settings.php:60
+msgid "Google Gemini"
 msgstr ""
 
-#: views/settings/ai-settings.php:84
-msgid "Claude Haiku 4.5"
+#: views/settings/ai-settings.php:62
+msgid "Select the AI provider for schema generation."
+msgstr ""
+
+#: views/settings/ai-settings.php:65
+msgid "OpenAI API Key"
+msgstr ""
+
+#: views/settings/ai-settings.php:69
+msgid "Enter your OpenAI API key."
+msgstr ""
+
+#: views/settings/ai-settings.php:81
+msgid "OpenAI Model"
 msgstr ""
 
 #: views/settings/ai-settings.php:85
-msgid "Claude Sonnet 4.5"
+msgid "Select the OpenAI model to use."
 msgstr ""
 
-#: views/settings/ai-settings.php:86
-msgid "Claude Sonnet 4.6"
-msgstr ""
-
-#: views/settings/ai-settings.php:87
-msgid "Claude Opus 4.6 (Recommended)"
-msgstr ""
-
-#: views/settings/ai-settings.php:89
-msgid "Select the Anthropic model to use."
+#: views/settings/ai-settings.php:97
+msgid "Anthropic API Key"
 msgstr ""
 
 #: views/settings/ai-settings.php:101
-msgid "Gemini API Key"
+msgid "Enter your Anthropic API key."
 msgstr ""
 
-#: views/settings/ai-settings.php:105
-msgid "Enter your Google Gemini API key."
+#: views/settings/ai-settings.php:113
+msgid "Anthropic Model"
 msgstr ""
 
-#: views/settings/ai-settings.php:117
-msgid "Gemini Model"
+#: views/settings/ai-settings.php:120
+msgid "Claude Opus 5.5 (Recommended)"
 msgstr ""
 
 #: views/settings/ai-settings.php:121
-msgid "Gemini 3.5 Flash Lite"
+msgid "Claude Sonnet 5.5"
 msgstr ""
 
 #: views/settings/ai-settings.php:122
-msgid "Gemini 2.5 Flash (Recommended)"
+msgid "Claude Haiku 5.5"
 msgstr ""
 
 #: views/settings/ai-settings.php:123
-msgid "Gemini 2.5 Pro"
-msgstr ""
-
-#: views/settings/ai-settings.php:124
-msgid "Gemini 3 Flash"
+msgid "Claude Fable 5.1"
 msgstr ""
 
 #: views/settings/ai-settings.php:125
-msgid "Gemini 3.1 Pro"
+msgid "Select the Anthropic model to use."
 msgstr ""
 
-#: views/settings/ai-settings.php:127
+#: views/settings/ai-settings.php:137
+msgid "Gemini API Key"
+msgstr ""
+
+#: views/settings/ai-settings.php:141
+msgid "Enter your Google Gemini API key."
+msgstr ""
+
+#: views/settings/ai-settings.php:153
+msgid "Gemini Model"
+msgstr ""
+
+#: views/settings/ai-settings.php:160
+msgid "Gemini 3.8 Flash (Recommended)"
+msgstr ""
+
+#: views/settings/ai-settings.php:161
+msgid "Gemini 3.5 Flash Lite (Lower cost)"
+msgstr ""
+
+#: views/settings/ai-settings.php:162
+msgid "Gemini 3.6 Flash (Older)"
+msgstr ""
+
+#: views/settings/ai-settings.php:164
 msgid "Select the Google Gemini model to use."
 msgstr ""
 
-#: views/settings/ai-settings.php:139
+#: views/settings/ai-settings.php:176
 msgid "Max Tokens"
 msgstr ""
 
-#: views/settings/ai-settings.php:143
+#: views/settings/ai-settings.php:180
 msgid "Maximum number of tokens for the AI response. Higher values allow longer/more detailed schema output but cost more. Default: 4096."
 msgstr ""
 
-#: views/settings/ai-settings.php:147
+#: views/settings/ai-settings.php:183
+msgid "Reasoning Model Notice"
+msgstr ""
+
+#. translators: %s: recommended Max Tokens value.
+#: views/settings/ai-settings.php:189
+#, php-format
+msgid "The selected OpenAI model is a reasoning model. Its internal reasoning tokens count toward the Max Tokens limit, so a low limit can leave too little room for the schema and the output may be incomplete. A limit of %s or more is recommended. Your Max Tokens value is always sent exactly as configured."
+msgstr ""
+
+#: views/settings/ai-settings.php:218
 msgid "General AI Settings"
 msgstr ""
 
-#: views/settings/ai-settings.php:151
+#: views/settings/ai-settings.php:222
 msgid "Enable AI"
 msgstr ""
 
-#: views/settings/ai-settings.php:152
+#: views/settings/ai-settings.php:223
 #: views/settings/general-settings.php:28
 #: views/settings/general-settings.php:35
 #: views/settings/general-settings.php:42
@@ -6682,52 +6854,52 @@ msgstr ""
 msgid "Allow"
 msgstr ""
 
-#: views/settings/ai-settings.php:155
+#: views/settings/ai-settings.php:226
 msgid "Enable AI to generate schema."
 msgstr ""
 
-#: views/settings/ai-settings.php:158
+#: views/settings/ai-settings.php:229
 msgid "Confidence Threshold"
 msgstr ""
 
-#: views/settings/ai-settings.php:162
+#: views/settings/ai-settings.php:233
 msgid "If AI confidence is below this threshold (0-100), it will fallback to generic WebPage schema."
 msgstr ""
 
-#: views/settings/ai-settings.php:181
+#: views/settings/ai-settings.php:252
 msgid "FAQ Count"
 msgstr ""
 
-#: views/settings/ai-settings.php:185
+#: views/settings/ai-settings.php:256
 msgid "Number of FAQs to auto-generate for FAQ content (also applies to FAQPage schema when enabled)."
 msgstr ""
 
-#: views/settings/ai-settings.php:204
+#: views/settings/ai-settings.php:275
 #: views/settings/schema-post_types-settings.php:75
 msgid "Auto-Generate"
 msgstr ""
 
-#: views/settings/ai-settings.php:209
+#: views/settings/ai-settings.php:280
 msgid "Automatically generate schema with AI based on site info > schema type settings."
 msgstr ""
 
-#: views/settings/ai-settings.php:228
+#: views/settings/ai-settings.php:299
 msgid "Reset Auto-Generation"
 msgstr ""
 
-#: views/settings/ai-settings.php:232
+#: views/settings/ai-settings.php:303
 msgid "Reset & Re-run Auto-Generation"
 msgstr ""
 
-#: views/settings/ai-settings.php:234
+#: views/settings/ai-settings.php:305
 msgid "Re-runs AI schema generation for every eligible published post that does not yet have an AI-generated schema. This clears the batch completion flag, cancels any scheduled run, and starts a fresh background batch via WP-Cron (about one post every 30 seconds). Posts that already have a saved AI schema are skipped — delete the schema from the post first if you want to regenerate it."
 msgstr ""
 
-#: views/settings/ai-settings.php:237
+#: views/settings/ai-settings.php:308
 msgid "Learn more about AI auto-generation →"
 msgstr ""
 
-#: views/settings/ai-settings.php:261
+#: views/settings/ai-settings.php:332
 msgid "Auto-Generation Progress"
 msgstr ""
 
@@ -6858,6 +7030,34 @@ msgstr ""
 msgid "Comment field placeholder"
 msgstr ""
 
+#: views/settings/review-misc-settings.php:62
+msgid "Review Notices"
+msgstr ""
+
+#: views/settings/review-misc-settings.php:66
+msgid "Review Published Message"
+msgstr ""
+
+#: views/settings/review-misc-settings.php:69
+msgid "Shown after a review is submitted and published immediately. Leave Empty For default Text."
+msgstr ""
+
+#: views/settings/review-misc-settings.php:72
+msgid "Review Awaiting Approval Message"
+msgstr ""
+
+#: views/settings/review-misc-settings.php:75
+msgid "Shown after a review is submitted and held for moderation. Leave Empty For default Text."
+msgstr ""
+
+#: views/settings/review-misc-settings.php:78
+msgid "Already Reviewed Message"
+msgstr ""
+
+#: views/settings/review-misc-settings.php:81
+msgid "Shown in place of the review form when multiple reviews are disabled and the user has already reviewed this item. Leave Empty For default Text."
+msgstr ""
+
 #: views/settings/review-settings.php:17
 msgid "Google Captcha v3"
 msgstr ""
@@ -6980,7 +7180,7 @@ msgid "E-Commerce Archive"
 msgstr ""
 
 #: views/settings/schema-corporate_contacts-settings.php:17
-#: views/settings/schema-settings.php:412
+#: views/settings/schema-settings.php:411
 msgid "Contact Type"
 msgstr ""
 
@@ -7049,12 +7249,12 @@ msgid "Hearing Impaired Supported"
 msgstr ""
 
 #: views/settings/schema-corporate_contacts-settings.php:65
-#: views/settings/schema-settings.php:530
+#: views/settings/schema-settings.php:529
 msgid "Area Served"
 msgstr ""
 
 #: views/settings/schema-corporate_contacts-settings.php:72
-#: views/settings/schema-settings.php:417
+#: views/settings/schema-settings.php:416
 msgid "Available Language"
 msgstr ""
 
@@ -7210,276 +7410,276 @@ msgstr ""
 msgid "Fax Number"
 msgstr ""
 
-#: views/settings/schema-settings.php:281
+#: views/settings/schema-settings.php:280
 msgid "Address Region"
 msgstr ""
 
-#: views/settings/schema-settings.php:299
+#: views/settings/schema-settings.php:298
 msgid "Geo Coordinates"
 msgstr ""
 
-#: views/settings/schema-settings.php:340
+#: views/settings/schema-settings.php:339
 msgid "Radius"
 msgstr ""
 
-#: views/settings/schema-settings.php:355
+#: views/settings/schema-settings.php:354
 msgid "Site Others Info"
 msgstr ""
 
-#: views/settings/schema-settings.php:366
+#: views/settings/schema-settings.php:365
 msgid "Opening Hours"
 msgstr ""
 
-#: views/settings/schema-settings.php:367
+#: views/settings/schema-settings.php:366
 msgid "Monday 11:00-14:30&#10;Tuesday 17:00-21:30"
 msgstr ""
 
-#: views/settings/schema-settings.php:368
+#: views/settings/schema-settings.php:367
 msgid "- Days are specified with the day name. Like: Monday, Tuesday</br> - Times are specified using 24:00 time. For example, 3PM is specified as 15:00. <br> - Add Opening Hours by separate line. Like: Monday 10:00-18:00"
 msgstr ""
 
-#: views/settings/schema-settings.php:380
+#: views/settings/schema-settings.php:379
 msgid "Help Center"
 msgstr ""
 
-#: views/settings/schema-settings.php:395
+#: views/settings/schema-settings.php:394
 msgid "Contact Point ( Contact Support )"
 msgstr ""
 
-#: views/settings/schema-settings.php:418
+#: views/settings/schema-settings.php:417
 msgid "Comma Seperated. Example: en-US, bn-BD"
 msgstr ""
 
-#: views/settings/schema-settings.php:421
+#: views/settings/schema-settings.php:420
 msgid "Area Served (Country)"
 msgstr ""
 
-#: views/settings/schema-settings.php:443
+#: views/settings/schema-settings.php:442
 msgid "Accept"
 msgstr ""
 
-#: views/settings/schema-settings.php:447
+#: views/settings/schema-settings.php:446
 msgid "Has Drive-Through Service"
 msgstr ""
 
-#: views/settings/schema-settings.php:449
+#: views/settings/schema-settings.php:448
 msgid "Available"
 msgstr ""
 
-#: views/settings/schema-settings.php:457
+#: views/settings/schema-settings.php:456
 msgid "The earliest someone may check into a lodging establishment. Use 24:00 time, for example 3PM is 15:00:00."
 msgstr ""
 
-#: views/settings/schema-settings.php:465
+#: views/settings/schema-settings.php:464
 msgid "The latest someone may check out of a lodging establishment. Use 24:00 time, for example 11AM is 11:00:00."
 msgstr ""
 
-#: views/settings/schema-settings.php:474
+#: views/settings/schema-settings.php:473
 msgid "Star Rating"
 msgstr ""
 
-#: views/settings/schema-settings.php:475
+#: views/settings/schema-settings.php:474
 msgid "Official rating of the property, 1 to 5. Part of Google Hotel structured data."
 msgstr ""
 
-#: views/settings/schema-settings.php:482
+#: views/settings/schema-settings.php:481
 msgid "Number Of Rooms"
 msgstr ""
 
-#: views/settings/schema-settings.php:486
+#: views/settings/schema-settings.php:485
 msgid "Pets Allowed"
 msgstr ""
 
-#: views/settings/schema-settings.php:488
+#: views/settings/schema-settings.php:487
 msgid "Allowed"
 msgstr ""
 
-#: views/settings/schema-settings.php:494
+#: views/settings/schema-settings.php:493
 msgid "Amenity Features"
 msgstr ""
 
-#: views/settings/schema-settings.php:495
+#: views/settings/schema-settings.php:494
 msgid "Free WiFi&#10;Swimming pool&#10;Airport shuttle"
 msgstr ""
 
-#: views/settings/schema-settings.php:496
+#: views/settings/schema-settings.php:495
 msgid "One amenity per line. Each becomes a LocationFeatureSpecification."
 msgstr ""
 
-#: views/settings/schema-settings.php:504
+#: views/settings/schema-settings.php:503
 msgid "The medical specialties offered, for example Emergency, Cardiovascular, Neurologic."
 msgstr ""
 
-#: views/settings/schema-settings.php:508
+#: views/settings/schema-settings.php:507
 msgid "Business Details"
 msgstr ""
 
-#: views/settings/schema-settings.php:509
+#: views/settings/schema-settings.php:508
 msgid "Entity details Google reads for the Organization knowledge panel."
 msgstr ""
 
-#: views/settings/schema-settings.php:516
+#: views/settings/schema-settings.php:515
 msgid "Founding Date"
 msgstr ""
 
-#: views/settings/schema-settings.php:523
+#: views/settings/schema-settings.php:522
 msgid "Number Of Employees"
 msgstr ""
 
-#: views/settings/schema-settings.php:524
+#: views/settings/schema-settings.php:523
 msgid "Output as a QuantitativeValue."
 msgstr ""
 
-#: views/settings/schema-settings.php:531
+#: views/settings/schema-settings.php:530
 msgid "California&#10;Nevada"
 msgstr ""
 
-#: views/settings/schema-settings.php:532
+#: views/settings/schema-settings.php:531
 msgid "Regions the business serves — one per line."
 msgstr ""
 
-#: views/settings/schema-settings.php:538
+#: views/settings/schema-settings.php:537
 msgid "Awards"
 msgstr ""
 
-#: views/settings/schema-settings.php:539
+#: views/settings/schema-settings.php:538
 msgid "One award per line."
 msgstr ""
 
-#: views/settings/schema-settings.php:544
+#: views/settings/schema-settings.php:543
 msgid "Payment Accepted"
 msgstr ""
 
-#: views/settings/schema-settings.php:545
+#: views/settings/schema-settings.php:544
 msgid "Comma separated. Example: Cash, Credit Card, Invoice."
 msgstr ""
 
-#: views/settings/schema-settings.php:551
+#: views/settings/schema-settings.php:550
 msgid "Currencies Accepted"
 msgstr ""
 
-#: views/settings/schema-settings.php:552
+#: views/settings/schema-settings.php:551
 msgid "Comma separated 3-letter currency codes. Example: USD, EUR."
 msgstr ""
 
-#: views/settings/schema-settings.php:558
+#: views/settings/schema-settings.php:557
 msgid "Map URL"
 msgstr ""
 
-#: views/settings/schema-settings.php:559
+#: views/settings/schema-settings.php:558
 msgid "Link to the business on Google Maps."
 msgstr ""
 
-#: views/settings/schema-settings.php:563
+#: views/settings/schema-settings.php:562
 msgid "Business Identifiers"
 msgstr ""
 
-#: views/settings/schema-settings.php:564
+#: views/settings/schema-settings.php:563
 msgid "Registration numbers that disambiguate the entity. Leave blank if not applicable."
 msgstr ""
 
-#: views/settings/schema-settings.php:571
+#: views/settings/schema-settings.php:570
 msgid "VAT ID"
 msgstr ""
 
-#: views/settings/schema-settings.php:577
+#: views/settings/schema-settings.php:576
 msgid "Tax ID"
 msgstr ""
 
-#: views/settings/schema-settings.php:583
+#: views/settings/schema-settings.php:582
 msgid "DUNS"
 msgstr ""
 
-#: views/settings/schema-settings.php:584
+#: views/settings/schema-settings.php:583
 msgid "Dun & Bradstreet DUNS number."
 msgstr ""
 
-#: views/settings/schema-settings.php:590
+#: views/settings/schema-settings.php:589
 msgid "LEI Code"
 msgstr ""
 
-#: views/settings/schema-settings.php:591
+#: views/settings/schema-settings.php:590
 msgid "Legal Entity Identifier (ISO 17442)."
 msgstr ""
 
-#: views/settings/schema-settings.php:595
+#: views/settings/schema-settings.php:594
 msgid "Publisher Policies"
 msgstr ""
 
-#: views/settings/schema-settings.php:596
+#: views/settings/schema-settings.php:595
 msgid "Google News reads these policy pages from a NewsMediaOrganization."
 msgstr ""
 
-#: views/settings/schema-settings.php:603
+#: views/settings/schema-settings.php:602
 msgid "Ethics Policy URL"
 msgstr ""
 
-#: views/settings/schema-settings.php:609
+#: views/settings/schema-settings.php:608
 msgid "Corrections Policy URL"
 msgstr ""
 
-#: views/settings/schema-settings.php:615
+#: views/settings/schema-settings.php:614
 msgid "Diversity Policy URL"
 msgstr ""
 
-#: views/settings/schema-settings.php:621
+#: views/settings/schema-settings.php:620
 msgid "Fact-Checking Policy URL"
 msgstr ""
 
-#: views/settings/schema-settings.php:627
+#: views/settings/schema-settings.php:626
 msgid "Ownership & Funding Info URL"
 msgstr ""
 
-#: views/settings/schema-settings.php:633
+#: views/settings/schema-settings.php:632
 msgid "Masthead URL"
 msgstr ""
 
-#: views/settings/schema-settings.php:637
+#: views/settings/schema-settings.php:636
 msgid "Offer Catalog"
 msgstr ""
 
-#: views/settings/schema-settings.php:638
+#: views/settings/schema-settings.php:637
 msgid "List the services this business offers. Outputs an OfferCatalog of Service items."
 msgstr ""
 
-#: views/settings/schema-settings.php:653
+#: views/settings/schema-settings.php:652
 msgid "Catalog Name"
 msgstr ""
 
-#: views/settings/schema-settings.php:655
+#: views/settings/schema-settings.php:654
 msgid "A title for the catalog, for example \"Services\", \"Treatments\", or \"Menu\". Defaults to \"Services\"."
 msgstr ""
 
-#: views/settings/schema-settings.php:683
+#: views/settings/schema-settings.php:682
 msgid "Service Name"
 msgstr ""
 
-#: views/settings/schema-settings.php:684
+#: views/settings/schema-settings.php:683
 msgid "e.g. Cardiology Consultation"
 msgstr ""
 
-#: views/settings/schema-settings.php:689
+#: views/settings/schema-settings.php:688
 msgid "Page"
 msgstr ""
 
-#: views/settings/schema-settings.php:693
+#: views/settings/schema-settings.php:692
 msgid "About Page"
 msgstr ""
 
-#: views/settings/schema-settings.php:694
-#: views/settings/schema-settings.php:701
+#: views/settings/schema-settings.php:693
+#: views/settings/schema-settings.php:700
 msgid "Select a page on your site where you want to show the LocalBusiness meta data."
 msgstr ""
 
-#: views/settings/schema-settings.php:697
+#: views/settings/schema-settings.php:696
 msgid "Select About Page"
 msgstr ""
 
-#: views/settings/schema-settings.php:700
+#: views/settings/schema-settings.php:699
 msgid "Contact Page"
 msgstr ""
 
-#: views/settings/schema-settings.php:704
+#: views/settings/schema-settings.php:703
 msgid "Select Contact Page"
 msgstr ""
 
@@ -7490,10 +7690,6 @@ msgstr ""
 #: views/settings/schema-social_profiles-settings.php:19
 #: views/settings/schema-social_profiles-settings.php:25
 msgid "Social URL"
-msgstr ""
-
-#: views/settings/schema-sub_organization-settings.php:13
-msgid "Provide your sub organization information to a Google Knowledge panel"
 msgstr ""
 
 #: views/settings/schema-tpp-settings.php:13

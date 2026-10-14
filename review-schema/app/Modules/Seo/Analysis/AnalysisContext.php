@@ -211,6 +211,11 @@ class AnalysisContext {
 	 * built with Elementor, or the renderer is unavailable — callers then fall
 	 * back to post_content.
 	 *
+	 * The render is wrapped in an output buffer: Elementor's renderer RETURNS
+	 * its markup but does not contain every side effect of producing it, and
+	 * this method is reached from JSON endpoints where stray output corrupts
+	 * the response. See the inline note on the buffer below.
+	 *
 	 * @return string|null
 	 */
 	private function elementor_content() {
@@ -236,9 +241,47 @@ class AnalysisContext {
 		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Temporary; restored in finally.
 		$GLOBALS['post'] = null;
 
+		// Contain Elementor's incidental direct output.
+		//
+		// get_builder_content_for_display() RETURNS its markup, but producing
+		// that markup also prints. Elementor\Frontend::get_builder_content()
+		// calls `$css_file->enqueue()` three lines BEFORE opening its own
+		// ob_start(), and Core\Files\CSS\Base::enqueue() falls back to
+		// `printf( '<style id="elementor-post-{ID}">…</style>' )` whenever its
+		// inline dependency ('elementor-frontend') is not registered — which is
+		// the case on every admin-ajax.php and REST request, because that handle
+		// is only registered on wp_enqueue_scripts.
+		//
+		// The echoed CSS therefore lands on the raw output stream, outside the
+		// returned value. On an HTML page load it is invisible; on the JSON
+		// endpoints that reach this code (the Schema Report metabox via
+		// admin-ajax, and rtrs-ai/v1/report via REST) it prefixes the body and
+		// the client's JSON.parse() fails with HTTP 200 still reported.
+		//
+		// Buffering here rather than at the response layer keeps the guarantee
+		// at the single point that provokes the output: every analyzer channel
+		// (SEO/AEO/GEO) and every surface routes through this method. The
+		// buffer is discarded, never parsed — the analyzed content is the
+		// RETURN value, which is unaffected.
+		//
+		// Nothing legitimate is lost: anything printed here was never part of
+		// the markup we asked for.
+		$buffer_level = ob_get_level();
+		ob_start();
+
 		try {
 			$html = \Elementor\Plugin::$instance->frontend->get_builder_content_for_display( $this->post_id, false );
 		} finally {
+			// Unwind only the buffers opened above, so a renderer that leaves
+			// one of its own open cannot make us swallow WordPress's output
+			// later in the request — and an ob_end_clean() refusal (a buffer
+			// flagged non-deletable) breaks the loop instead of spinning.
+			while ( ob_get_level() > $buffer_level ) {
+				if ( ! ob_end_clean() ) {
+					break;
+				}
+			}
+
 			// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restoring the original global.
 			$GLOBALS['post'] = $previous_post;
 		}

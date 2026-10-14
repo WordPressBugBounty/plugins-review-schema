@@ -280,41 +280,11 @@ class ShortcodesInit {
 		?>
 		<div class="rtrs-review-wrap reviews_tab <?php echo esc_attr( $parent_class ); ?> rtrs-review-post-type-<?php echo esc_attr( $get_post_type ); ?> rtrs-review-sc-<?php echo esc_attr( $p_meta['sc_id'] ); ?>" id="comments">
 			<?php
-			if ( is_user_logged_in() ) {
-				global $current_user;
-				$is_commented = get_comments(
-					[
-						'user_id'    => $current_user->ID,
-						'post_id'    => get_the_ID(),
-						// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Necessary meta query for plugin feature.
-						'meta_query' => [
-							[
-								'key'     => 'rating',
-								'value'   => [ 1, 5 ],
-								'compare' => 'BETWEEN',
-							],
-						],
-					]
-				);
-
-				$multiple_review = rtrs()->get_options( 'rtrs_review_settings', [ 'multiple_review', 'no' ] );
-
-				if ( $is_commented && $multiple_review == 'no' ) {
-					echo '<div class="rtrs-multiple-comment">';
-					ReviewFns::the_comment_form();
-					echo '</div>';
-				} else {
-					ReviewFns::the_comment_form();
-				}
-			} else {
-				ReviewFns::the_comment_form();
-			}
+			// Form visibility, the already-submitted notice and the form itself all
+			// live in ReviewFns so this shortcode, the native comments template and
+			// the Elementor Review Form widget cannot drift apart.
+			ReviewFns::render_review_form_area( $p_meta );
 			?>
-			<script>
-				jQuery( document ).ready(function($) {
-					$('#comment_form').removeAttr('novalidate');
-				});
-			</script>
 		</div>
 		<?php
 		return ob_get_clean();

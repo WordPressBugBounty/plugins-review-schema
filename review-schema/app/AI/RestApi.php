@@ -16,6 +16,37 @@ class RestApi {
 
 	const REST_NAMESPACE = 'rtrs-ai/v1';
 
+	/**
+	 * Default maximum size (bytes, JSON-encoded) of a saved schema payload.
+	 * Filterable via `rtrs_ai_schema_max_bytes`.
+	 *
+	 * @var int
+	 */
+	const SCHEMA_MAX_BYTES = 524288;
+
+	/**
+	 * Default maximum number of schema nodes in one save.
+	 * Filterable via `rtrs_ai_schema_max_nodes`.
+	 *
+	 * @var int
+	 */
+	const SCHEMA_MAX_NODES = 100;
+
+	/**
+	 * Maximum nesting depth of a saved schema payload.
+	 *
+	 * @var int
+	 */
+	const SCHEMA_MAX_DEPTH = 32;
+
+	/**
+	 * Transient prefix for the fingerprint of the last generated schema
+	 * (per post + user). The free /save route only stores that exact schema.
+	 *
+	 * @var string
+	 */
+	const GENERATED_TRANSIENT = 'rtrs_ai_gen_';
+
 	public function register_hooks() {
 		add_action( 'rest_api_init', [ $this, 'register_routes' ] );
 	}
@@ -210,6 +241,13 @@ class RestApi {
 	public function handle_generate( $request ) {
 		$post_id     = $request->get_param( 'post_id' );
 		$force_types = $request->get_param( 'force_types' );
+
+		// AI actions on Elementor-built posts belong in the Elementor editor
+		// (workflow guard; runs after the route's permission callback).
+		$elementor_guard = AIInit::elementorEditorGuard( $request, $post_id );
+		if ( is_wp_error( $elementor_guard ) ) {
+			return $elementor_guard;
+		}
 		$extractor   = new ContentExtractor();
 
 		// Sanitize and filter force_types.
@@ -381,6 +419,9 @@ class RestApi {
 
 		$evaluation = apply_filters( 'rtrs_ai_schema_evaluation', self::get_dummy_evaluation(), $full_graph );
 
+		// The free /save route only stores exactly this generated schema.
+		self::remember_generated_schemas( $post_id, $schemas );
+
 		return rest_ensure_response(
 			[
 				'success'        => true,
@@ -393,13 +434,199 @@ class RestApi {
 		);
 	}
 
+	/**
+	 * Remember the fingerprint of the schema just generated for a post.
+	 *
+	 * Stored per post and user for an hour; a new generation replaces it.
+	 *
+	 * @since 3.1.2
+	 *
+	 * @param int   $post_id Post ID.
+	 * @param array $schemas Generated content schemas (as returned to the client).
+	 * @return void
+	 */
+	public static function remember_generated_schemas( $post_id, $schemas ) {
+		set_transient( self::generated_transient_key( $post_id ), self::schema_fingerprint( $schemas ), HOUR_IN_SECONDS );
+	}
+
+	/**
+	 * Whether a save payload is exactly the schema last generated for this post and user.
+	 *
+	 * @since 3.1.2
+	 *
+	 * @param int   $post_id Post ID.
+	 * @param array $schemas Normalized save payload.
+	 * @return bool
+	 */
+	public static function is_generated_payload( $post_id, $schemas ) {
+		$expected = get_transient( self::generated_transient_key( $post_id ) );
+
+		return is_string( $expected ) && '' !== $expected && hash_equals( $expected, self::schema_fingerprint( $schemas ) );
+	}
+
+	/**
+	 * Transient key for a post's generated-schema fingerprint (per user).
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string
+	 */
+	private static function generated_transient_key( $post_id ) {
+		return self::GENERATED_TRANSIENT . absint( $post_id ) . '_' . get_current_user_id();
+	}
+
+	/**
+	 * Keyed fingerprint of a schema list, independent of JSON number formatting.
+	 *
+	 * The client receives the schema as JSON and sends it back; an integral
+	 * float and the equal integer (4.0 vs 4, a JSON round-trip artefact)
+	 * fingerprint identically, while any edited value or type does not.
+	 *
+	 * @param mixed $schemas Schema list.
+	 * @return string
+	 */
+	private static function schema_fingerprint( $schemas ) {
+		$canonical = (string) wp_json_encode( self::canonicalize( AIInit::normalizeSchemaData( $schemas ) ) );
+
+		return hash_hmac( 'sha256', $canonical, wp_salt( 'auth' ) );
+	}
+
+	/**
+	 * Recursively tag scalars with their type for fingerprinting.
+	 *
+	 * @param mixed $value Value.
+	 * @return mixed
+	 */
+	private static function canonicalize( $value ) {
+		if ( is_array( $value ) ) {
+			$out = [];
+			foreach ( $value as $key => $item ) {
+				$out[ (string) $key ] = self::canonicalize( $item );
+			}
+			return $out;
+		}
+
+		if ( is_int( $value ) || ( is_float( $value ) && floor( $value ) === $value && abs( $value ) < PHP_INT_MAX ) ) {
+			return 'i:' . (int) $value;
+		}
+		if ( is_float( $value ) ) {
+			return 'f:' . $value;
+		}
+		if ( is_bool( $value ) ) {
+			return $value ? 'b:1' : 'b:0';
+		}
+		if ( is_string( $value ) ) {
+			return 's:' . $value;
+		}
+
+		return 'n:';
+	}
+
+	/**
+	 * Validate the structure and size of a schema save payload.
+	 *
+	 * Every top-level entry must be a schema object with a non-empty `@type`
+	 * (a string, or a list of non-empty strings); the payload must stay within
+	 * the size, node-count and nesting limits so a malformed or oversized body
+	 * can never be stored and printed on the frontend.
+	 *
+	 * @since 3.1.2
+	 *
+	 * @param array $schemas Normalized schema list (AIInit::normalizeSchemaData()).
+	 * @return \WP_Error|null WP_Error when invalid, null when valid.
+	 */
+	public static function validate_schema_payload( $schemas ) {
+		if ( ! is_array( $schemas ) || array_values( $schemas ) !== $schemas ) {
+			return new \WP_Error( 'invalid_schema', __( 'Schema data must be a list of schema objects.', 'review-schema' ), [ 'status' => 400 ] );
+		}
+
+		$max_nodes = (int) apply_filters( 'rtrs_ai_schema_max_nodes', self::SCHEMA_MAX_NODES );
+		if ( $max_nodes > 0 && count( $schemas ) > $max_nodes ) {
+			return new \WP_Error(
+				'schema_too_large',
+				/* translators: %d: maximum number of schema items. */
+				sprintf( __( 'Too many schema items. The maximum is %d.', 'review-schema' ), $max_nodes ),
+				[ 'status' => 413 ]
+			);
+		}
+
+		$encoded = wp_json_encode( $schemas, 0, self::SCHEMA_MAX_DEPTH );
+		if ( false === $encoded ) {
+			return new \WP_Error( 'invalid_schema', __( 'Schema data is nested too deeply or cannot be encoded.', 'review-schema' ), [ 'status' => 400 ] );
+		}
+
+		$max_bytes = (int) apply_filters( 'rtrs_ai_schema_max_bytes', self::SCHEMA_MAX_BYTES );
+		if ( $max_bytes > 0 && strlen( $encoded ) > $max_bytes ) {
+			return new \WP_Error(
+				'schema_too_large',
+				/* translators: %s: maximum size, e.g. "512 KB". */
+				sprintf( __( 'Schema data is too large. The maximum is %s.', 'review-schema' ), size_format( $max_bytes ) ),
+				[ 'status' => 413 ]
+			);
+		}
+
+		foreach ( $schemas as $index => $node ) {
+			$type     = is_array( $node ) ? ( $node['@type'] ?? null ) : null;
+			$valid    = is_string( $type ) && '' !== trim( $type );
+			$is_list  = is_array( $type ) && ! empty( $type ) && array_values( $type ) === $type;
+			$valid    = $valid || ( $is_list && count( array_filter( $type, function ( $t ) { return is_string( $t ) && '' !== trim( $t ); } ) ) === count( $type ) );
+
+			// @id, when present, must be a string (it is used as a node reference).
+			if ( $valid && is_array( $node ) && array_key_exists( '@id', $node ) && ! is_string( $node['@id'] ) ) {
+				$valid = false;
+			}
+
+			if ( ! $valid ) {
+				return new \WP_Error(
+					'invalid_schema',
+					/* translators: %d: 1-based position of the invalid schema item. */
+					sprintf( __( 'Schema item %d is not a valid schema object (missing or invalid @type).', 'review-schema' ), (int) $index + 1 ),
+					[ 'status' => 400 ]
+				);
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Save the schema just generated by /generate (Free save-after-generate).
+	 *
+	 * Free only stores the exact schema this user was served by /generate for
+	 * this post. Saving manually edited schema is not handled here; the Pro
+	 * add-on provides that through its own REST route.
+	 *
+	 * @param \WP_REST_Request $request REST request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
 	public function handle_save( $request ) {
 		$post_id = $request->get_param( 'post_id' );
 		$body    = $request->get_json_params();
-		$is_edit = ! empty( $body['is_edit'] );
+		$schemas = AIInit::normalizeSchemaData( $body['schemas'] ?? [] );
 
-		// Edit-save is a Pro feature.
-		if ( $is_edit && ! function_exists( 'rtrsp' ) ) {
+		if ( empty( $schemas ) ) {
+			return new \WP_Error( 'no_schema', __( 'No schema data provided.', 'review-schema' ), [ 'status' => 400 ] );
+		}
+
+		$invalid = self::validate_schema_payload( $schemas );
+		if ( is_wp_error( $invalid ) ) {
+			return $invalid;
+		}
+
+		if ( ! empty( $body['is_edit'] ) || ! self::is_generated_payload( $post_id, $schemas ) ) {
+			// An installed Pro older than the paired version has no edited-schema
+			// route yet: ask for a Pro update instead of a Pro purchase.
+			if ( \Rtrs\Controllers\Admin\ProCompatibilityNotice::is_pro_outdated() ) {
+				return new \WP_Error(
+					'pro_update_required',
+					sprintf(
+						/* translators: %s: minimum SchemaEngine AI Pro version */
+						__( 'Saving edited schema requires SchemaEngine AI Pro %s or later. Please update the Pro plugin.', 'review-schema' ),
+						\Rtrs\Controllers\Admin\ProCompatibilityNotice::MIN_PRO_VERSION
+					),
+					[ 'status' => 403 ]
+				);
+			}
+
 			return new \WP_Error(
 				'pro_required',
 				__( 'Editing schema requires the Pro version.', 'review-schema' ),
@@ -407,14 +634,30 @@ class RestApi {
 			);
 		}
 
-		$schemas      = AIInit::normalizeSchemaData( $body['schemas'] ?? [] );
-		$schema_type  = $body['schema_type'] ?? '';
-		$schema_types = $body['schema_types'] ?? [];
-		$confidence   = $body['confidence'] ?? 0;
+		return rest_ensure_response(
+			self::persist_content_schemas( $post_id, $schemas, $body['schema_type'] ?? '', $body['schema_types'] ?? [], $body['confidence'] ?? 0 )
+		);
+	}
 
-		if ( empty( $schemas ) ) {
-			return new \WP_Error( 'no_schema', __( 'No schema data provided.', 'review-schema' ), [ 'status' => 400 ] );
-		}
+	/**
+	 * Persist a schema list as the post's AI schema.
+	 *
+	 * Shared by Free's save-after-generate and the Pro edited-schema route.
+	 * Callers MUST authorize (edit_post) and run validate_schema_payload()
+	 * first. Strips site-level nodes, moves FAQPage into the FAQ storage,
+	 * stores type/confidence and returns the panel response data.
+	 *
+	 * @since 3.1.2
+	 *
+	 * @param int          $post_id      Post ID.
+	 * @param array        $schemas      Normalized, validated schema list.
+	 * @param string       $schema_type  Primary schema type.
+	 * @param array|string $schema_types All schema types.
+	 * @param int|string   $confidence   Classification confidence.
+	 * @return array Response data.
+	 */
+	public static function persist_content_schemas( $post_id, array $schemas, $schema_type = '', $schema_types = [], $confidence = 0 ) {
+		$post_id = absint( $post_id );
 
 		// Filter out global node types before saving (safety net).
 		$always_global = [ 'WebPage', 'WebSite', 'BreadcrumbList', 'Organization', 'Person' ];
@@ -424,12 +667,14 @@ class RestApi {
 			array_filter(
 				$schemas,
 				function ( $s ) use ( $always_global, $entity_id ) {
-					if ( in_array( $s['@type'] ?? '', $always_global, true ) ) {
+					// @type may be a string or a list (both pass validation).
+					if ( array_intersect( (array) ( $s['@type'] ?? [] ), $always_global ) ) {
 						return false;
 					}
 
-					// Filter entity nodes by @id pattern (#organization / #person).
-					if ( ! empty( $s['@id'] ) && preg_match( '/#(organization|person)$/i', $s['@id'] ) ) {
+					// Filter the site entity node (its real @id, e.g. #localbusiness)
+					// and legacy #organization / #person nodes.
+					if ( ! empty( $s['@id'] ) && is_string( $s['@id'] ) && ( $entity_id === $s['@id'] || preg_match( '/#(organization|person)$/i', $s['@id'] ) ) ) {
 						return false;
 					}
 
@@ -471,19 +716,19 @@ class RestApi {
 				$faq_pairs = [];
 				$entities  = isset( $faq_main_entity['@type'] ) ? [ $faq_main_entity ] : $faq_main_entity;
 				foreach ( $entities as $entity ) {
-					if ( ( $entity['@type'] ?? '' ) === 'Question'
-						&& ! empty( $entity['name'] )
-						&& ! empty( $entity['acceptedAnswer']['text'] )
+					if ( is_array( $entity ) && ( $entity['@type'] ?? '' ) === 'Question'
+						&& ! empty( $entity['name'] ) && is_scalar( $entity['name'] )
+						&& ! empty( $entity['acceptedAnswer']['text'] ) && is_scalar( $entity['acceptedAnswer']['text'] )
 					) {
 						$faq_pairs[] = [
-							'question' => $entity['name'],
-							'answer'   => $entity['acceptedAnswer']['text'],
+							'question' => sanitize_text_field( (string) $entity['name'] ),
+							'answer'   => wp_kses_post( (string) $entity['acceptedAnswer']['text'] ),
 						];
 					}
 				}
 				ElementorFaq::append_faq_widget( $post_id, $faq_pairs );
 			} else {
-				$this->save_faq_main_entity_to_meta( $post_id, $faq_main_entity );
+				( new self() )->save_faq_main_entity_to_meta( $post_id, $faq_main_entity );
 			}
 		}
 
@@ -513,17 +758,15 @@ class RestApi {
 		// Return the saved schema type so the panel can update the dropdown.
 		$saved_type = get_post_meta( $post_id, AIInit::TYPE_META_KEY, true );
 
-		return rest_ensure_response(
-			[
-				'success'     => true,
-				'schemas'     => $content_schemas,
-				'faq_data'    => $faq_main_entity,
-				'full_graph'  => $full_graph,
-				'validation'  => $validation,
-				'evaluation'  => $evaluation,
-				'schema_type' => $saved_type,
-			]
-		);
+		return [
+			'success'     => true,
+			'schemas'     => $content_schemas,
+			'faq_data'    => $faq_main_entity,
+			'full_graph'  => $full_graph,
+			'validation'  => $validation,
+			'evaluation'  => $evaluation,
+			'schema_type' => $saved_type,
+		];
 	}
 
 	/**
@@ -630,6 +873,13 @@ class RestApi {
 	public function handle_generate_faq( $request ) {
 		$post_id   = $request->get_param( 'post_id' );
 		$faq_count = $request->get_param( 'faq_count' );
+
+		// AI actions on Elementor-built posts belong in the Elementor editor
+		// (workflow guard; runs after the route's permission callback).
+		$elementor_guard = AIInit::elementorEditorGuard( $request, $post_id );
+		if ( is_wp_error( $elementor_guard ) ) {
+			return $elementor_guard;
+		}
 
 		$extractor    = new ContentExtractor();
 		$full_payload = $extractor->extract( $post_id );

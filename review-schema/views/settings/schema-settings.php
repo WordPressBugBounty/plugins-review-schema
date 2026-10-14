@@ -261,7 +261,6 @@ $rtrs_options = [
 	],
 	'addresses'               => [
 		'type'   => 'group',
-		'is_pro' => true,
 		'title'  => esc_html__( 'Address', 'review-schema' ),
 		'fields' => [
 			'streetAddress'   => [

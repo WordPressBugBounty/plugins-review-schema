@@ -179,7 +179,8 @@ class ReviewAjax {
 	 * @return mixed
 	 */
 	public function paginate_comments_links( $cur_page, $max_page, $args = [] ) {
-		if ( get_option( 'comments_per_page' ) > $max_page ) {
+		// $max_page is a number of PAGES (see get_review_page_count()).
+		if ( (int) $max_page <= 1 ) {
 			return '';
 		}
 
@@ -212,11 +213,34 @@ class ReviewAjax {
 	}
 
 	/**
-	 * Get reviews by meta.
+	 * Number of review pages for the current sort/rating filter, using the
+	 * same per-page setting get_reviews() uses.
+	 *
+	 * @since 3.1.2
+	 *
+	 * @param string $sort_by   Sort key.
+	 * @param string $filter_by Rating filter.
+	 * @return int At least 1.
+	 */
+	public function get_review_page_count( $sort_by, $filter_by ) {
+		$per_page = (int) get_option( 'comments_per_page' );
+
+		// get_reviews() shows every review on one page when per-page is unset.
+		if ( $per_page < 1 ) {
+			return 1;
+		}
+
+		return max( 1, (int) ceil( (int) $this->get_total_reviews( $sort_by, $filter_by ) / $per_page ) );
+	}
+
+	/**
+	 * Count approved reviews matching the sort/rating filter.
 	 *
 	 * @since 1.0.0
 	 *
-	 * @return mixed
+	 * @param string $sort_by   Sort key.
+	 * @param string $filter_by Rating filter.
+	 * @return int
 	 */
 	public function get_total_reviews( $sort_by, $filter_by ) {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -237,6 +261,9 @@ class ReviewAjax {
 			// awaiting moderation on any post. Mirrors the visibility boundary
 			// get_reviews() already applies to review content.
 			'status'  => 'approve',
+			// Reviews only — the listing (get_reviews()) never shows ordinary
+			// comments, so the page count must not include them either.
+			'type'    => 'review',
 			'count'   => true,
 		];
 
@@ -324,7 +351,7 @@ class ReviewAjax {
 		$filter_by = isset( $_REQUEST['filter_by'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['filter_by'] ) ) : '';
 		$cur_page  = isset( $_REQUEST['current_page'] ) ? absint( $_REQUEST['current_page'] ) : 1;
 		// $max_page = isset( $_REQUEST['max_page'] ) ? absint( $_REQUEST['max_page'] ) : 3;
-		$max_page = $this->get_total_reviews( $sort_by, $filter_by );
+		$max_page = $this->get_review_page_count( $sort_by, $filter_by );
 
 		ob_start();
 		$this->get_reviews( $sort_by, $filter_by );
@@ -359,11 +386,10 @@ class ReviewAjax {
 		$sort_by   = isset( $_REQUEST['sort_by'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['sort_by'] ) ) : '';
 		$filter_by = isset( $_REQUEST['filter_by'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['filter_by'] ) ) : '';
 		$cur_page  = isset( $_REQUEST['current_page'] ) ? absint( $_REQUEST['current_page'] ) : 1;
-		if ( $sort_by ) {
-			$max_page = $this->get_total_reviews( $sort_by, $filter_by );
-		} else {
-			$max_page = isset( $_REQUEST['max_page'] ) ? absint( $_REQUEST['max_page'] ) : 1;
-		}
+		// Always compute the page count server-side. This handler is reachable
+		// anonymously; a client-supplied max_page would let a caller make
+		// paginate_links() loop an arbitrary number of times.
+		$max_page = $this->get_review_page_count( $sort_by, $filter_by );
 
 		ob_start();
 		$this->get_reviews( $sort_by, $filter_by );
@@ -1136,16 +1162,36 @@ class ReviewAjax {
 		if ( ! wp_verify_nonce( Functions::get_nonce(), rtrs()->getNonceId() ) ) {
 			wp_send_json_error( [ 'message' => 'Not allowed' ], 403 );
 		}
-		$video_url = isset( $_REQUEST['video_url'] ) ? esc_url_raw( wp_unslash( $_REQUEST['video_url'] ) ) : null;
+		// Resolve the URL server-side from an attachment ID rather than echoing
+		// back whatever URL the caller supplied. This handler is registered for
+		// `wp_ajax_nopriv_` too, so an anonymous caller could otherwise have it
+		// reflect an arbitrary off-site or internal-host URL into a <video src>.
+		// Deriving it here also keeps CDN/offload filters on wp_get_attachment_url()
+		// working, which a literal uploads-path comparison would have broken.
+		$attachment_id = isset( $_REQUEST['attachment_id'] ) ? absint( wp_unslash( $_REQUEST['attachment_id'] ) ) : 0;
+		$video_url     = '';
+		if ( $attachment_id && ReviewFns::isReviewUpload( $attachment_id ) ) {
+			$video_url = (string) wp_get_attachment_url( $attachment_id );
+		}
+
+		if ( '' === $video_url ) {
+			wp_send_json_error( [ 'message' => __( 'Video not found.', 'review-schema' ) ], 404 );
+		}
+
 		ob_start();
 
 		do_action( 'rtrs_before_self_hosted_popup' );
 
-		echo '<div class="rtrs-modal">';
-		echo '<div class="rtrs-review-form rtrs-review-popup">';
+		// Media lightbox, not the review-form card: `rtrs-modal--media` opts this
+		// shell into the dark, media-sized styling and into backdrop-click close,
+		// neither of which may apply to the review edit form that shares
+		// `.rtrs-modal`. `muted` is required for `autoplay` to be honoured —
+		// browsers block sound-on autoplay, so without it the video just sat
+		// there paused.
+		echo '<div class="rtrs-modal rtrs-modal--media" role="dialog" aria-modal="true" aria-label="' . esc_attr__( 'Review video', 'review-schema' ) . '">';
+		echo '<div class="rtrs-media-lightbox">';
 		echo '<button type="button" class="rtrs-modal-close" aria-label="' . esc_attr__( 'Close', 'review-schema' ) . '">&times;</button>';
-		echo '<div class="rtrs-self-video"><video src="' . esc_url( $video_url ) . '"  autoplay controls /></div>';
-
+		echo '<div class="rtrs-self-video"><video src="' . esc_url( $video_url ) . '" autoplay muted playsinline controls></video></div>';
 		echo '</div>';
 		echo '</div>'; // modal
 		do_action( 'rtrs_after_self_hosted_popup' );

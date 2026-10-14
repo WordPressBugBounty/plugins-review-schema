@@ -15,6 +15,8 @@ use Rtrs\Modules\Schema\Ajax\Migration;
 use Rtrs\Modules\Schema\Ajax\SchemaPreviewAjax;
 use Rtrs\Modules\Schema\Ajax\SchemaReportAjax;
 use Rtrs\Modules\Schema\Hooks\AggregateRatingInjector;
+use Rtrs\Modules\Schema\Hooks\DateModifiedSync;
+use Rtrs\Modules\Schema\Hooks\DiviFaq;
 use Rtrs\Modules\Schema\Hooks\DuplicateEntityFilter;
 use Rtrs\Modules\Schema\Hooks\ElementorFaq;
 use Rtrs\Modules\Schema\Hooks\GutenbergFaq;
@@ -61,10 +63,12 @@ class SchemaInit {
 		AggregateRatingInjector::getInstance();
 		ElementorFaq::getInstance();
 		GutenbergFaq::getInstance();
+		DiviFaq::getInstance();
 		FaqPageSchema::getInstance();
 		MediaSchemaLinker::getInstance();
 		DuplicateEntityFilter::getInstance();
 		NullValueStripper::getInstance();
+		DateModifiedSync::getInstance();
 		FaqPageFrontend::getInstance();
 		Migration::getInstance();
 		// SeoInit / AeoInit / GeoInit are booted from ModulesInit instead: they are

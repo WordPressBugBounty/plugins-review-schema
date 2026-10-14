@@ -1026,16 +1026,11 @@ class Schema {
 		}
 		if ( ! empty( $metaData['addresses'] ) ) {
 			$addresses = [];
-			$address_i = 1;
 			foreach ( $metaData['addresses'] as $key => $address ) {
 				if ( ! empty( $address['addressLocality'] ) || ! empty( $address['addressRegion'] )
 					 || ! empty( $address['postalCode'] )
 					 || ! empty( $address['streetAddress'] )
 				) {
-					if ( ! function_exists( 'rtrsp' ) && $address_i > 1 ) {
-						break;
-					}
-
 					$addresses[] = [
 						'@type'           => 'PostalAddress',
 						'@id'             => $person['@id'] . '-address-' . $key,
@@ -1045,7 +1040,6 @@ class Schema {
 						'streetAddress'   => $helper->sanitizeOutPut( $address['streetAddress'] ?? '' ),
 						'addressCountry'  => $helper->sanitizeOutPut( $address['addressCountry'] ?? '' ),
 					];
-					$address_i++;
 				}
 			}
 			if ( ! empty( $addresses ) ) {
@@ -1138,16 +1132,11 @@ class Schema {
 		}
 		if ( ! empty( $metaData['addresses'] ) ) {
 			$addresses = [];
-			$address_i = 1;
 			foreach ( $metaData['addresses'] as $key => $address ) {
 				if ( ! empty( $address['addressLocality'] ) || ! empty( $address['addressRegion'] )
 					 || ! empty( $address['postalCode'] )
 					 || ! empty( $address['streetAddress'] )
 				) {
-					if ( ! function_exists( 'rtrsp' ) && $address_i > 1 ) {
-						break;
-					}
-
 					$addresses[] = [
 						'@type'           => 'PostalAddress',
 						'@id'             => $local_business['@id'] . '-address-' . $key,
@@ -1157,7 +1146,6 @@ class Schema {
 						'streetAddress'   => $helper->sanitizeOutPut( $address['streetAddress'] ?? '' ),
 						'addressCountry'  => $helper->sanitizeOutPut( $address['addressCountry'] ?? '' ),
 					];
-					$address_i++;
 				}
 			}
 			if ( ! empty( $addresses ) && is_array( $addresses ) ) {
@@ -1168,25 +1156,6 @@ class Schema {
 				}
 			}
 		}
-		$metaDataSubOrg = get_option( 'rtrs_schema_sub_organization_settings' );
-		if ( function_exists( 'rtrsp' ) && ! empty( $metaDataSubOrg['sub_organization'] ) ) {
-			$sub_organization = [];
-			foreach ( $metaDataSubOrg['sub_organization'] as $index => $sub_org ) {
-				if ( ! empty( $sub_org['name'] ) || ! empty( $sub_org['url'] ) ) {
-					$sub_organization[] = [
-						'@type' => 'Organization',
-						'@id'   => $local_business['@id'] . '-suborg-' . $index,
-						'name'  => $helper->sanitizeOutPut( $sub_org['name'] ?? '' ),
-						'url'   => $helper->sanitizeOutPut( $sub_org['url'] ?? '' ),
-					];
-				}
-			}
-
-			if ( $sub_organization ) {
-				$local_business['subOrganization'] = $sub_organization;
-			}
-		}
-
 		if ( Functions::isLocalBusinessType( $category ) && ( ! empty( $metaData['latitude'] ) || ! empty( $metaData['longitude'] ) ) ) {
 			$local_business['geo'] = [
 				'@type'       => 'GeoCircle',
@@ -2523,16 +2492,11 @@ class Schema {
 		}
 		if ( ! empty( $metaData['addresses'] ) ) {
 			$addresses = [];
-			$address_i = 1;
 			foreach ( $metaData['addresses'] as $address ) {
 				if ( ! empty( $address['addressLocality'] ) || ! empty( $address['addressRegion'] )
 					 || ! empty( $address['postalCode'] )
 					 || ! empty( $address['streetAddress'] )
 				) {
-					if ( ! function_exists( 'rtrsp' ) && $address_i > 1 ) {
-						break;
-					}
-
 					$addresses[] = [
 						'@type'           => 'PostalAddress',
 						'addressLocality' => $helper->sanitizeOutPut( $address['addressLocality'] ),
@@ -2541,7 +2505,6 @@ class Schema {
 						'streetAddress'   => $helper->sanitizeOutPut( $address['streetAddress'] ),
 						'addressCountry'  => $helper->sanitizeOutPut( $address['addressCountry'] ),
 					];
-					$address_i++;
 				}
 			}
 

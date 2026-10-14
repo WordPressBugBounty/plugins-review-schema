@@ -58,6 +58,28 @@ $rtrs_options = [
 		'class'       => 'regular-text',
 		'description' => esc_html__( 'Leave Empty For default Text.', 'review-schema' ),
 	],
+	'notice_section'            => [
+		'title' => esc_html__( 'Review Notices', 'review-schema' ),
+		'type'  => 'title',
+	],
+	'review_submitted_notice'   => [
+		'title'       => esc_html__( 'Review Published Message', 'review-schema' ),
+		'type'        => 'textarea',
+		'class'       => 'regular-text',
+		'description' => esc_html__( 'Shown after a review is submitted and published immediately. Leave Empty For default Text.', 'review-schema' ),
+	],
+	'review_pending_notice'     => [
+		'title'       => esc_html__( 'Review Awaiting Approval Message', 'review-schema' ),
+		'type'        => 'textarea',
+		'class'       => 'regular-text',
+		'description' => esc_html__( 'Shown after a review is submitted and held for moderation. Leave Empty For default Text.', 'review-schema' ),
+	],
+	'already_reviewed_notice'   => [
+		'title'       => esc_html__( 'Already Reviewed Message', 'review-schema' ),
+		'type'        => 'textarea',
+		'class'       => 'regular-text',
+		'description' => esc_html__( 'Shown in place of the review form when multiple reviews are disabled and the user has already reviewed this item. Leave Empty For default Text.', 'review-schema' ),
+	],
 
 ];
 

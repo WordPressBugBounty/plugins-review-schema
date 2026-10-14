@@ -614,7 +614,7 @@ class SchemaValidator {
 	private function is_entity_node( $schema ) {
 		$id = $schema['@id'] ?? '';
 
-		return (bool) preg_match( '/#(organization|person)$/i', $id );
+		return is_string( $id ) && (bool) preg_match( '/#(organization|person)$/i', $id );
 	}
 
 	/**
@@ -627,6 +627,10 @@ class SchemaValidator {
 	 * @return bool
 	 */
 	private function is_url_with_fragment( $id ) {
+		if ( ! is_string( $id ) ) {
+			return false;
+		}
+
 		return (bool) preg_match( '/^https?:\/\/.+#.+$/', $id );
 	}
 
@@ -640,6 +644,10 @@ class SchemaValidator {
 	 * @return bool
 	 */
 	private function is_iso8601( $value ) {
+		if ( ! is_string( $value ) ) {
+			return false;
+		}
+
 		return (bool) preg_match(
 			'/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:?\d{2})?)?$/',
 			$value
@@ -656,6 +664,10 @@ class SchemaValidator {
 	 * @return bool
 	 */
 	private function is_iso8601_duration( $value ) {
+		if ( ! is_string( $value ) ) {
+			return false;
+		}
+
 		return (bool) preg_match( '/^P(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(\d+H)?(\d+M)?(\d+S)?)?$/', $value );
 	}
 
@@ -669,6 +681,10 @@ class SchemaValidator {
 	 * @return bool
 	 */
 	private function is_schema_org_url( $url ) {
+		if ( ! is_string( $url ) ) {
+			return false;
+		}
+
 		return (bool) preg_match( '/^https?:\/\/schema\.org\//', $url );
 	}
 
