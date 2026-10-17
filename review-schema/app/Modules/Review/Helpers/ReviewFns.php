@@ -1584,7 +1584,10 @@ class ReviewFns {
 	 * template, the `[rtrs-review-form]` shortcode, and the Elementor Review
 	 * Form widget (which renders through the shortcode). It decides, in order:
 	 *
-	 *   1. `review-form-hide` post-type option → render nothing at all.
+	 *   1. `review-form-hide` post-type option → render nothing at all, unless
+	 *      the caller is the `[rtrs-review-form]` shortcode. That option only
+	 *      hides the native form; the shortcode is the documented way to place
+	 *      the form elsewhere while it is enabled.
 	 *   2. Form locked (multiple reviews off + user already reviewed) → render a
 	 *      notice instead of the form. A submission that just happened gets its
 	 *      confirmation; every later visit gets the persistent notice.
@@ -1593,11 +1596,14 @@ class ReviewFns {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param array $p_meta Post-type review configuration from Functions::getMetaByPostType().
+	 * @param array $p_meta           Post-type review configuration from Functions::getMetaByPostType().
+	 * @param bool  $ignore_form_hide Whether to skip the `review-form-hide` rule. Only the
+	 *                                `[rtrs-review-form]` shortcode passes true (and so the
+	 *                                Elementor Review Form widget, which renders through it).
 	 * @return void
 	 */
-	public static function render_review_form_area( $p_meta = [] ) {
-		if ( ! empty( $p_meta['review-form-hide'][0] ) ) {
+	public static function render_review_form_area( $p_meta = [], $ignore_form_hide = false ) {
+		if ( ! $ignore_form_hide && ! empty( $p_meta['review-form-hide'][0] ) ) {
 			return;
 		}
 

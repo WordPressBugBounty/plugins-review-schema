@@ -5,7 +5,7 @@ Tags: schema, rich snippets, review, structured data, seo
 Requires at least: 6.0
 Requires PHP: 7.4
 Tested up to: 7.1
-Stable tag: 3.1.2
+Stable tag: 3.1.3
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -291,6 +291,10 @@ Please report security bugs found in the source code of the undefined plugin thr
 
 
 == Changelog ==
+
+= 3.1.3 (October 17, 2026) =
+* Fixed: The [rtrs-review-form] shortcode and the Elementor Review Form widget showed nothing when "Hide Review Form?" was enabled.
+* Changed: "Hide Review Summary?", "Hide Review List?" and "Hide Review Form?" now only hide the automatic review section. The [rtrs-review-summary], [rtrs-review-list] and [rtrs-review-form] shortcodes always display, while the existing review rules (one review per user, WooCommerce verified buyers) still apply.
 
 = 3.1.2 (October 13, 2026) =
 * Added: Latest AI models — GPT-6 Astra, GPT-6.1 Sol and newer GPT-6/5.x models; Claude Opus, Sonnet and Haiku 5.5 and Fable 5.1; Gemini 3.8 and 3.6 Flash.

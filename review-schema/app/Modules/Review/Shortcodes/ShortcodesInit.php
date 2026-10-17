@@ -282,8 +282,10 @@ class ShortcodesInit {
 			<?php
 			// Form visibility, the already-submitted notice and the form itself all
 			// live in ReviewFns so this shortcode, the native comments template and
-			// the Elementor Review Form widget cannot drift apart.
-			ReviewFns::render_review_form_area( $p_meta );
+			// the Elementor Review Form widget cannot drift apart. `true` skips the
+			// `review-form-hide` rule: that option hides only the native form, and
+			// this shortcode is how the form is displayed while it is enabled.
+			ReviewFns::render_review_form_area( $p_meta, true );
 			?>
 		</div>
 		<?php
