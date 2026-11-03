@@ -146,8 +146,8 @@ $rtrs_parent_class = isset( $rtrs_p_meta['parent_class'] ) ? $rtrs_p_meta['paren
                 </h3>
             <?php } ?>
 			<?php
-			$rtrs_pagination_type = isset( $rtrs_p_meta['pagination_type'] ) ? $rtrs_p_meta['pagination_type'][0] : 'number';
-			if ( $rtrs_pagination_type == 'number' ) {
+			$rtrs_pagination_type = ReviewFns::pagination_type( $rtrs_p_meta );
+			if ( 'number' === $rtrs_pagination_type ) {
 				?>
 				<?php if ( get_the_comments_pagination() ) { ?>
 				<div class="rtrs-paginate">
@@ -161,26 +161,12 @@ $rtrs_parent_class = isset( $rtrs_p_meta['parent_class'] ) ? $rtrs_p_meta['paren
 					?>
 				</div>
 				<?php } ?>
-			<?php } elseif ( $rtrs_pagination_type == 'number-ajax' ) { ?>
-				<?php if ( get_the_comments_pagination() ) { ?>
-				<div class="rtrs-paginate rtrs-paginate-ajax" data-max="<?php echo esc_attr( get_comment_pages_count() ); ?>">
-					<?php
-					paginate_comments_links(
-						[
-							'prev_text' => '<i class="rtrs-angle-left"></i>',
-							'next_text' => '<i class="rtrs-angle-right"></i>',
-						]
-					);
-					?>
-				</div>
-				<?php } ?>
-			<?php } elseif ( $rtrs_pagination_type == 'load-more' ) { ?>
-				<div class="rtrs-paginate rtrs-paginate-load-more rtrs-align-center">
-					<a href="#" id="rtrs-load-more" data-current_page="1"  data-max="<?php echo esc_attr( get_comment_pages_count() ); ?>"><?php echo esc_html_e( 'Load More', 'review-schema' ); ?></a>
-				</div>
-			<?php } elseif ( $rtrs_pagination_type == 'auto-scroll' ) { ?>
-				<div class="rtrs-paginate rtrs-paginate-onscroll" data-current_page="1"  data-max="<?php echo esc_attr( get_comment_pages_count() ); ?>"></div>
-			<?php } ?>
+				<?php
+			} else {
+				// Other pagination types are provided by the Pro plugin.
+				do_action( 'rtrs_review_pagination', $rtrs_pagination_type, (int) get_comment_pages_count(), 'template' );
+			}
+			?>
 			<?php
 		}
 	endif;

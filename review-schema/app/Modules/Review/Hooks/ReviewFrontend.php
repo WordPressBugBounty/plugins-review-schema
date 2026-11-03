@@ -3,6 +3,7 @@
 namespace Rtrs\Modules\Review\Hooks;
 
 use Rtcl\Controllers\Hooks\Comments;
+use Rtrs\Controllers\Admin\ProCompatibilityNotice;
 use Rtrs\Helpers\Functions;
 use Rtrs\Modules\Review\Helpers\ReviewFns;
 use Rtrs\Traits\SingletonTrait;
@@ -56,6 +57,7 @@ class ReviewFrontend {
 		add_filter( 'comments_open', [ $this, 'force_comments_open_for_review_post_types' ], 99, 2 );
 		// adds the captcha to the WordPress form.
 		add_action( 'pre_comment_on_post', [ $this, 'verify_google_recaptcha' ] );
+		add_action( 'pre_comment_on_post', [ $this, 'validate_review_rating' ] );
 		remove_action( 'pre_comment_on_post', [ WC_Comments::class, 'validate_product_review_verified_owners' ] );
 		add_action( 'pre_comment_on_post', [ $this, 'validate_product_review_verified_owners' ] );
 		// filter comment avater type.
@@ -287,6 +289,7 @@ class ReviewFrontend {
 			'recaptcha_empty'   => __( 'Please complete the reCAPTCHA verification before submitting your review.', 'review-schema' ),
 			'recaptcha_failed'  => __( 'reCAPTCHA verification failed. Please try submitting your review again.', 'review-schema' ),
 			'duplicate_comment' => __( 'It looks like you have already submitted this review. Please change your review text before submitting again.', 'review-schema' ),
+			'invalid_rating'    => __( 'Please choose a rating from 1 to 5 stars.', 'review-schema' ),
 		];
 
 		$message = isset( $messages[ $error_code ] ) ? $messages[ $error_code ] : '';
@@ -327,16 +330,19 @@ class ReviewFrontend {
 	 */
 	private function is_valid_captcha( $captcha ) {
 		$recaptcha_secretkey = rtrs()->get_options( 'rtrs_review_settings', [ 'recaptcha_secretkey', '' ] );
-		$captcha_postdata    = http_build_query(
+
+		// POST with the secret in the body: a URL ends up in proxy and debug logs.
+		$check_recaptcha = wp_remote_post(
+			'https://www.google.com/recaptcha/api/siteverify',
 			[
-				'secret'   => esc_attr( $recaptcha_secretkey ),
-				'response' => $captcha,
-				'remoteip' => isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '',
+				'timeout' => 10,
+				'body'    => [
+					'secret'   => (string) $recaptcha_secretkey,
+					'response' => (string) $captcha,
+					'remoteip' => isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '',
+				],
 			]
 		);
-
-		$api_url         = 'https://www.google.com/recaptcha/api/siteverify?' . $captcha_postdata;
-		$check_recaptcha = wp_remote_get( $api_url );
 		if ( is_wp_error( $check_recaptcha ) ) {
 			return false;
 		}
@@ -378,6 +384,43 @@ class ReviewFrontend {
 			wp_safe_redirect( add_query_arg( 'rtrs_error', $error_code, $referer ) . '#rtrs-recaptcha-error' );
 			exit;
 		}
+	}
+
+	/**
+	 * Refuse a new review whose rating is missing or not 1–5 when one is required.
+	 *
+	 * Runs on `pre_comment_on_post`, before the review is stored, for top-level
+	 * reviews on review-enabled post types. The visitor is sent back to the post
+	 * with an inline notice, like the reCAPTCHA errors.
+	 *
+	 * @param int $comment_post_id Post being reviewed.
+	 * @return void
+	 */
+	public function validate_review_rating( $comment_post_id ) {
+		$comment_post_id = absint( $comment_post_id );
+		$post_type       = get_post_type( $comment_post_id );
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Read-only check before core stores the comment; the meta save verifies the nonce.
+		$parent = isset( $_POST['comment_parent'] ) ? absint( $_POST['comment_parent'] ) : 0;
+		if ( $parent || ! $post_type || ! Functions::isEnableReviewByPostType( $post_type, $comment_post_id ) ) {
+			return;
+		}
+		if ( ! ReviewFns::isRatingRequired( $comment_post_id ) ) {
+			return;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$ratings = ReviewFns::readSubmittedRatings( $_POST, $comment_post_id );
+		if ( $ratings['submitted'] && $ratings['valid'] ) {
+			return;
+		}
+
+		if ( wp_doing_ajax() ) {
+			wp_send_json_error( __( 'Please choose a rating from 1 to 5 stars.', 'review-schema' ), 400 );
+		}
+		$referer = isset( $_SERVER['HTTP_REFERER'] ) ? esc_url_raw( wp_unslash( $_SERVER['HTTP_REFERER'] ) ) : get_permalink( $comment_post_id );
+		$referer = remove_query_arg( 'rtrs_error', $referer );
+		$referer = preg_replace( '/#.*$/', '', $referer );
+		wp_safe_redirect( add_query_arg( 'rtrs_error', 'invalid_rating', $referer ) . '#rtrs-recaptcha-error' );
+		exit;
 	}
 
 	/**
@@ -504,7 +547,8 @@ class ReviewFrontend {
 			return;
 		}
 		// Extra meta field hide from comment reply
-		if ( isset( $_POST['comment_parent'] ) && ( 0 != $_POST['comment_parent'] ) ) {
+		// Same parsing as core and validate_review_rating(): absint.
+		if ( isset( $_POST['comment_parent'] ) && 0 !== absint( wp_unslash( $_POST['comment_parent'] ) ) ) {
 			return;
 		}
 
@@ -517,39 +561,15 @@ class ReviewFrontend {
 			return;
 		}
 		$post_id = (int) $comment->comment_post_ID;
-		// not isset means not enable criteria
-		if ( ! isset( $_POST['rt_rating'] ) ) {
-
-			$p_meta         = Functions::getMetaByPostType( get_post_type( $post_id ) );
-			$multi_criteria = isset( $p_meta['multi_criteria'] ) ? unserialize( $p_meta['multi_criteria'][0] ) : null;
-
-			if ( $multi_criteria ) {
-				// save criteria & avg
-				$i               = $total = $avg_rating = 0;
-				$criteria_rating = [];
-				foreach ( $multi_criteria as $key => $value ) {
-					$slug = 'rt_rating_' . md5( $value );
-					if ( ( isset( $_POST[ $slug ] ) ) && ( '' !== $_POST[ $slug ] ) ) {
-						$rating = absint( $_POST[ $slug ] );
-						$i++;
-						$total            += $rating;
-						$criteria_rating[] = $rating;
-					}
-				}
-				add_comment_meta( $comment_id, 'rt_rating_criteria', array_map( 'absint', $criteria_rating ) );
-				// add avg rating
-				if ( 0 === $i ) {
-					$avg_rating = 0;
-				} else {
-					$avg_rating = round( $total / $i, 1 );
-				}
-
-				if ( $avg_rating ) {
-					add_comment_meta( $comment_id, 'rating', abs( $avg_rating ) );
-				}
-			}
-		} else {
-			add_comment_meta( $comment_id, 'rating', absint( $_POST['rt_rating'] ) );
+		// Ratings are stored as 1–5 only (above 5 → 5). An invalid rating was
+		// already refused in validate_review_rating() when ratings are required;
+		// when they are optional the review is saved without one.
+		$ratings = ReviewFns::readSubmittedRatings( $_POST, $post_id );
+		if ( null !== $ratings['single'] ) {
+			add_comment_meta( $comment_id, 'rating', $ratings['single'] );
+		} elseif ( $ratings['criteria'] ) {
+			add_comment_meta( $comment_id, 'rt_rating_criteria', $ratings['criteria'] );
+			add_comment_meta( $comment_id, 'rating', round( array_sum( $ratings['criteria'] ) / count( $ratings['criteria'] ), 1 ) );
 		}
 
 		// add title
@@ -585,6 +605,13 @@ class ReviewFrontend {
 				$rt_pros_cons['cons'] = $rt_cons;
 			}
 		}
+		// Each list is capped at the review-form pros/cons limit (default 3, filterable).
+		$pros_cons_limit = ReviewFns::getProsConsLimit( (int) $post_id, 'review' );
+		foreach ( [ 'pros', 'cons' ] as $list_key ) {
+			if ( isset( $rt_pros_cons[ $list_key ] ) ) {
+				$rt_pros_cons[ $list_key ] = ReviewFns::clampList( $rt_pros_cons[ $list_key ], $pros_cons_limit );
+			}
+		}
 		if ( isset( $rt_pros_cons['pros'] ) || isset( $rt_pros_cons['cons'] ) ) {
 			add_comment_meta( $comment_id, 'rt_pros_cons', $rt_pros_cons );
 		}
@@ -607,7 +634,8 @@ class ReviewFrontend {
 		];
 
 		$attachments  = [];
-		$image_source = isset( $_POST['rt_image_source'] ) ? ReviewFns::sanitizeRequestKey( $_POST['rt_image_source'] ) : '';
+		// Same rule as ReviewFns::sanitizeRequestKey(), inline so the sniff sees it.
+		$image_source = isset( $_POST['rt_image_source'] ) && is_scalar( $_POST['rt_image_source'] ) ? sanitize_key( wp_unslash( $_POST['rt_image_source'] ) ) : '';
 
 		if ( 'self' === $image_source ) {
 			if ( isset( $_POST['rt_attachment']['imgs'] ) ) {
@@ -716,7 +744,7 @@ class ReviewFrontend {
 		ob_start();
 
 		$criteria       = ( isset( $p_meta['criteria'] ) && $p_meta['criteria'][0] == 'multi' );
-		$multi_criteria = isset( $p_meta['multi_criteria'] ) ? unserialize( $p_meta['multi_criteria'][0] ) : null;
+		$multi_criteria = isset( $p_meta['multi_criteria'] ) ? unserialize( $p_meta['multi_criteria'][0], [ 'allowed_classes' => false ] ) : null;
 
 		do_action( 'rtrs_before_review_form' );
 
@@ -882,9 +910,14 @@ class ReviewFrontend {
 			/**
 			 * Hook to render video review form field (Pro feature).
 			 *
+			 * Skipped for an outdated Pro: it renders the field but no longer ships
+			 * the upload handler or script, so the field would be dead.
+			 *
 			 * @param array $p_meta Post meta data.
 			 */
-			do_action( 'rtrs_review_form_video_field', $p_meta );
+			if ( ! ProCompatibilityNotice::is_pro_outdated() ) {
+				do_action( 'rtrs_review_form_video_field', $p_meta );
+			}
 			?>
 		</div>
 
@@ -973,10 +1006,8 @@ class ReviewFrontend {
 			return $args;
 		}
 
-		$email   = ! ( isset( $p_meta['email'] ) && $p_meta['email'][0] === '1' );
 		$website = ! ( isset( $p_meta['website'] ) && $p_meta['website'][0] === '1' );
 		$title   = ! ( isset( $p_meta['title'] ) && $p_meta['title'][0] === '1' );
-		$author  = ! ( isset( $p_meta['author'] ) && $p_meta['author'][0] === '1' );
 
 		$string_text = apply_filters(
 			'rtrs_review_form_string_list',
@@ -1001,14 +1032,10 @@ class ReviewFrontend {
 		);
 
 		$args['fields'] = [];
-		if ( $author ) {
-			$name_field_placeholder   = ! empty( $string_text['name_field_placeholder'] ) ? $string_text['name_field_placeholder'] : '';
-			$args['fields']['author'] = '<div class="rtrs-form-group"><input id="name" class="rtrs-form-control" placeholder="' . $name_field_placeholder . ( $req ? '*' : '' ) . '" name="author"  type="text" value="' . esc_attr( $commenter['comment_author'] ) . '" size="30"' . ( $req ? " required='required' aria-required='true'" : '' ) . ' /></div>';
-		}
-		if ( $email ) {
-			$email_field_placeholder = ! empty( $string_text['email_field_placeholder'] ) ? $string_text['email_field_placeholder'] : '';
-			$args['fields']['email'] = '<div class="rtrs-form-group"><input id="email" class="rtrs-form-control" placeholder="' . $email_field_placeholder . ( $req ? '*' : '' ) . '" name="email"  type="text" value="' . esc_attr( $commenter['comment_author_email'] ) . '" size="30"' . ( $req ? " required='required' aria-required='true'" : '' ) . ' /></div>';
-		}
+		$name_field_placeholder   = ! empty( $string_text['name_field_placeholder'] ) ? $string_text['name_field_placeholder'] : '';
+		$args['fields']['author'] = '<div class="rtrs-form-group"><input id="name" class="rtrs-form-control" placeholder="' . $name_field_placeholder . ( $req ? '*' : '' ) . '" name="author"  type="text" value="' . esc_attr( $commenter['comment_author'] ) . '" size="30"' . ( $req ? " required='required' aria-required='true'" : '' ) . ' /></div>';
+		$email_field_placeholder = ! empty( $string_text['email_field_placeholder'] ) ? $string_text['email_field_placeholder'] : '';
+		$args['fields']['email'] = '<div class="rtrs-form-group"><input id="email" class="rtrs-form-control" placeholder="' . $email_field_placeholder . ( $req ? '*' : '' ) . '" name="email"  type="text" value="' . esc_attr( $commenter['comment_author_email'] ) . '" size="30"' . ( $req ? " required='required' aria-required='true'" : '' ) . ' /></div>';
 
 		if ( $website ) {
 			$website_field_placeholder = ! empty( $string_text['website_field_placeholder'] ) ? $string_text['website_field_placeholder'] : '';
@@ -1053,6 +1080,18 @@ class ReviewFrontend {
 			$args['fields']['extra'] = $this->comment_field_after();
 		}
 		$args = array_merge( $args, $string_text );
+
+		/**
+		 * Filter the review form's guest fields (author, email, url, extra).
+		 *
+		 * Pro removes the name / email fields here when the review config
+		 * disables them.
+		 *
+		 * @param array $fields Field key => markup.
+		 * @param array $p_meta Review config of the post type.
+		 * @param int   $post_id Post the form is for.
+		 */
+		$args['fields'] = apply_filters( 'rtrs_review_form_fields', $args['fields'], $p_meta, (int) $post->ID );
 
 		// Stash final fields so that comment_form_default_fields() can restore
 		// them after themes (e.g. Astra) rewrite the author/email/url markup.

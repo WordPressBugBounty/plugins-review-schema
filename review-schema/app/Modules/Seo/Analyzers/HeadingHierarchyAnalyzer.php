@@ -405,7 +405,7 @@ class HeadingHierarchyAnalyzer {
 
 		$more = count( $skips ) - count( $shown );
 		if ( $more > 0 ) {
-			/* translators: %d: number of additional level skips not listed. */
+			/* translators: %d: number of additional headings not listed. */
 			$items[] = '• ' . sprintf( _n( '+%d more', '+%d more', $more, 'review-schema' ), $more );
 		}
 
@@ -444,7 +444,7 @@ class HeadingHierarchyAnalyzer {
 
 		$more = count( $empties ) - count( $shown );
 		if ( $more > 0 ) {
-			/* translators: %d: number of additional empty headings not listed. */
+			/* translators: %d: number of additional headings not listed. */
 			$items[] = '• ' . sprintf( _n( '+%d more', '+%d more', $more, 'review-schema' ), $more );
 		}
 
@@ -617,7 +617,7 @@ class HeadingHierarchyAnalyzer {
 
 		$more = count( $texts ) - count( $shown );
 		if ( $more > 0 ) {
-			/* translators: %d: number of additional over-long headings not listed. */
+			/* translators: %d: number of additional headings not listed. */
 			$items[] = '• ' . sprintf( _n( '+%d more', '+%d more', $more, 'review-schema' ), $more );
 		}
 

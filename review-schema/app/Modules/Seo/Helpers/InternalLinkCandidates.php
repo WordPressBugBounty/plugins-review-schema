@@ -352,6 +352,7 @@ class InternalLinkCandidates {
 			[
 				'post_type'              => $post_types,
 				'post_status'            => 'publish',
+				// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- Excludes only the current post and already-picked candidates (bounded by the limit) from a small, limited, no_found_rows query.
 				'post__not_in'           => [ $post->ID ],
 				'posts_per_page'         => $limit,
 				'orderby'                => 'date',
@@ -395,6 +396,7 @@ class InternalLinkCandidates {
 				'post_type'              => $post_types,
 				'post_status'            => 'publish',
 				's'                      => $term,
+				// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- Excludes only the current post and already-picked candidates (bounded by the limit) from a small, limited, no_found_rows query.
 				'post__not_in'           => array_map( 'intval', $exclude ),
 				'posts_per_page'         => $limit,
 				'ignore_sticky_posts'    => true,
@@ -425,6 +427,7 @@ class InternalLinkCandidates {
 			[
 				'post_type'              => $post_types,
 				'post_status'            => 'publish',
+				// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- Excludes only the current post and already-picked candidates (bounded by the limit) from a small, limited, no_found_rows query.
 				'post__not_in'           => array_map( 'intval', $exclude ),
 				'posts_per_page'         => $limit,
 				'orderby'                => 'date',

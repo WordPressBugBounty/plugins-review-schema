@@ -2,7 +2,9 @@
 
 namespace Rtrs\Controllers\Admin\Meta;
 
+use Rtrs\Controllers\Admin\ProCompatibilityNotice;
 use Rtrs\Helpers\Functions;
+use Rtrs\Modules\Review\Helpers\ReviewFns;
 use Rtrs\Modules\Schema\Admin\Meta\FaqPageMeta;
 use Rtrs\Modules\Schema\Helpers\SerpPreviewHelper;
 
@@ -229,6 +231,19 @@ class AddMetaBox {
 		return $fValue;
 	}
 
+	/**
+	 * Whether a submitted pagination type can be used on this install.
+	 *
+	 * @param mixed $value Sanitized pagination type.
+	 * @return bool
+	 */
+	private function is_available_pagination_type( $value ) {
+		$value = is_array( $value ) ? (string) reset( $value ) : (string) $value;
+		$types = ReviewFns::pagination_types();
+
+		return is_array( $types ) && array_key_exists( $value, $types );
+	}
+
 	public function searchArray( $value, $key, $array ) {
 		foreach ( $array as $k => $val ) {
 			if ( ! empty( $val[ $key ] ) && $val[ $key ] == $value ) {
@@ -241,6 +256,15 @@ class AddMetaBox {
 
 	public function save_meta_data( $post_id, $post ) {
 		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
+			return $post_id;
+		}
+
+		// Revisions and autosave copies never carry schema meta, and only someone
+		// who may edit this post may change it — checked before any input is read.
+		if ( wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) ) {
+			return $post_id;
+		}
+		if ( ! current_user_can( 'edit_post', $post_id ) ) {
 			return $post_id;
 		}
 
@@ -358,14 +382,19 @@ class AddMetaBox {
 						}
 					}
 				} else {
-					// escape pro field.
-					if ( isset( $field['is_pro'] ) && ! function_exists( 'rtrsp' ) ) {
+					// escape pro field (Pro absent, or outdated for this feature: value kept).
+					if ( isset( $field['is_pro'] ) && ProCompatibilityNotice::is_pro_field_locked( $field['name'], $field['type'] ?? '' ) ) {
 						continue;
 					}
 					if ( isset( $_REQUEST[ $field['name'] ] ) ) {
 						// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized via $this->sanitize_field() per-type below.
 						$rtrs_field_input = is_array( $_REQUEST[ $field['name'] ] ) ? wp_unslash( $_REQUEST[ $field['name'] ] ) : wp_unslash( $_REQUEST[ $field['name'] ] );
 						$fValue           = $this->sanitize_field( $field['type'], $rtrs_field_input );
+						// A pagination mode this install cannot run (Pro inactive or
+						// outdated) is never stored; the saved value is kept as is.
+						if ( 'pagination_type' === $field['name'] && ! $this->is_available_pagination_type( $fValue ) ) {
+							continue;
+						}
 						update_post_meta( $post_id, $field['name'], $fValue );
 					} elseif ( $field['type'] == 'switch' || $field['type'] == 'checkbox' ) {
 						update_post_meta( $post_id, $field['name'], null );

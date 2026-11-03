@@ -277,7 +277,7 @@ $rtrs_options = [
 		'type'        => 'checkbox',
 		'default'     => '',
 		'is_pro'      => true,
-		'description' => esc_html__( 'Automatically generate schema with AI based on site info > schema type settings.', 'review-schema' ),
+		'description' => esc_html__( 'Automatically generate schema with AI in the background for post types that have Apply Schema Automatically enabled in Schema > Post Types Schema.', 'review-schema' ),
 		// Visible only when global Schema output AND AI are both enabled.
 		'depends'     => [
 			'relation' => 'and',

@@ -72,6 +72,11 @@ class AggregateRatingInjector {
 			return $schemas;
 		}
 
+		// Password-protected: the reviews are hidden behind the password form, so is their rating.
+		if ( Functions::is_schema_protected( $post_id ) ) {
+			return $schemas;
+		}
+
 		// Collect rating data once per request.
 		static $rating_cache = [];
 

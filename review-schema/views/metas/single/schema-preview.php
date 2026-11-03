@@ -12,7 +12,7 @@ $rtrs_has_ai_schema = ! empty( get_post_meta( $post->ID, '_aise_schema_data', tr
 
 $rtrs_has_custom_schema   = '';
 $rtrs_apply_custom_schema = apply_filters( 'rtrs_custom_rich_snippet_enabled', ( wp_doing_ajax() || is_singular() ), $post->ID );
-if ( $post->ID && function_exists( 'rtrsp' ) && $rtrs_apply_custom_schema ) {
+if ( $post->ID && has_filter( 'rtrs_custom_rich_snippet' ) && $rtrs_apply_custom_schema ) {
 	$rtrs_disable_generator = get_post_meta( $post->ID, '_rtrs_disable_snippet_generator', true );
 	$rtrs_custom_snippet    = get_post_meta( $post->ID, '_rtrs_custom_rich_snippet', true );
 	if ( $rtrs_custom_snippet && $rtrs_disable_generator ) {

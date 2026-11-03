@@ -13,6 +13,7 @@
 
 namespace Rtrs\Modules\Schema\Hooks;
 
+use Rtrs\Helpers\Functions;
 use Rtrs\Modules\Schema\Helpers\SchemaFns;
 use Rtrs\Traits\SingletonTrait;
 
@@ -163,6 +164,11 @@ class DiviFaq {
 		$this->faq_schema_id = null;
 
 		if ( ! is_array( $schema_graph_list ) ) {
+			return $schema_graph_list;
+		}
+
+		// Password-protected: FAQ text is post content, keep it out of public schema.
+		if ( Functions::is_schema_protected( $post_id ) ) {
 			return $schema_graph_list;
 		}
 

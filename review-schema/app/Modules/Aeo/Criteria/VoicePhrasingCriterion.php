@@ -138,7 +138,7 @@ class VoicePhrasingCriterion extends AbstractAeoCriterion {
 			foreach ( array_slice( $long_rows, 0, 5 ) as $row ) {
 				$checks[] = $this->check(
 					sprintf(
-						/* translators: 1: sentence preview, 2: word count. */
+						/* translators: 1: quoted text preview, 2: word count. */
 						__( '"%1$s" — %2$d words (too long)', 'review-schema' ),
 						$row['preview'],
 						$row['words']
@@ -158,7 +158,7 @@ class VoicePhrasingCriterion extends AbstractAeoCriterion {
 				$names = [];
 				foreach ( array_slice( $long_rows, 0, 5 ) as $row ) {
 					$names[] = sprintf(
-						/* translators: 1: sentence preview, 2: word count. */
+						/* translators: 1: quoted text preview, 2: word count. */
 						__( '"%1$s" (%2$d words)', 'review-schema' ),
 						$row['preview'],
 						$row['words']
@@ -167,7 +167,7 @@ class VoicePhrasingCriterion extends AbstractAeoCriterion {
 				$list = implode( '; ', $names );
 				if ( count( $long_rows ) > 5 ) {
 					$list .= sprintf(
-						/* translators: %d: number of additional sentences. */
+						/* translators: %d: number of additional items not listed. */
 						__( '; +%d more', 'review-schema' ),
 						count( $long_rows ) - 5
 					);
@@ -194,7 +194,7 @@ class VoicePhrasingCriterion extends AbstractAeoCriterion {
 				__( 'Tighten sentences for voice search', 'review-schema' ),
 				__( 'Sentences average 17-20 words — already conversational, but trimming them toward 15-16 words lets a voice assistant read a cleaner, quicker answer.', 'review-schema' ),
 				sprintf(
-					/* translators: %d: points gained by reaching full marks. */
+					/* translators: %d: recoverable points. */
 					__( '+%d pts', 'review-schema' ),
 					max( 0, 100 - $value )
 				),

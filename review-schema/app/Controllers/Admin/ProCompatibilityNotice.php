@@ -2,11 +2,11 @@
 /**
  * Pro add-on minimum-version notice.
  *
- * Free and Pro are released together. When the installed Pro add-on is older
- * than the version this free release expects, features that moved to Pro in
- * this release (e.g. Sub Organization schema) are unavailable until Pro is
- * updated. This shows a single admin notice saying so. Nothing is shown when
- * Pro is not installed or is already compatible.
+ * Free and Pro are released together. When the installed (active) Pro add-on is
+ * older than the version this free release expects, the Pro features whose
+ * implementation moved to Pro in this release are paused until Pro is updated
+ * (see get_paused_features()). Settings and saved data are kept. Nothing is
+ * shown when Pro is not installed/active or is already compatible.
  *
  * @package Rtrs\Controllers\Admin
  */
@@ -25,7 +25,7 @@ class ProCompatibilityNotice {
 	/**
 	 * Minimum Pro version paired with this free release.
 	 */
-	const MIN_PRO_VERSION = '2.1.2';
+	const MIN_PRO_VERSION = '2.1.3';
 
 	/**
 	 * HTML id of the notice row under Pro on the Plugins screen (link anchor).
@@ -69,7 +69,7 @@ class ProCompatibilityNotice {
 			esc_html(
 				sprintf(
 					/* translators: 1: required Pro version, 2: free plugin version */
-					__( 'SchemaEngine AI %2$s requires Pro %1$s or later. Until Pro is updated, Pro features that moved in this release, such as Sub Organization schema, are not output.', 'review-schema' ),
+					__( 'SchemaEngine AI %2$s requires Pro %1$s or later. Until Pro is updated, some Pro features are paused, including AI schema for Product, Course and SoftwareApplication, per-page LocalBusiness, product pricing, AJAX review pagination and video reviews. Your settings and saved data are kept.', 'review-schema' ),
 					self::MIN_PRO_VERSION,
 					RTRS_VERSION
 				)
@@ -84,6 +84,43 @@ class ProCompatibilityNotice {
 	 * @param string|null $pro_version Installed Pro version (defaults to RTRSP_VERSION).
 	 * @return bool
 	 */
+	/**
+	 * Pro-labelled review/affiliate settings that do nothing with an outdated
+	 * Pro (their implementation moved to Pro 2.1.3). They stay locked placeholders
+	 * so they don't look functional; the stored values are kept.
+	 */
+	const OUTDATED_LOCKED_FIELDS = [
+		'video_review',
+		'purchased_badge',
+		'email',
+		'author',
+		'highlight_review',
+		'like',
+		'dislike',
+		'social_share',
+		'circle_fill_color',
+		'circle_empty_color',
+		'circle_border_width',
+	];
+
+	/**
+	 * Whether a Pro-labelled field stays locked (Pro absent, or outdated for it).
+	 *
+	 * @param string $name Field name.
+	 * @param string $type Field type (auto-fill buttons need the current Pro script).
+	 * @return bool
+	 */
+	public static function is_pro_field_locked( $name, $type = '' ) {
+		if ( ! function_exists( 'rtrsp' ) ) {
+			return true;
+		}
+		if ( ! self::is_pro_outdated() ) {
+			return false;
+		}
+
+		return 'auto-fill' === $type || in_array( (string) $name, self::OUTDATED_LOCKED_FIELDS, true );
+	}
+
 	public static function is_pro_outdated( $pro_version = null ) {
 		if ( null === $pro_version ) {
 			$pro_version = defined( 'RTRSP_VERSION' ) ? RTRSP_VERSION : '';
@@ -140,13 +177,54 @@ class ProCompatibilityNotice {
 	 * @return string
 	 */
 	private static function get_message_text() {
-		return sprintf(
-			/* translators: 1: installed Pro version, 2: required Pro version, 3: free plugin version */
-			__( 'Version %1$s is installed, but SchemaEngine AI %3$s requires Pro %2$s or later. Until Pro is updated, Pro features that moved in this release, such as Sub Organization schema, are not output.', 'review-schema' ),
+		$text = sprintf(
+			/* translators: 1: installed Pro version, 2: required Pro version, 3: free plugin version, 4: list of paused features */
+			__( 'Version %1$s is installed, but SchemaEngine AI %3$s requires Pro %2$s or later. Until Pro is updated, these Pro features are paused: %4$s. Your settings and saved data are kept.', 'review-schema' ),
 			defined( 'RTRSP_VERSION' ) ? (string) RTRSP_VERSION : '',
 			self::MIN_PRO_VERSION,
-			RTRS_VERSION
+			RTRS_VERSION,
+			wp_sprintf_l( '%l', self::get_paused_features() )
 		);
+
+		// The licence screen is now part of Pro, so an outdated Pro has none.
+		return $text . ' ' . sprintf(
+			/* translators: %1$s: required Pro version */
+			__( 'The licence screen is now part of SchemaEngine AI Pro %1$s. An activated licence keeps receiving updates; otherwise download Pro %1$s from your RadiusTheme account.', 'review-schema' ),
+			self::MIN_PRO_VERSION
+		);
+	}
+
+	/**
+	 * Pro features an outdated Pro cannot provide with this free release.
+	 *
+	 * Each entry matches a runtime guard or a move in this release (Pro 2.1.2 is
+	 * the previous paired version).
+	 *
+	 * @return string[]
+	 */
+	public static function get_paused_features() {
+		return [
+			__( 'AI schema for Product, Course and SoftwareApplication (including WooCommerce, Easy Digital Downloads, Tutor LMS and LearnPress data)', 'review-schema' ),
+			__( 'AI auto-detection of the schema type', 'review-schema' ),
+			__( 'Pro schema validation', 'review-schema' ),
+			__( 'per-page LocalBusiness schema', 'review-schema' ),
+			__( 'dynamic product pricing, shipping and return details', 'review-schema' ),
+			__( 'editing the E-Commerce and Archive Page settings (saved values are still used)', 'review-schema' ),
+			__( 'additional Site Info contact points and services', 'review-schema' ),
+			__( 'Pro schema types in the WP SEO Structured Data Schema import', 'review-schema' ),
+			__( 'AJAX review pagination (Number Ajax, Load More, Auto Scroll)', 'review-schema' ),
+			__( 'video reviews', 'review-schema' ),
+			__( 'the verified-buyer badge', 'review-schema' ),
+			__( 'review highlight, helpful votes and sharing', 'review-schema' ),
+			__( 'review layout three and four styling', 'review-schema' ),
+			__( 'custom pros and cons limits on review forms', 'review-schema' ),
+			__( 'hiding the review name and email fields', 'review-schema' ),
+			__( 'the recommendation summary', 'review-schema' ),
+			__( 'affiliate rating circle colours', 'review-schema' ),
+			__( 'schema auto-fill', 'review-schema' ),
+			__( 'saved "Review with AI" results', 'review-schema' ),
+			__( 'auto-generation progress', 'review-schema' ),
+		];
 	}
 
 	/**

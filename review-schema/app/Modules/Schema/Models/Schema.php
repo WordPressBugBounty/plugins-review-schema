@@ -23,8 +23,27 @@ class Schema {
 	 * Initialize hooks.
 	 */
 	public function __construct( $post_id = null ) {
-		$this->post_id = absint( $post_id ?? get_queried_object_id() );
+		$this->post_id = absint( $post_id ?? self::get_queried_post_id() );
 		add_filter( 'rtrs_schema_graph_data', [ $this, 'schema_filtered' ], 10 );
+	}
+
+	/**
+	 * ID of the queried post, or 0 when the queried object is not a post.
+	 *
+	 * get_queried_object_id() returns a term ID on category / tag / taxonomy
+	 * archives and a user ID on author archives; used as a post ID it pulls
+	 * an unrelated post's data (whichever post has that ID) into the archive
+	 * schema. Singular views, the static front page and the posts page all
+	 * query a WP_Post and keep their ID.
+	 *
+	 * @since 3.1.4
+	 *
+	 * @return int
+	 */
+	public static function get_queried_post_id() {
+		$queried = get_queried_object();
+
+		return $queried instanceof \WP_Post ? (int) $queried->ID : 0;
 	}
 
 	/**
@@ -96,7 +115,11 @@ class Schema {
 	/**
 	 * Get page description safely for WebPage schema.
 	 *
-	 * @return string
+	 * Password-protected posts never fall back to their excerpt, AI text or
+	 * content: only an explicit SEO meta description is used (it is public in
+	 * the meta tags anyway), otherwise the description is empty.
+	 *
+	 * @return string Plain text; empty string when there is no usable description.
 	 */
 	public function get_page_description() {
 		// When a specific post_id is set we want that post's description even
@@ -106,23 +129,14 @@ class Schema {
 		$is_single = is_singular() || ( $this->post_id && ( is_admin() || wp_doing_ajax() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) );
 
 		if ( $is_single ) {
-			$post_obj = get_post( $this->post_id );
-			$desc     = '';
+			$post_obj  = get_post( $this->post_id );
+			$protected = Functions::is_schema_protected( $post_obj );
 
 			// 1. Prefer SEO plugin meta descriptions if present.
-			$seo_meta_keys = [
-				'_yoast_wpseo_metadesc',  // Yoast SEO.
-				'rank_math_description',  // Rank Math.
-				'_aioseo_description',    // All in One SEO.
-				'_genesis_description',   // Genesis Framework.
-				'_seopress_titles_desc',  // SEOPress.
-			];
-			foreach ( $seo_meta_keys as $meta_key ) {
-				$meta_val = get_post_meta( $this->post_id, $meta_key, true );
-				if ( ! empty( $meta_val ) && is_string( $meta_val ) ) {
-					$desc = $meta_val;
-					break;
-				}
+			$desc = Functions::get_seo_meta_description( $this->post_id );
+
+			if ( $protected ) {
+				return self::strip_emoji( $this->trim_description( Functions::schema_plain_text( $desc ) ) );
 			}
 
 			// 2. Fallback to post excerpt.
@@ -153,46 +167,41 @@ class Schema {
 			// their per-request CSS/asset dedup and strips loop grid/carousel
 			// styles from the page. do_blocks() handles Gutenberg text without
 			// those side effects; builder pages fall back to excerpt/SEO meta.
+			// excerpt_remove_blocks() keeps only the blocks core uses for
+			// automatic excerpts, so dynamic blocks (e.g. Latest Comments,
+			// which renders guest comments) never feed the description. The
+			// plugin's own static FAQ block stays allowed, as before.
 			if ( empty( $desc ) && $post_obj ) {
-				$raw  = do_blocks( $post_obj->post_content );
-				$raw  = strip_shortcodes( $raw );
-				$desc = wp_strip_all_tags( $raw );
+				$desc = strip_shortcodes( $this->render_description_blocks( $post_obj->post_content ) );
 			}
+
+			$desc = Functions::schema_plain_text( $desc );
 
 			// 5. Final fallback: post title + site tagline.
-			if ( empty( trim( $desc ) ) ) {
+			if ( '' === $desc ) {
 				$title   = $post_obj ? $post_obj->post_title : '';
 				$tagline = get_bloginfo( 'description' );
-				$desc    = trim( $title . ' - ' . $tagline, ' -' );
+				$desc    = Functions::schema_plain_text( trim( $title . ' - ' . $tagline, ' -' ) );
 			}
 
-			$desc = html_entity_decode( $desc, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-			$desc = preg_replace( '/\s+/', ' ', trim( $desc ) );
-
-			// Use 55 words (~300 chars) without trailing ellipsis when short enough.
-			$word_count = str_word_count( $desc );
-			if ( $word_count > 55 ) {
-				$desc = wp_trim_words( $desc, 55, '...' );
-			}
-
-			return self::strip_emoji( $desc );
+			return self::strip_emoji( $this->trim_description( $desc ) );
 		}
 		if ( is_category() || is_tag() || is_tax() ) {
 			$term = get_queried_object();
 
-			$desc = ! empty( $term->description ) ? wp_strip_all_tags( $term->description ) : single_term_title( '', false );
+			$desc = ! empty( $term->description ) ? $term->description : single_term_title( '', false );
 
-			return self::strip_emoji( $desc );
+			return self::strip_emoji( Functions::schema_plain_text( $desc ) );
 		}
 		if ( is_post_type_archive() ) {
 			$post_type = get_post_type_object( get_post_type() );
 
-			$desc = ! empty( $post_type->description ) ? wp_strip_all_tags( $post_type->description ) : $post_type->label;
+			$desc = ! empty( $post_type->description ) ? $post_type->description : $post_type->label;
 
-			return self::strip_emoji( $desc );
+			return self::strip_emoji( Functions::schema_plain_text( $desc ) );
 		}
 		if ( is_author() ) {
-			return self::strip_emoji( get_the_author_meta( 'description', get_query_var( 'author' ) ) );
+			return self::strip_emoji( Functions::schema_plain_text( get_the_author_meta( 'description', get_query_var( 'author' ) ) ) );
 		}
 		if ( is_search() ) {
 			return sprintf(
@@ -201,17 +210,96 @@ class Schema {
 				get_search_query()
 			);
 		}
-		if ( is_home() ) {
-			return self::strip_emoji( get_bloginfo( 'description' ) );
-		}
 
-		return self::strip_emoji( get_bloginfo( 'description' ) );
+		return self::strip_emoji( Functions::schema_plain_text( get_bloginfo( 'description' ) ) );
 	}
 
 	/**
-	 * Sanitize text for schema output — decode HTML entities and remove emojis.
+	 * Render post content for the description fallback, excerpt-style.
 	 *
-	 * @param string $text Input text.
+	 * Each top-level block goes through excerpt_remove_blocks(), so only the
+	 * blocks core uses for automatic excerpts are rendered and dynamic blocks
+	 * (e.g. Latest Comments, which renders guest comments) are dropped. The
+	 * plugin's own FAQ block is rendered as before (core would skip it because
+	 * it has nested inner blocks), with the same allowlist applied to its
+	 * inner blocks.
+	 *
+	 * @param string $content Post content.
+	 *
+	 * @return string Rendered HTML.
+	 */
+	private function render_description_blocks( $content ) {
+		$html = '';
+		foreach ( parse_blocks( (string) $content ) as $block ) {
+			$html .= 'rtrs/faq' === $block['blockName']
+				? render_block( self::filter_static_inner_blocks( $block ) )
+				: excerpt_remove_blocks( serialize_block( $block ) );
+		}
+
+		return $html;
+	}
+
+	/**
+	 * Drop inner blocks that core would not use for an automatic excerpt.
+	 *
+	 * Keeps the FAQ item wrapper and core's excerpt block allowlist (static
+	 * text blocks); removes everything else (e.g. Latest Comments) together
+	 * with its placeholder in innerContent, so the block still renders.
+	 *
+	 * @param array $block Parsed block.
+	 *
+	 * @return array
+	 */
+	private static function filter_static_inner_blocks( array $block ) {
+		$allowed = apply_filters(
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core filter, applied the way core's excerpt_remove_blocks() does.
+			'excerpt_allowed_blocks',
+			[ null, 'core/columns', 'core/column', 'core/group', 'core/freeform', 'core/heading', 'core/html', 'core/list', 'core/list-item', 'core/media-text', 'core/paragraph', 'core/preformatted', 'core/pullquote', 'core/quote', 'core/table', 'core/verse' ]
+		);
+		$allowed   = array_merge( is_array( $allowed ) ? $allowed : [], [ 'rtrs/faq-item' ] );
+		$inner     = [];
+		$content   = [];
+		$block_idx = 0;
+		foreach ( (array) ( $block['innerContent'] ?? [] ) as $chunk ) {
+			if ( null !== $chunk ) {
+				$content[] = $chunk;
+				continue;
+			}
+			$child = $block['innerBlocks'][ $block_idx++ ] ?? null;
+			if ( is_array( $child ) && in_array( $child['blockName'], $allowed, true ) ) {
+				$inner[]   = self::filter_static_inner_blocks( $child );
+				$content[] = null;
+			}
+		}
+		$block['innerBlocks']  = $inner;
+		$block['innerContent'] = $content;
+
+		return $block;
+	}
+
+	/**
+	 * Limit a description to 55 words (~300 chars), no ellipsis when shorter.
+	 *
+	 * @param string $desc Plain text.
+	 *
+	 * @return string
+	 */
+	private function trim_description( $desc ) {
+		if ( str_word_count( $desc ) > 55 ) {
+			$desc = wp_trim_words( $desc, 55, '...' );
+		}
+
+		return $desc;
+	}
+
+	/**
+	 * Remove emojis from schema text.
+	 *
+	 * Expects plain text that is already decoded (see
+	 * Functions::schema_plain_text()); it does not decode entities again, so
+	 * a literal "&lt;" in the text is never turned into "<".
+	 *
+	 * @param string $text Plain text.
 	 *
 	 * @return string Clean plain text suitable for JSON-LD.
 	 */
@@ -219,9 +307,6 @@ class Schema {
 		if ( empty( $text ) ) {
 			return $text;
 		}
-
-		// Decode HTML entities to plain text.
-		$text = html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 
 		// Remove emoji unicode ranges.
 		$text = preg_replace(
@@ -296,13 +381,17 @@ class Schema {
 		if ( empty( $current_url ) ) {
 			$current_url = home_url( '/' );
 		}
+		// The front-end URL can come from the request path ($wp->request, e.g. a
+		// decoded PATH_INFO on /index.php/search/...), so every return is passed
+		// through esc_url_raw(): characters that are not valid in a URL (<, >, ",
+		// backslash) are dropped, spaces are percent-encoded, the #fragment is kept.
 		if ( empty( $hash ) ) {
-			return $current_url;
+			return esc_url_raw( $current_url );
 		}
 		// Make sure the hash is clean.
 		$hash = ltrim( $hash, '#' );
 
-		return trailingslashit( $current_url ) . '#' . strtolower( $hash );
+		return esc_url_raw( trailingslashit( $current_url ) . '#' . strtolower( $hash ) );
 	}
 
 	/**
@@ -348,7 +437,8 @@ class Schema {
 		// Bail if no valid post ID (archives, search, 404, etc).
 		$post_id             = $this->post_id;
 		$apply_custom_schema = apply_filters( 'rtrs_custom_rich_snippet_enabled', ( wp_doing_ajax() || is_singular() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ), $post_id );
-		if ( $post_id && function_exists( 'rtrsp' ) && $apply_custom_schema ) {
+		// The custom snippet is supplied by Pro on `rtrs_custom_rich_snippet`.
+		if ( $post_id && has_filter( 'rtrs_custom_rich_snippet' ) && $apply_custom_schema ) {
 			$disable_generator = get_post_meta( $post_id, '_rtrs_disable_snippet_generator', true );
 			$custom_snippet    = get_post_meta( $post_id, '_rtrs_custom_rich_snippet', true );
 			if ( $custom_snippet && $disable_generator ) {
@@ -362,15 +452,46 @@ class Schema {
 		$schema_graph_list   = [];
 		$schema_graph_list[] = $this->generate_breadcrumb_schema( $post_id );
 		$schema_graph_list   = apply_filters( 'rtrs_schema_graph_data', $schema_graph_list, $post_id );
+		// Last gate for password-protected posts, after every filter has run.
+		$schema_graph_list = SchemaFns::omit_protected_content( $schema_graph_list, $post_id );
 		if ( ! empty( $schema_graph_list ) ) {
 			// Last gate before encoding: Google rejects negative ratings outright,
 			// so drop them here rather than trusting every builder and data source.
 			$schemaData['@graph'] = SchemaFns::normalize_rating_values( $schema_graph_list );
+			// BCP 47 inLanguage (de-DE, not the WP locale de_DE).
+			$schemaData['@graph'] = SchemaFns::normalize_in_language( $schemaData['@graph'] );
 
 			return $this->getJsonEncode( $schemaData );
 		}
 
 		return '';
+	}
+
+	/**
+	 * Drop breadcrumb items that target the same URL as the item before them.
+	 *
+	 * URLs are compared case-insensitively, ignoring a trailing slash and any
+	 * fragment. Only consecutive duplicates are removed, so a valid hierarchy
+	 * is never reordered or shortened.
+	 *
+	 * @param array $items Breadcrumb ListItems.
+	 *
+	 * @return array
+	 */
+	private function dedupe_consecutive_breadcrumb_items( array $items ) {
+		$kept     = [];
+		$previous = null;
+
+		foreach ( $items as $item ) {
+			$url = strtolower( untrailingslashit( (string) preg_replace( '/#.*$/s', '', trim( (string) ( $item['item'] ?? '' ) ) ) ) );
+			if ( null !== $previous && $url === $previous ) {
+				continue;
+			}
+			$kept[]   = $item;
+			$previous = $url;
+		}
+
+		return $kept;
 	}
 
 	/**
@@ -647,6 +768,10 @@ class Schema {
 			)
 		);
 
+		// A static front page yields "Home" and the page itself, both at the
+		// home URL — keep only the first of consecutive items with one target.
+		$items = $this->dedupe_consecutive_breadcrumb_items( $items );
+
 		// Re-index positions sequentially after filtering.
 		foreach ( $items as $index => &$item ) {
 			$item['position'] = $index + 1;
@@ -807,7 +932,10 @@ class Schema {
 		$webpage['url']   = $this->get_id_with_hash();
 		// Title & description.
 		$webpage['name']        = $this->get_page_title();
-		$webpage['description'] = $this->get_page_description();
+		$description = $this->get_page_description();
+		if ( '' !== (string) $description ) {
+			$webpage['description'] = $description;
+		}
 		// Language.
 		$webpage['inLanguage'] = get_bloginfo( 'language' );
 		// Website relation.
@@ -892,8 +1020,10 @@ class Schema {
 	 * @param bool   $is_closing Whether the value is a closing time.
 	 *
 	 * @return string
+	 *
+	 * Public: shared with the Pro per-page LocalBusiness builder.
 	 */
-	private function normalize_opening_time( $time, $is_closing = false ) {
+	public function normalize_opening_time( $time, $is_closing = false ) {
 		if ( ! is_string( $time ) ) {
 			return $time;
 		}
@@ -916,8 +1046,10 @@ class Schema {
 	 * @param string $price_range Price range as entered.
 	 *
 	 * @return string
+	 *
+	 * Public: shared with the Pro per-page LocalBusiness builder.
 	 */
-	private function clean_price_range( $price_range ) {
+	public function clean_price_range( $price_range ) {
 		if ( ! is_string( $price_range ) ) {
 			return $price_range;
 		}
@@ -1157,16 +1289,21 @@ class Schema {
 			}
 		}
 		if ( Functions::isLocalBusinessType( $category ) && ( ! empty( $metaData['latitude'] ) || ! empty( $metaData['longitude'] ) ) ) {
-			$local_business['geo'] = [
-				'@type'       => 'GeoCircle',
-				'@id'         => $local_business['@id'] . '-geocircle',
-				'geoMidpoint' => [
-					'@type'     => 'GeoCoordinates',
-					'latitude'  => $helper->sanitizeOutPut( $metaData['latitude'], 'number' ),
-					'longitude' => $helper->sanitizeOutPut( $metaData['longitude'], 'number' ),
-				],
-				'geoRadius'   => ! empty( $metaData['radius'] ) ? absint( $metaData['radius'] ) : 50,
+			$geo_coordinates = [
+				'@type'     => 'GeoCoordinates',
+				'latitude'  => $helper->sanitizeOutPut( $metaData['latitude'] ?? '', 'number' ),
+				'longitude' => $helper->sanitizeOutPut( $metaData['longitude'] ?? '', 'number' ),
 			];
+			$geo_radius      = Functions::getGeoRadius( $metaData['radius'] ?? '' );
+
+			$local_business['geo'] = $geo_radius > 0
+				? [
+					'@type'       => 'GeoCircle',
+					'@id'         => $local_business['@id'] . '-geocircle',
+					'geoMidpoint' => $geo_coordinates,
+					'geoRadius'   => $geo_radius,
+				]
+				: $geo_coordinates;
 		}
 
 		if ( ! empty( $metaData['telephone'] ) ) {
@@ -1212,9 +1349,11 @@ class Schema {
 				$local_business['numberOfRooms'] = absint( $metaData['numberOfRooms'] );
 			}
 			// Checkbox settings store 'yes' / 'no' — 'no' is truthy, so never
-			// test these with empty().
-			if ( isset( $metaData['petsAllowed'] ) && 'yes' === $metaData['petsAllowed'] ) {
-				$local_business['petsAllowed'] = true;
+			// test these with empty(). 'no' is an explicit "pets not allowed";
+			// an unset / empty value is unknown and stays omitted.
+			$rtrs_pets_allowed = $metaData['petsAllowed'] ?? '';
+			if ( 'yes' === $rtrs_pets_allowed || 'no' === $rtrs_pets_allowed ) {
+				$local_business['petsAllowed'] = 'yes' === $rtrs_pets_allowed;
 			}
 			$rtrs_amenities = $this->split_schema_list( $metaData['amenityFeature'] ?? '' );
 			if ( $rtrs_amenities ) {
@@ -1305,8 +1444,10 @@ class Schema {
 			}
 		}
 
-		if ( ! empty( $metaData['contactPoint'] ) ) {
-			foreach ( $metaData['contactPoint'] as $point ) {
+		// Free outputs the first ContactPoint row; additional rows are Pro
+		// (rtseo_local_business_and_organization_schema).
+		if ( ! empty( $metaData['contactPoint'] ) && is_array( $metaData['contactPoint'] ) ) {
+			foreach ( array_slice( $metaData['contactPoint'], 0, 1 ) as $point ) {
 				$contactData = [];
 				if ( ! empty( $point['telephone'] ) ) {
 					$contactData['telephone'] = $helper->sanitizeOutPut( $point['telephone'] );
@@ -1338,7 +1479,8 @@ class Schema {
 
 		if ( 'Person' !== ( $metaData['site_category'] ?? '' ) && ! empty( $metaData['offer_catalog'] ) && is_array( $metaData['offer_catalog'] ) ) {
 			$catalog_items = [];
-			foreach ( $metaData['offer_catalog'] as $offer ) {
+			// Free outputs the first Service row; additional rows are Pro.
+			foreach ( array_slice( $metaData['offer_catalog'], 0, 1 ) as $offer ) {
 				$service_name = ! empty( $offer['name'] ) ? $helper->sanitizeOutPut( $offer['name'] ) : '';
 				if ( $service_name ) {
 					$catalog_items[] = [
@@ -1429,7 +1571,9 @@ class Schema {
 		}
 		$custom_snippet    = get_post_meta( $post_id, '_rtrs_custom_rich_snippet', true );
 		$disable_generator = get_post_meta( $post_id, '_rtrs_disable_snippet_generator', true );
-		if ( boolval( $disable_generator ) ) {
+		// "Disable snippet generator" (deprecated Pro field) only applies while Pro
+		// supplies the custom snippet; without it the post keeps its schema.
+		if ( boolval( $disable_generator ) && has_filter( 'rtrs_custom_rich_snippet' ) ) {
 			return $schema_graph_list;
 		}
 		$all_schema_id = [];
@@ -1466,8 +1610,8 @@ class Schema {
 					/**
 					 * Filter schema metadata before output generation.
 					 *
-					 * Used by PricingCollector to inject dynamic pricing for
-					 * Product and SoftwareApplication schema types.
+					 * Extensions (e.g. Pro's dynamic pricing) may add or adjust
+					 * fields for a schema category here.
 					 *
 					 * @param array  $meta       Schema metadata array.
 					 * @param string $singleCat  Schema category slug.
@@ -1475,8 +1619,12 @@ class Schema {
 					 */
 					$meta = apply_filters( 'rtrs_schema_meta_before_output', $meta, $singleCat, $post_id );
 
-					$all_schema_id[] = strtolower( $singleCat ) . $metaKey;
 					$generatedSchema = $this->schemaOutput( $singleCat, $meta );
+					// Only entries that produced nodes may be referenced (WebPage about /
+					// mainEntity), e.g. a Pro type with an older Pro that does not build it.
+					if ( ! empty( $generatedSchema ) ) {
+						$all_schema_id[] = strtolower( $singleCat ) . $metaKey;
+					}
 					foreach ( $generatedSchema as $generated ) {
 						$schema_graph_list[] = $generated;
 					}
@@ -1527,14 +1675,21 @@ class Schema {
 	}
 
 	/**
-	 * @param $data
+	 * Wrap a schema graph in a JSON-LD script tag.
 	 *
-	 * @return string|null
+	 * Same protections as the AI renderer (SchemaRenderer::render_schema()):
+	 * JSON_HEX_TAG encodes < and > inside values, and any remaining "</" is
+	 * escaped, so no value can close the script element or open a comment.
+	 *
+	 * @param array $data Schema graph.
+	 *
+	 * @return string
 	 */
 	public function getJsonEncode( $data = [] ) {
 		$html = '';
 		if ( ! empty( $data ) && is_array( $data ) ) {
-			$html .= '<script type="application/ld+json">' . wp_json_encode( $data, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) . '</script>';
+			$json  = (string) wp_json_encode( $data, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG );
+			$html .= '<script type="application/ld+json">' . str_replace( '</', '<\/', $json ) . '</script>';
 		}
 
 		return $html;
@@ -1592,10 +1747,6 @@ class Schema {
 
 				case 'review':
 					$output[] = $this->build_review_schema( $metaData, $helper, $schema_key_id );
-					break;
-
-				case 'local_business':
-					$output = array_merge( $output, $this->build_local_business_schema( $metaData, $helper, $schema_key_id ) );
 					break;
 
 				case 'faq':
@@ -1674,7 +1825,8 @@ class Schema {
 		}
 		$helper         = new Functions();
 		$site_schema_id = $this->get_site_schema_id();
-		$post           = get_post( $post_id );
+		// Password-protected: builders get a copy without content or excerpt.
+		$post           = Functions::schema_safe_post( get_post( $post_id ) );
 		switch ( $schemaCat ) {
 			case 'article':
 				$schema_graph_list[] = $this->build_auto_article_schema( $schemaCat, $post, $post_id, $helper, $site_schema_id, $metaData );
@@ -1721,320 +1873,6 @@ class Schema {
 		}
 
 		return apply_filters( 'rtseo_snippet_add_more_auto_schema_output', $schema_graph_list, $schemaCat, $metaData, $post, $this );
-	}
-
-	/**
-	 * Build local business schema.
-	 *
-	 * @param  array     $metaData  Meta data.
-	 * @param  Functions $helper  Helper instance.
-	 * @param  int       $schema_key_id  Schema key ID.
-	 *
-	 * @return array
-	 */
-	private function build_local_business_schema( $metaData, $helper, $schema_key_id ) {
-		$output         = [];
-		$schema_id      = $this->get_id_with_hash( 'local_business' . $schema_key_id );
-		$category       = ! empty( $metaData['category'] ) ? $helper->sanitizeOutPut( $metaData['category'] ) : 'LocalBusiness';
-		$local_business = [
-			'@id'   => $schema_id,
-			'@type' => Functions::getSchemaType( $category ),
-		];
-
-		if ( ! empty( $metaData['name'] ) ) {
-			$local_business['name'] = $helper->sanitizeOutPut( $metaData['name'] );
-		}
-
-		if ( ! empty( $metaData['description'] ) ) {
-			$local_business['description'] = $this->clean_schema_text( $metaData['description'] );
-		}
-
-		if ( ! empty( $metaData['image'] ) ) {
-			$imges = [];
-			foreach ( $metaData['image'] as $img_single ) {
-				if ( ! $img_single ) {
-					continue;
-				}
-				$img     = $helper->imageInfo( absint( $img_single ) );
-				$imges[] = $helper->sanitizeOutPut( $img['url'], 'url' );
-			}
-			$local_business['image'] = $imges;
-		}
-
-		if ( $category == 'Organization' && ! empty( $metaData['logo'] ) ) {
-			$img                    = $helper->imageInfo( absint( $metaData['logo'] ) );
-			$local_business['logo'] = $helper->sanitizeOutPut( $img['url'], 'url' );
-		}
-
-		if ( ( Functions::isLocalBusinessType( $category ) || Functions::isMedicalOrgType( $category ) ) && ! empty( $metaData['priceRange'] ) ) {
-			$local_business['priceRange'] = $this->clean_price_range( $helper->sanitizeOutPut( $metaData['priceRange'] ) );
-		}
-		if ( Functions::isFoodEstablishmentType( $category ) ) {
-			if ( ! empty( $metaData['servesCuisine'] ) ) {
-				$local_business['servesCuisine'] = $helper->sanitizeOutPut( $metaData['servesCuisine'] );
-			}
-			if ( ! empty( $metaData['menu'] ) ) {
-				$local_business['menu'] = $helper->sanitizeOutPut( $metaData['menu'], 'url' );
-			}
-			if ( isset( $metaData['acceptsReservations'] ) && 'yes' === $metaData['acceptsReservations'] ) {
-				$local_business['acceptsReservations'] = 'True';
-			}
-			if ( isset( $metaData['menu_sections'] ) && is_array( $metaData['menu_sections'] ) ) {
-				$local_business_menu_sections = [];
-				foreach ( $metaData['menu_sections'] as $menu_sections_single ) {
-					$menu_sections_single_schema = [
-						'@type' => 'MenuSection',
-					];
-
-					if ( ! empty( $menu_sections_single['name'] ) ) {
-						$menu_sections_single_schema['name'] = $helper->sanitizeOutPut( $menu_sections_single['name'] );
-					}
-
-					if ( ! empty( $menu_sections_single['desc'] ) ) {
-						$menu_sections_single_schema['description'] = $this->clean_schema_text( $menu_sections_single['desc'] );
-					}
-
-					if ( ! empty( $menu_sections_single['url'] ) ) {
-						$menu_sections_single_schema['url'] = $helper->sanitizeOutPut( $menu_sections_single['url'], 'url' );
-					}
-
-					if ( ! empty( $menu_sections_single['images'] ) ) {
-						$menu_section_images = [];
-						foreach ( $menu_sections_single['images'] as $image ) {
-							$img                   = $helper->imageInfo( absint( $image ) );
-							$menu_section_images[] = $helper->sanitizeOutPut( $img['url'], 'url' );
-						}
-
-						if ( $menu_section_images ) {
-							$menu_sections_single_schema['image'] = $menu_section_images;
-						}
-					}
-
-					if ( ! empty( $menu_sections_single['availabilityStarts'] ) || ! empty( $menu_sections_single['availabilityEnds'] ) ) {
-						$menu_sections_single_schema['offers'] = [
-							'@type'              => 'Offer',
-							'availabilityStarts' => $helper->sanitizeOutPut( $menu_sections_single['availabilityStarts'] ),
-							'availabilityEnds'   => $helper->sanitizeOutPut( $menu_sections_single['availabilityEnds'] ),
-						];
-					}
-
-					if ( isset( $menu_sections_single['menu_items'] ) && is_array( $menu_sections_single['menu_items'] ) ) {
-						$local_business_menu_sections_menu_items = [];
-						foreach ( $menu_sections_single['menu_items'] as $menu_items_single ) {
-							// A nameless item is an untouched repeater row.
-							if ( empty( $menu_items_single['name'] ) ) {
-								continue;
-							}
-
-							$menu_items_single_schema = [
-								'@type'       => 'MenuItem',
-								'name'        => $helper->sanitizeOutPut( $menu_items_single['name'] ),
-								'description' => ! empty( $menu_items_single['desc'] ) ? $helper->sanitizeOutPut( $menu_items_single['desc'] ) : null,
-							];
-
-							if ( ! empty( $menu_items_single['image'] ) ) {
-								$item_img = $helper->imageInfo( absint( $menu_items_single['image'] ) );
-								if ( ! empty( $item_img['url'] ) ) {
-									$menu_items_single_schema['image'] = $helper->sanitizeOutPut( $item_img['url'], 'url' );
-								}
-							}
-
-							if ( ! empty( $menu_items_single['price'] ) ) {
-								$menu_items_single_schema['offers'] = [
-									'@type' => 'Offer',
-									'price' => $helper->sanitizeOutPut( $menu_items_single['price'] ),
-								];
-								if ( ! empty( $menu_items_single['priceCurrency'] ) ) {
-									$menu_items_single_schema['offers']['priceCurrency'] = $helper->sanitizeOutPut( $menu_items_single['priceCurrency'] );
-								}
-							}
-
-							$menu_items_single_schema['nutrition'] = [
-								'@type' => 'NutritionInformation',
-							];
-
-							if ( $menu_items_single['calories'] ) {
-								$menu_items_single_schema['nutrition']['calories'] = $helper->sanitizeOutPut( $menu_items_single['calories'] );
-							}
-							if ( $menu_items_single['fatContent'] ) {
-								$menu_items_single_schema['nutrition']['fatContent'] = $helper->sanitizeOutPut( $menu_items_single['fatContent'] );
-							}
-							if ( $menu_items_single['fiberContent'] ) {
-								$menu_items_single_schema['nutrition']['fiberContent'] = $helper->sanitizeOutPut( $menu_items_single['fiberContent'] );
-							}
-							if ( $menu_items_single['proteinContent'] ) {
-								$menu_items_single_schema['nutrition']['proteinContent'] = $helper->sanitizeOutPut( $menu_items_single['proteinContent'] );
-							}
-
-							if ( count( $menu_items_single_schema['nutrition'] ) < 2 ) {
-								unset( $menu_items_single_schema['nutrition'] );
-							}
-
-							if ( $menu_items_single['suitableForDiet'] ) {
-								$menu_items_single_schema['suitableForDiet'] = $helper->sanitizeOutPut( $menu_items_single['suitableForDiet'] );
-							}
-
-							array_push( $local_business_menu_sections_menu_items, $menu_items_single_schema );
-						}
-						if ( ! empty( $local_business_menu_sections_menu_items ) ) {
-							$menu_sections_single_schema['hasMenuItem'] = $local_business_menu_sections_menu_items;
-						}
-					}
-
-					// An untouched repeater row would otherwise emit a bare
-					// MenuSection with nothing but @type.
-					if ( count( $menu_sections_single_schema ) < 2 ) {
-						continue;
-					}
-
-					array_push( $local_business_menu_sections, $menu_sections_single_schema );
-				}
-				if ( ! empty( $local_business_menu_sections ) ) {
-					$local_business['hasMenu']['@type']          = 'Menu';
-					$local_business['hasMenu']['hasMenuSection'] = $local_business_menu_sections;
-				}
-			}
-		}
-
-		if ( ! empty( $metaData['address'][0]['addressLocality'] ) || ! empty( $metaData['address'][0]['addressRegion'] )
-			 || ! empty( $metaData['address'][0]['postalCode'] )
-			 || ! empty( $metaData['address'][0]['streetAddress'] )
-		) {
-			$local_business['address'] = [
-				'@type'           => 'PostalAddress',
-				'addressLocality' => $helper->sanitizeOutPut( $metaData['address'][0]['addressLocality'] ),
-				'addressRegion'   => $helper->sanitizeOutPut( $metaData['address'][0]['addressRegion'] ),
-				'postalCode'      => $helper->sanitizeOutPut( $metaData['address'][0]['postalCode'] ),
-				'streetAddress'   => $helper->sanitizeOutPut( $metaData['address'][0]['streetAddress'] ),
-				'addressCountry'  => $helper->sanitizeOutPut( $metaData['address'][0]['addressCountry'] ),
-			];
-		}
-
-		if ( ! empty( $metaData['geo'][0]['latitude'] ) || ! empty( $metaData['geo'][0]['longitude'] ) ) {
-			$local_business['geo'] = [
-				'@type'     => 'GeoCoordinates',
-				'latitude'  => $helper->sanitizeOutPut( $metaData['geo'][0]['latitude'], 'number' ),
-				'longitude' => $helper->sanitizeOutPut( $metaData['geo'][0]['longitude'], 'number' ),
-			];
-		}
-
-		if ( ! empty( $metaData['telephone'] ) ) {
-			$local_business['telephone'] = $helper->sanitizeOutPut( $metaData['telephone'] );
-		}
-
-		if ( ! empty( $metaData['url'] ) ) {
-			$local_business['url'] = $helper->sanitizeOutPut( $metaData['url'], 'url' );
-		}
-
-		if ( Functions::isLodgingBusinessType( $category ) ) {
-			if ( ! empty( $metaData['checkinTime'] ) ) {
-				$local_business['checkinTime'] = $helper->sanitizeOutPut( $metaData['checkinTime'] );
-			}
-			if ( ! empty( $metaData['checkoutTime'] ) ) {
-				$local_business['checkoutTime'] = $helper->sanitizeOutPut( $metaData['checkoutTime'] );
-			}
-		}
-
-		if ( Functions::isMedicalType( $category ) && ! empty( $metaData['medicalSpecialty'] ) && is_array( $metaData['medicalSpecialty'] ) ) {
-			$specialties = array_values(
-				array_filter(
-					array_map(
-						function ( $specialty ) use ( $helper ) {
-							$specialty = $helper->sanitizeOutPut( $specialty );
-
-							// medicalSpecialty is a schema.org enumeration; output the full IRI.
-							return $specialty ? 'https://schema.org/' . $specialty : '';
-						},
-						$metaData['medicalSpecialty']
-					)
-				)
-			);
-			if ( ! empty( $specialties ) ) {
-				$local_business['medicalSpecialty'] = $specialties;
-			}
-		}
-
-		if ( Functions::isLocalBusinessType( $category ) && isset( $metaData['opening_hours'] ) && is_array( $metaData['opening_hours'] ) ) {
-			$local_business_opening_hours = [];
-			foreach ( $metaData['opening_hours'] as $opening_hours_single ) {
-				$opening_hours_single_schema = [
-					'@type'     => 'OpeningHoursSpecification',
-					'dayOfWeek' => $opening_hours_single['day'] ? $helper->sanitizeOutPut( $opening_hours_single['day'] ) : '',
-					'opens'     => $opening_hours_single['opens'] ? $this->normalize_opening_time( $helper->sanitizeOutPut( $opening_hours_single['opens'] ) ) : '',
-					'closes'    => $opening_hours_single['closes'] ? $this->normalize_opening_time( $helper->sanitizeOutPut( $opening_hours_single['closes'] ), true ) : '',
-				];
-				array_push( $local_business_opening_hours, $opening_hours_single_schema );
-			}
-			$local_business['openingHoursSpecification'] = $local_business_opening_hours;
-		}
-		$local_business_review = [];
-
-		if ( isset( $metaData['review_active'] ) && $metaData['review_active'] == 'show' ) {
-			$local_business_review = [
-				'@type' => 'Review',
-			];
-
-			if ( ! empty( $local_business['url'] ) ) {
-				$type_for_id                  = is_array( $local_business['@type'] ) ? $local_business['@type'][0] : $local_business['@type'];
-				$local_business_review['@id'] = $local_business['url'] . '#review-' . strtolower( $type_for_id ) . $schema_key_id;
-				$local_business['review']     = [
-					'@id' => $local_business_review['@id'],
-				];
-			}
-
-			if ( isset( $metaData['review_datePublished'] ) && ! empty( $metaData['review_datePublished'] ) ) {
-				$local_business_review['datePublished'] = $helper->sanitizeOutPut( $metaData['review_datePublished'] );
-			}
-			if ( isset( $metaData['review_body'] ) && ! empty( $metaData['review_body'] ) ) {
-				$local_business_review['reviewBody'] = $this->clean_schema_text( $metaData['review_body'] );
-			}
-
-			unset( $local_business['@context'] );
-			if ( isset( $local_business['description'] ) ) {
-				$local_business_review['description'] = Functions::filter_content( $local_business['description'], 200 );
-				unset( $local_business['description'] );
-			}
-			if ( isset( $metaData['review_sameAs'] ) && ! empty( $metaData['review_sameAs'] ) ) {
-				$sameAs = Functions::get_same_as( $helper->sanitizeOutPut( $metaData['review_sameAs'] ) );
-				if ( ! empty( $sameAs ) ) {
-					$local_business['sameAs'] = $sameAs;
-				}
-			}
-
-			if ( ! empty( $metaData['review_author'] ) ) {
-				$local_business_review['author'] = [
-					'@type' => 'Person',
-					'name'  => $helper->sanitizeOutPut( $metaData['review_author'] ),
-					'@id'   => $this->get_id_with_hash( 'person-' . sanitize_title( $metaData['review_author'] ) ),
-				];
-
-				if ( isset( $metaData['review_author_sameAs'] ) && ! empty( $metaData['review_author_sameAs'] ) ) {
-					$sameAs = Functions::get_same_as( $helper->sanitizeOutPut( $metaData['review_author_sameAs'] ) );
-					if ( ! empty( $sameAs ) ) {
-						$local_business_review['author']['sameAs'] = $sameAs;
-					}
-				}
-			}
-			if ( ! empty( $metaData['review_ratingValue'] ) ) {
-				$local_business_review['reviewRating'] = [
-					'@type'       => 'Rating',
-					'ratingValue' => esc_attr( $metaData['review_ratingValue'] ),
-				];
-				if ( ! empty( $metaData['review_bestRating'] ) ) {
-					$local_business_review['reviewRating']['bestRating'] = $helper->sanitizeOutPut( $metaData['review_bestRating'], 'number' );
-				}
-				if ( ! empty( $metaData['review_worstRating'] ) ) {
-					$local_business_review['reviewRating']['worstRating'] = $helper->sanitizeOutPut( $metaData['review_worstRating'], 'number' );
-				}
-			}
-		}
-
-		$output[] = apply_filters( 'rtseo_snippet_local_business', $local_business, $metaData );
-		if ( ! empty( $local_business_review ) ) {
-			$output[] = apply_filters( 'rtseo_snippet_local_business_review', $local_business_review, $metaData );
-		}
-
-		return $output;
 	}
 
 	/**
@@ -2773,6 +2611,7 @@ class Schema {
 	 * @return array
 	 */
 	private function build_tech_article_schema( $metaData, $helper, $schema_key_id ) {
+		$protected = Functions::is_schema_protected( $this->post_id );
 		$schema_id   = $this->get_id_with_hash( 'tech_article' . $schema_key_id );
 		$techarticle = [
 			'@type' => 'TechArticle',
@@ -2800,14 +2639,9 @@ class Schema {
 			}
 		} else {
 			$post = get_post( $this->post_id );
-			if ( $post && ! empty( $author_name = get_the_author_meta( 'display_name', $post->post_author ) ) ) {
-				$author_url            = trailingslashit( get_author_posts_url( $post->post_author ) );
-				$techarticle['author'] = [
-					'@type' => 'Person',
-					'@id'   => $author_url . '#person-' . sanitize_title( $author_name ),
-					'url'   => $author_url,
-					'name'  => $helper->sanitizeOutPut( $author_name ),
-				];
+			// Privacy-safe author: no login-revealing archive url, opaque @id.
+			if ( $post && ! empty( $author_person = SchemaFns::get_author_person( $post->post_author ) ) ) {
+				$techarticle['author'] = $author_person;
 			}
 		}
 
@@ -2830,10 +2664,12 @@ class Schema {
 
 		if ( ! empty( $metaData['description'] ) ) {
 			$techarticle['description'] = $this->clean_schema_text( $metaData['description'] );
-		} else {
+		} elseif ( ! $protected ) {
 			$techarticle['description'] = $this->clean_schema_text( get_the_excerpt( $this->post_id ) );
 		}
-		if ( ! empty( $metaData['articleBody'] ) ) {
+		if ( $protected ) {
+			// Password-protected: no body text in public schema.
+		} elseif ( ! empty( $metaData['articleBody'] ) ) {
 			$techarticle['articleBody'] = $this->clean_schema_text( $metaData['articleBody'] );
 		} else {
 			$post_content = get_post_field( 'post_content', $this->post_id );
@@ -3808,6 +3644,7 @@ class Schema {
 	 * @return array
 	 */
 	private function build_blog_posting_schema( $metaData, $helper, $schema_key_id ) {
+		$protected = Functions::is_schema_protected( $this->post_id );
 		$output      = [];
 		$schema_id   = $this->get_id_with_hash( 'blog_posting' . $schema_key_id );
 		$blogPosting = [
@@ -3829,14 +3666,9 @@ class Schema {
 			}
 		} else {
 			$post = get_post( $this->post_id );
-			if ( $post && ! empty( $author_name = get_the_author_meta( 'display_name', $post->post_author ) ) ) {
-				$author_url            = trailingslashit( get_author_posts_url( $post->post_author ) );
-				$blogPosting['author'] = [
-					'@type' => 'Person',
-					'@id'   => $author_url . '#person-' . sanitize_title( $author_name ),
-					'url'   => $author_url,
-					'name'  => $helper->sanitizeOutPut( $author_name ),
-				];
+			// Privacy-safe author: no login-revealing archive url, opaque @id.
+			if ( $post && ! empty( $author_person = SchemaFns::get_author_person( $post->post_author ) ) ) {
+				$blogPosting['author'] = $author_person;
 			}
 		}
 		$image_id = get_post_thumbnail_id( $this->post_id );
@@ -3856,11 +3688,13 @@ class Schema {
 		];
 		if ( ! empty( $metaData['description'] ) ) {
 			$blogPosting['description'] = $this->clean_schema_text( $metaData['description'] );
-		} else {
+		} elseif ( ! $protected ) {
 			$blogPosting['description'] = $this->clean_schema_text( get_the_excerpt( $this->post_id ) );
 		}
 
-		if ( ! empty( $metaData['articleBody'] ) ) {
+		if ( $protected ) {
+			// Password-protected: no body text in public schema.
+		} elseif ( ! empty( $metaData['articleBody'] ) ) {
 			$blogPosting['articleBody'] = $this->clean_schema_text( Functions::filter_content( $metaData['articleBody'], 500 ) );
 		} else {
 			$post_content = get_post_field( 'post_content', $this->post_id );
@@ -3909,6 +3743,7 @@ class Schema {
 	 * @return array
 	 */
 	private function build_news_article_schema( $metaData, $helper, $schema_key_id ) {
+		$protected = Functions::is_schema_protected( $this->post_id );
 		$output      = [];
 		$schema_id   = $this->get_id_with_hash( 'news_article' . $schema_key_id );
 		$newsArticle = [
@@ -3931,14 +3766,9 @@ class Schema {
 			}
 		} else {
 			$post = get_post( $this->post_id );
-			if ( $post && ! empty( $author_name = get_the_author_meta( 'display_name', $post->post_author ) ) ) {
-				$author_url            = trailingslashit( get_author_posts_url( $post->post_author ) );
-				$newsArticle['author'] = [
-					'@type' => 'Person',
-					'@id'   => $author_url . '#person-' . sanitize_title( $author_name ),
-					'url'   => $author_url,
-					'name'  => $helper->sanitizeOutPut( $author_name ),
-				];
+			// Privacy-safe author: no login-revealing archive url, opaque @id.
+			if ( $post && ! empty( $author_person = SchemaFns::get_author_person( $post->post_author ) ) ) {
+				$newsArticle['author'] = $author_person;
 			}
 		}
 		$image_id = get_post_thumbnail_id( $this->post_id );
@@ -3960,11 +3790,13 @@ class Schema {
 
 		if ( ! empty( $metaData['description'] ) ) {
 			$newsArticle['description'] = $this->clean_schema_text( $metaData['description'] );
-		} else {
+		} elseif ( ! $protected ) {
 			$newsArticle['description'] = $this->clean_schema_text( get_the_excerpt( $this->post_id ) );
 		}
 
-		if ( ! empty( $metaData['articleBody'] ) ) {
+		if ( $protected ) {
+			// Password-protected: no body text in public schema.
+		} elseif ( ! empty( $metaData['articleBody'] ) ) {
 			$newsArticle['articleBody'] = $this->clean_schema_text( Functions::filter_content( $metaData['articleBody'], 500 ) );
 		} else {
 			$post_content = get_post_field( 'post_content', $this->post_id );
@@ -4014,6 +3846,7 @@ class Schema {
 	 * @return array
 	 */
 	private function build_article_schema( $metaData, $helper, $schema_key_id ) {
+		$protected = Functions::is_schema_protected( $this->post_id );
 		$output    = [];
 		$schema_id = $this->get_id_with_hash( 'article' . $schema_key_id );
 		$article   = [
@@ -4035,14 +3868,9 @@ class Schema {
 			}
 		} else {
 			$post = get_post( $this->post_id );
-			if ( $post && ! empty( $author_name = get_the_author_meta( 'display_name', $post->post_author ) ) ) {
-				$author_url        = trailingslashit( get_author_posts_url( $post->post_author ) );
-				$article['author'] = [
-					'@type' => 'Person',
-					'@id'   => $author_url . '#person-' . sanitize_title( $author_name ),
-					'url'   => $author_url,
-					'name'  => $helper->sanitizeOutPut( $author_name ),
-				];
+			// Privacy-safe author: no login-revealing archive url, opaque @id.
+			if ( $post && ! empty( $author_person = SchemaFns::get_author_person( $post->post_author ) ) ) {
+				$article['author'] = $author_person;
 			}
 		}
 		$article['publisher'] = [
@@ -4066,11 +3894,13 @@ class Schema {
 		$article['dateModified']  = get_the_modified_date( DATE_W3C, $this->post_id );
 		if ( ! empty( $metaData['description'] ) ) {
 			$article['description'] = $this->clean_schema_text( $metaData['description'] );
-		} else {
+		} elseif ( ! $protected ) {
 			$article['description'] = $this->clean_schema_text( get_the_excerpt( $this->post_id ) );
 		}
 
-		if ( ! empty( $metaData['articleBody'] ) ) {
+		if ( $protected ) {
+			// Password-protected: no body text in public schema.
+		} elseif ( ! empty( $metaData['articleBody'] ) ) {
 			$article['articleBody'] = $this->clean_schema_text( $metaData['articleBody'] );
 		} else {
 			$post_content = get_post_field( 'post_content', $this->post_id );
@@ -4245,8 +4075,10 @@ class Schema {
 	 * @param int    $max_len Maximum character length.
 	 *
 	 * @return string
+	 *
+	 * Public: shared with the Pro per-page LocalBusiness builder.
 	 */
-	private function clean_schema_text( $text, $max_len = 0 ) {
+	public function clean_schema_text( $text, $max_len = 0 ) {
 		$text = strip_shortcodes( $text );
 		$text = html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 		$text = wp_strip_all_tags( $text );
@@ -4325,14 +4157,9 @@ class Schema {
 				$article['description'] = substr( $post_content, 0, 250 );
 			}
 		}
-		if ( ! empty( $author = get_the_author_meta( 'display_name', $post->post_author ) ) ) {
-			$author_url        = trailingslashit( get_author_posts_url( $post->post_author ) );
-			$article['author'] = [
-				'@type' => 'Person',
-				'@id'   => $author_url . '#person-' . sanitize_title( $author ),
-				'url'   => $author_url,
-				'name'  => $helper->sanitizeOutPut( $author ),
-			];
+		// Privacy-safe author: no login-revealing archive url, opaque @id.
+		if ( ! empty( $author_person = SchemaFns::get_author_person( $post->post_author ) ) ) {
+			$article['author'] = $author_person;
 		}
 		if ( ! empty( $image_id = get_post_thumbnail_id( $post->ID ) ) ) {
 			$img              = $helper->imageInfo( absint( $image_id ) );
@@ -4383,14 +4210,9 @@ class Schema {
 			$techArticle['headline'] = $helper->sanitizeOutPut( $post->post_title );
 		}
 		$post_content = $this->clean_schema_text( $post->post_content );
-		if ( ! empty( $author = get_the_author_meta( 'display_name', $post->post_author ) ) ) {
-			$author_url            = trailingslashit( get_author_posts_url( $post->post_author ) );
-			$techArticle['author'] = [
-				'@type' => 'Person',
-				'@id'   => $author_url . '#person-' . sanitize_title( $author ),
-				'url'   => $author_url,
-				'name'  => $helper->sanitizeOutPut( $author ),
-			];
+		// Privacy-safe author: no login-revealing archive url, opaque @id.
+		if ( ! empty( $author_person = SchemaFns::get_author_person( $post->post_author ) ) ) {
+			$techArticle['author'] = $author_person;
 		}
 
 		if ( ! empty( $image_id = get_post_thumbnail_id( $post->ID ) ) ) {
@@ -4460,14 +4282,9 @@ class Schema {
 				$newsArticle['description'] = substr( $post_content, 0, 250 );
 			}
 		}
-		if ( ! empty( $author = get_the_author_meta( 'display_name', $post->post_author ) ) ) {
-			$author_url            = trailingslashit( get_author_posts_url( $post->post_author ) );
-			$newsArticle['author'] = [
-				'@type' => 'Person',
-				'@id'   => $author_url . '#person-' . sanitize_title( $author ),
-				'url'   => $author_url,
-				'name'  => $helper->sanitizeOutPut( $author ),
-			];
+		// Privacy-safe author: no login-revealing archive url, opaque @id.
+		if ( ! empty( $author_person = SchemaFns::get_author_person( $post->post_author ) ) ) {
+			$newsArticle['author'] = $author_person;
 		}
 		if ( ! empty( $image_id = get_post_thumbnail_id( $post->ID ) ) ) {
 			$img                  = $helper->imageInfo( absint( $image_id ) );
@@ -4517,21 +4334,14 @@ class Schema {
 		}
 		$post_content = $this->clean_schema_text( $post->post_content );
 		$raw_excerpt = ! empty( $post->post_excerpt )
-			? wp_strip_all_tags( $post->post_excerpt )
+			? Functions::schema_plain_text( $post->post_excerpt )
 			: ( $post_content ? $post_content : '' );
 		if ( $raw_excerpt ) {
-			$raw_excerpt = html_entity_decode( $raw_excerpt, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-			$raw_excerpt = preg_replace( '/\s+/', ' ', trim( $raw_excerpt ) );
 			$blogPosting['description'] = mb_substr( $raw_excerpt, 0, 250 );
 		}
-		if ( ! empty( $author = get_the_author_meta( 'display_name', $post->post_author ) ) ) {
-			$author_url            = trailingslashit( get_author_posts_url( $post->post_author ) );
-			$blogPosting['author'] = [
-				'@type' => 'Person',
-				'@id'   => $author_url . '#person-' . sanitize_title( $author ),
-				'url'   => $author_url,
-				'name'  => $helper->sanitizeOutPut( $author ),
-			];
+		// Privacy-safe author: no login-revealing archive url, opaque @id.
+		if ( ! empty( $author_person = SchemaFns::get_author_person( $post->post_author ) ) ) {
+			$blogPosting['author'] = $author_person;
 		}
 		if ( ! empty( $image_id = get_post_thumbnail_id( $post->ID ) ) ) {
 			$img                  = $helper->imageInfo( absint( $image_id ) );
@@ -4582,14 +4392,9 @@ class Schema {
 			],
 			'datePublished' => $helper->sanitizeOutPut( get_the_date( 'c' ) ),
 		];
-		if ( ! empty( $author = get_the_author_meta( 'display_name', $post->post_author ) ) ) {
-			$author_url     = trailingslashit( get_author_posts_url( $post->post_author ) );
-			$book['author'] = [
-				'@type' => 'Person',
-				'@id'   => $author_url . '#person-' . sanitize_title( $author ),
-				'url'   => $author_url,
-				'name'  => $helper->sanitizeOutPut( $author ),
-			];
+		// Privacy-safe author: no login-revealing archive url, opaque @id.
+		if ( ! empty( $author_person = SchemaFns::get_author_person( $post->post_author ) ) ) {
+			$book['author'] = $author_person;
 		}
 		// Optional but recommended for Rich Results.
 		if ( ! empty( $image_id = get_post_thumbnail_id( $post->ID ) ) ) {

@@ -14,6 +14,7 @@ namespace Rtrs\AI;
 
 use Rtrs\Helpers\Functions;
 use Rtrs\Modules\Review\Helpers\ReviewFns;
+use Rtrs\Modules\Schema\Helpers\SchemaFns;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -43,7 +44,8 @@ class ContentExtractor {
 	 * @return void
 	 */
 	public function set_post( $post ) {
-		$this->post = $post;
+		// Password-protected: title and SEO meta only, never the body.
+		$this->post = Functions::schema_safe_post( $post );
 	}
 
 	/**
@@ -56,7 +58,8 @@ class ContentExtractor {
 	 * @return array|\WP_Error Structured payload array or WP_Error on failure.
 	 */
 	public function extract( $post_id ) {
-		$this->post = get_post( $post_id );
+		// Password-protected: title and SEO meta only, never the body (see Functions::schema_safe_post()).
+		$this->post = Functions::schema_safe_post( get_post( $post_id ) );
 
 		if ( ! $this->post ) {
 			return new \WP_Error( 'invalid_post', __( 'Post not found.', 'review-schema' ) );
@@ -96,11 +99,12 @@ class ContentExtractor {
 			'body'           => $this->get_clean_body(),
 			'excerpt'        => $this->get_excerpt(),
 			'post_type'      => $this->post->post_type,
+			// Privacy-safe author: no login-revealing name or archive url, and
+			// no Gravatar URL (an email hash the schema does not need).
 			'author'         => [
-				'name'   => get_the_author_meta( 'display_name', $author_id ),
-				'bio'    => get_the_author_meta( 'description', $author_id ),
-				'url'    => get_author_posts_url( $author_id ),
-				'avatar' => get_avatar_url( $author_id, [ 'size' => 96 ] ),
+				'name' => SchemaFns::get_author_schema_name( $author_id ),
+				'bio'  => get_the_author_meta( 'description', $author_id ),
+				'url'  => SchemaFns::get_author_schema_url( $author_id ),
 			],
 			'publish_date'   => get_the_date( 'c', $this->post ),
 			'modified_date'  => get_the_modified_date( 'c', $this->post ),
@@ -134,13 +138,17 @@ class ContentExtractor {
 		 * Delegated via filter so Pro can provide full product data.
 		 * Free version defaults to null (no product data extraction).
 		 */
-		$product_data = apply_filters( 'rtrs_ai_extract_wc_product_data', null, $this->post );
+		// An installed Pro older than the paired version still calls extraction
+		// methods that now live in Pro; skip its product/course hooks.
+		$pro_outdated = \Rtrs\Controllers\Admin\ProCompatibilityNotice::is_pro_outdated();
+
+		$product_data = $pro_outdated ? null : apply_filters( 'rtrs_ai_extract_wc_product_data', null, $this->post );
 
 		if ( $product_data ) {
 			$signals['wc_product'] = $product_data;
 		}
 
-		$edd_data = apply_filters( 'rtrs_ai_extract_edd_product_data', null, $this->post );
+		$edd_data = $pro_outdated ? null : apply_filters( 'rtrs_ai_extract_edd_product_data', null, $this->post );
 
 		if ( $edd_data ) {
 			$signals['edd_product'] = $edd_data;
@@ -155,7 +163,7 @@ class ContentExtractor {
 		}
 
 		// Course data extraction — delegated to Pro via filter.
-		$course_data = apply_filters( 'rtrs_ai_extract_course_data', null, $this->post );
+		$course_data = $pro_outdated ? null : apply_filters( 'rtrs_ai_extract_course_data', null, $this->post );
 
 		if ( $course_data ) {
 			$signals['tutor_course'] = $course_data;
@@ -240,7 +248,7 @@ class ContentExtractor {
 			'site_name'     => get_bloginfo( 'name' ),
 			'site_url'      => home_url( '/' ),
 			'site_logo'     => $custom_logo_id ? wp_get_attachment_image_url( $custom_logo_id, 'full' ) : '',
-			'language'      => get_locale(),
+			'language'      => SchemaFns::sanitize_bcp47_language( get_locale() ), // BCP 47, so the AI copies de-DE, not de_DE.
 			'breadcrumbs'   => $this->build_breadcrumbs(),
 			'page_template' => get_page_template_slug( $this->post ) ?: 'default',
 			'is_front_page' => ( (int) get_option( 'page_on_front' ) === $this->post->ID ),
@@ -255,12 +263,13 @@ class ContentExtractor {
 	 * @return string Cleaned body text.
 	 */
 	private function get_clean_body() {
-		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- "the_content" is a WP core filter; we apply it to render post content.
-		$content = apply_filters( 'the_content', $this->post->post_content );
-		$content = wp_strip_all_tags( $content );
-		$content = html_entity_decode( $content, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-		$content = preg_replace( '/\s+/', ' ', $content );
-		$content = trim( $content );
+		// Password-protected: never render the body (builder filters may ignore the emptied copy).
+		if ( Functions::is_schema_protected( $this->post ) ) {
+			return '';
+		}
+
+		// Shared with ArticleBodySync so the_content renders once per request.
+		$content = ArticleBodySync::get_plain_text( $this->post );
 
 		$words = explode( ' ', $content );
 
@@ -280,14 +289,12 @@ class ContentExtractor {
 	 * @return string Post excerpt.
 	 */
 	private function get_excerpt() {
-		$excerpt = $this->post->post_excerpt
-			? $this->post->post_excerpt
-			: wp_trim_words( wp_strip_all_tags( $this->post->post_content ), 55 );
+		// Decode once, then strip tags (an encoded tag never survives as markup).
+		if ( $this->post->post_excerpt ) {
+			return Functions::schema_plain_text( $this->post->post_excerpt );
+		}
 
-		$excerpt = html_entity_decode( $excerpt, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-		$excerpt = preg_replace( '/\s+/', ' ', $excerpt );
-
-		return trim( $excerpt );
+		return wp_trim_words( Functions::schema_plain_text( $this->post->post_content ), 55, "\u{2026}" );
 	}
 
 	/**
@@ -470,215 +477,6 @@ class ContentExtractor {
 		}
 
 		return null;
-	}
-
-	/**
-	 * Extract Tutor LMS course data for schema generation.
-	 *
-	 * @return array|null Course data or null if not a Tutor course.
-	 */
-	public function extract_tutor_course_data() {
-		if ( ! function_exists( 'tutor_utils' ) ) {
-			return null;
-		}
-
-		$post_id = $this->post->ID;
-		$utils   = tutor_utils();
-
-		// Duration.
-		$duration = get_post_meta( $post_id, '_course_duration', true );
-
-		// Level.
-		$level = get_post_meta( $post_id, '_tutor_course_level', true );
-
-		// Price.
-		$price_type = get_post_meta( $post_id, '_tutor_course_price_type', true );
-		$price      = '';
-		$currency   = '';
-
-		if ( 'paid' === $price_type ) {
-			$product_id = get_post_meta( $post_id, '_tutor_course_product_id', true );
-
-			if ( $product_id && function_exists( 'wc_get_product' ) ) {
-				$product  = wc_get_product( $product_id );
-				$price    = $product ? $product->get_price() : '';
-				$currency = function_exists( 'get_woocommerce_currency' ) ? get_woocommerce_currency() : 'USD';
-			}
-
-			if ( ! $price ) {
-				$price = get_post_meta( $post_id, 'tutor_course_price', true );
-			}
-		}
-
-		// Instructor.
-		$instructors = $utils->get_instructors_by_course( $post_id );
-		$instructor  = [];
-
-		if ( ! empty( $instructors ) && is_array( $instructors ) ) {
-			$inst = is_object( $instructors[0] ) ? $instructors[0] : null;
-
-			if ( $inst ) {
-				$instructor = [
-					'name' => $inst->display_name ?? '',
-					'url'  => get_author_posts_url( $inst->ID ?? 0 ),
-				];
-			}
-		}
-
-		// Rating — check review-schema's own ratings first, then Tutor native.
-		$rating = [];
-
-		if ( Functions::isEnableReviewByPostType( $this->post->post_type ) ) {
-			$avg   = ReviewFns::getAvgRatings( $post_id, true );
-			$total = ReviewFns::getTotalRatings( $post_id );
-
-			if ( $avg && $total ) {
-				$rating = [
-					'average_rating' => (float) $avg,
-					'review_count'   => (int) $total,
-					'rating_count'   => (int) $total,
-				];
-			}
-		} else {
-			$rating_data = $utils->get_course_rating( $post_id );
-
-			if ( $rating_data && ! empty( $rating_data->rating_avg ) && $rating_data->rating_avg > 0 ) {
-				$rating = [
-					'average_rating' => (float) $rating_data->rating_avg,
-					'rating_count'   => (int) ( $rating_data->rating_count ?? 0 ),
-				];
-			}
-		}
-
-		// Enrolled students.
-		$enrolled = method_exists( $utils, 'count_enrolled_users_by_course' )
-			? (int) $utils->count_enrolled_users_by_course( $post_id )
-			: 0;
-
-		// Course benefits / requirements.
-		$benefits     = get_post_meta( $post_id, '_tutor_course_benefits', true );
-		$requirements = get_post_meta( $post_id, '_tutor_course_requirements', true );
-
-		return array_filter(
-			[
-				'duration'     => $duration,
-				'level'        => $level,
-				'price_type'   => $price_type,
-				'price'        => $price,
-				'currency'     => $currency,
-				'instructor'   => $instructor,
-				'rating'       => $rating,
-				'enrolled'     => $enrolled,
-				'benefits'     => $benefits,
-				'requirements' => $requirements,
-			]
-		);
-	}
-
-	/**
-	 * Extract LearnPress course data for schema generation.
-	 *
-	 * @return array|null Course data or null if not a LearnPress course.
-	 */
-	public function extract_learnpress_course_data() {
-		if ( ! function_exists( 'learn_press_get_course' ) ) {
-			return null;
-		}
-
-		$post_id = $this->post->ID;
-
-		// Price.
-		$price    = '';
-		$currency = '';
-
-		$lp_course = learn_press_get_course( $post_id );
-
-		if ( $lp_course && method_exists( $lp_course, 'get_price' ) ) {
-			$price = $lp_course->get_price();
-		}
-
-		if ( ! $price ) {
-			$price = get_post_meta( $post_id, '_lp_regular_price', true )
-				?: get_post_meta( $post_id, '_lp_price', true );
-		}
-
-		$price_type = ( $price && (float) $price > 0 ) ? 'paid' : 'free';
-
-		if ( 'paid' === $price_type ) {
-			$currency = function_exists( 'learn_press_get_currency' ) ? learn_press_get_currency() : 'USD';
-		}
-
-		$sale_price = get_post_meta( $post_id, '_lp_sale_price', true );
-
-		// Level.
-		$level = get_post_meta( $post_id, '_lp_level', true );
-
-		// Duration.
-		$duration = get_post_meta( $post_id, '_lp_duration', true );
-
-		// Instructor.
-		$author_id  = $this->post->post_author;
-		$instructor = [];
-
-		if ( $author_id ) {
-			$instructor = [
-				'name' => get_the_author_meta( 'display_name', $author_id ),
-				'url'  => get_author_posts_url( $author_id ),
-			];
-		}
-
-		// Rating — check review-schema's own ratings first, then LearnPress native.
-		$rating = [];
-
-		if ( Functions::isEnableReviewByPostType( $this->post->post_type ) ) {
-			$avg   = ReviewFns::getAvgRatings( $post_id, true );
-			$total = ReviewFns::getTotalRatings( $post_id );
-
-			if ( $avg && $total ) {
-				$rating = [
-					'average_rating' => (float) $avg,
-					'review_count'   => (int) $total,
-					'rating_count'   => (int) $total,
-				];
-			}
-		} else {
-			// Fallback to LearnPress native ratings (learnpress-course-review plugin).
-			global $wpdb;
-
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Aggregating native ratings via JOIN; caching is not applicable per-request.
-			$result = $wpdb->get_row(
-				$wpdb->prepare(
-					"SELECT COUNT(cm.meta_value) AS rating_count, AVG(cm.meta_value) AS rating_avg
-					FROM {$wpdb->comments} c
-					INNER JOIN {$wpdb->commentmeta} cm ON c.comment_ID = cm.comment_id
-					WHERE c.comment_post_ID = %d
-					AND c.comment_approved = 1
-					AND cm.meta_key = '_lpr_rating'",
-					$post_id
-				)
-			);
-
-			if ( $result && $result->rating_count > 0 && (float) $result->rating_avg > 0 ) {
-				$rating = [
-					'average_rating' => round( (float) $result->rating_avg, 2 ),
-					'review_count'   => (int) $result->rating_count,
-					'rating_count'   => (int) $result->rating_count,
-				];
-			}
-		}
-
-		return array_filter(
-			[
-				'duration'   => $duration,
-				'level'      => $level,
-				'price_type' => $price_type,
-				'price'      => $price,
-				'sale_price' => $sale_price,
-				'currency'   => $currency,
-				'instructor' => $instructor,
-				'rating'     => $rating,
-			]
-		);
 	}
 
 	private function extract_embedded_media() {
@@ -937,398 +735,6 @@ class ContentExtractor {
 		return $count;
 	}
 
-	public function extract_woocommerce_product_data() {
-		if ( ! function_exists( 'wc_get_product' ) ) {
-			return null;
-		}
-
-		$product = wc_get_product( $this->post->ID );
-
-		if ( ! $product ) {
-			return null;
-		}
-
-		$currency = function_exists( 'get_woocommerce_currency' ) ? get_woocommerce_currency() : 'USD';
-
-		$pricing = array_filter(
-			[
-				'currency'      => $currency,
-				'price'         => $product->get_price(),
-				'regular_price' => $product->get_regular_price(),
-				'sale_price'    => $product->get_sale_price(),
-				'on_sale'       => $product->is_on_sale(),
-			]
-		);
-
-		$sale_to = $product->get_date_on_sale_to();
-
-		if ( $sale_to ) {
-			$pricing['sale_date_to'] = $sale_to->date( 'c' );
-		}
-
-		$variation_count = 0;
-
-		if ( $product->is_type( 'variable' ) && method_exists( $product, 'get_variation_prices' ) ) {
-			$prices = $product->get_variation_prices( true );
-
-			if ( ! empty( $prices['price'] ) ) {
-				$pricing['min_price'] = min( $prices['price'] );
-				$pricing['max_price'] = max( $prices['price'] );
-			}
-
-			$variation_count = count( $product->get_children() );
-		}
-
-		$stock_status     = $product->get_stock_status();
-		$availability_map = [
-			'instock'     => 'https://schema.org/InStock',
-			'outofstock'  => 'https://schema.org/OutOfStock',
-			'onbackorder' => 'https://schema.org/BackOrder',
-		];
-
-		$sku = $product->get_sku();
-		// Fallback to product ID if SKU is not set.
-		if ( empty( $sku ) ) {
-			$sku = (string) $product->get_id();
-		}
-		$gtin = method_exists( $product, 'get_global_unique_id' ) ? $product->get_global_unique_id() : '';
-
-		$brand            = '';
-		$brand_taxonomies = [ 'product_brand', 'pwb-brand', 'pa_brand' ];
-
-		foreach ( $brand_taxonomies as $tax ) {
-			if ( taxonomy_exists( $tax ) ) {
-				$terms = get_the_terms( $this->post->ID, $tax );
-
-				if ( $terms && ! is_wp_error( $terms ) ) {
-					$brand = $terms[0]->name;
-					break;
-				}
-			}
-		}
-
-		$attributes = [];
-
-		foreach ( $product->get_attributes() as $attr ) {
-			if ( is_object( $attr ) && method_exists( $attr, 'get_name' ) ) {
-				$name   = wc_attribute_label( $attr->get_name() );
-				$values = $attr->is_taxonomy()
-					? wc_get_product_terms( $this->post->ID, $attr->get_name(), [ 'fields' => 'names' ] )
-					: $attr->get_options();
-
-				$attributes[ $name ] = is_array( $values ) ? implode( ', ', $values ) : (string) $values;
-			}
-		}
-
-		$categories = [];
-		$cat_terms  = get_the_terms( $this->post->ID, 'product_cat' );
-
-		if ( $cat_terms && ! is_wp_error( $cat_terms ) ) {
-			foreach ( $cat_terms as $term ) {
-				$categories[] = $term->name;
-			}
-		}
-
-		$reviews = [];
-
-		if ( $product->get_reviews_allowed() ) {
-			$reviews = [
-				'average_rating' => (float) $product->get_average_rating(),
-				'review_count'   => (int) $product->get_review_count(),
-				'rating_counts'  => $product->get_rating_counts(),
-			];
-
-			$review_comments = get_comments(
-				[
-					'post_id'  => $this->post->ID,
-					'type'     => 'review',
-					'status'   => 'approve',
-					'number'   => 2,
-					// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Necessary meta query for plugin feature.
-					'meta_key' => 'rating',
-					'orderby'  => 'meta_value_num',
-					'order'    => 'DESC',
-				]
-			);
-
-			$review_items = [];
-
-			foreach ( $review_comments as $comment ) {
-				$rating = (int) get_comment_meta( $comment->comment_ID, 'rating', true );
-
-				$review_items[] = array_filter(
-					[
-						'author' => $comment->comment_author,
-						'date'   => get_comment_date( 'c', $comment ),
-						'rating' => $rating ?: null,
-						'text'   => wp_strip_all_tags( $comment->comment_content ),
-					]
-				);
-			}
-
-			if ( ! empty( $review_items ) ) {
-				$reviews['items'] = $review_items;
-			}
-		}
-
-		$gallery = [];
-
-		foreach ( $product->get_gallery_image_ids() as $img_id ) {
-			$src = wp_get_attachment_image_src( $img_id, 'full' );
-
-			if ( $src ) {
-				$gallery[] = [
-					'url'    => $src[0],
-					'width'  => $src[1],
-					'height' => $src[2],
-				];
-			}
-		}
-
-		$weight     = $product->get_weight();
-		$dimensions = array_filter(
-			[
-				'length' => $product->get_length(),
-				'width'  => $product->get_width(),
-				'height' => $product->get_height(),
-			]
-		);
-
-		$weight_unit = function_exists( 'get_option' ) ? get_option( 'woocommerce_weight_unit', 'kg' ) : 'kg';
-		$dim_unit    = function_exists( 'get_option' ) ? get_option( 'woocommerce_dimension_unit', 'cm' ) : 'cm';
-
-		$prices_include_tax = 'yes' === get_option( 'woocommerce_prices_include_tax', 'no' );
-
-		return array_filter(
-			[
-				'product_type'       => $product->get_type(),
-				'pricing'            => $pricing,
-				'stock_status'       => $stock_status,
-				'availability'       => $availability_map[ $stock_status ] ?? '',
-				'sku'                => $sku,
-				'gtin'               => $gtin,
-				'brand'              => $brand,
-				'categories'         => $categories,
-				'attributes'         => $attributes,
-				'reviews'            => $reviews,
-				'gallery'            => $gallery,
-				'weight'             => $weight ? $weight . ' ' . $weight_unit : '',
-				'dimensions'         => ! empty( $dimensions ) ? $dimensions : null,
-				'dimension_unit'     => ! empty( $dimensions ) ? $dim_unit : '',
-				'is_virtual'         => $product->is_virtual(),
-				'is_downloadable'    => $product->is_downloadable(),
-				'total_sales'        => (int) $product->get_total_sales(),
-				'variation_count'    => $variation_count,
-				'variations'         => $this->extract_wc_variations( $product, $currency, $availability_map ),
-				'prices_include_tax' => $prices_include_tax,
-			]
-		);
-	}
-
-	/**
-	 * Extract WooCommerce product variation details for ProductGroup schema.
-	 *
-	 * Only extracts when review-schema-pro is active.
-	 *
-	 * @since 1.0.0
-	 *
-	 * @param \WC_Product $product          The parent product.
-	 * @param string      $currency         Store currency code.
-	 * @param array       $availability_map Stock status to schema.org URL map.
-	 *
-	 * @return array|null Variation data or null.
-	 */
-	public function extract_wc_variations( $product, $currency, $availability_map ) {
-		if ( ! $product->is_type( 'variable' ) ) {
-			return null;
-		}
-
-		$children  = $product->get_children();
-		$varies_by = [];
-		$variants  = [];
-
-		foreach ( $children as $variation_id ) {
-			$variation = wc_get_product( $variation_id );
-
-			if ( ! $variation || ! $variation->exists() ) {
-				continue;
-			}
-
-			$attrs         = $variation->get_variation_attributes();
-			$variant_attrs = [];
-
-			foreach ( $attrs as $attr_key => $attr_value ) {
-				$taxonomy = str_replace( 'attribute_', '', $attr_key );
-				$label    = wc_attribute_label( $taxonomy, $product );
-
-				if ( $attr_value && taxonomy_exists( $taxonomy ) ) {
-					$term       = get_term_by( 'slug', $attr_value, $taxonomy );
-					$attr_value = $term ? $term->name : $attr_value;
-				}
-
-				$variant_attrs[ $label ] = $attr_value ?: __( 'Any', 'review-schema' );
-
-				if ( ! in_array( $label, $varies_by, true ) ) {
-					$varies_by[] = $label;
-				}
-			}
-
-			$stock  = $variation->get_stock_status();
-			$img_id = $variation->get_image_id();
-			$image  = $img_id ? wp_get_attachment_image_url( $img_id, 'full' ) : '';
-
-			$variants[] = array_filter(
-				[
-					'variation_id'  => $variation_id,
-					'sku'           => $variation->get_sku(),
-					'name'          => $variation->get_name(),
-					'description'   => $variation->get_description(),
-					'attributes'    => $variant_attrs,
-					'price'         => $variation->get_price(),
-					'regular_price' => $variation->get_regular_price(),
-					'sale_price'    => $variation->get_sale_price(),
-					'currency'      => $currency,
-					'stock_status'  => $stock,
-					'availability'  => $availability_map[ $stock ] ?? '',
-					'image'         => $image,
-				]
-			);
-		}
-
-		if ( empty( $variants ) ) {
-			return null;
-		}
-
-		return [
-			'varies_by' => $varies_by,
-			'items'     => $variants,
-		];
-	}
-
-	/**
-	 * Extract Easy Digital Downloads product data.
-	 *
-	 * @since 1.0.0
-	 *
-	 * @return array|null EDD product data or null.
-	 */
-	public function extract_edd_product_data() {
-		if ( ! function_exists( 'edd_get_download' ) ) {
-			return null;
-		}
-
-		if ( 'download' !== $this->post->post_type ) {
-			return null;
-		}
-
-		$download = edd_get_download( $this->post->ID );
-
-		if ( ! $download ) {
-			return null;
-		}
-
-		$currency = function_exists( 'edd_get_currency' )
-			? edd_get_currency()
-			: ( function_exists( 'edd_get_option' ) ? edd_get_option( 'currency', 'USD' ) : 'USD' );
-		$price    = $download->get_price();
-
-		$categories = [];
-		$cat_terms  = get_the_terms( $this->post->ID, 'download_category' );
-
-		if ( $cat_terms && ! is_wp_error( $cat_terms ) ) {
-			foreach ( $cat_terms as $term ) {
-				$categories[] = $term->name;
-			}
-		}
-
-		$tags      = [];
-		$tag_terms = get_the_terms( $this->post->ID, 'download_tag' );
-
-		if ( $tag_terms && ! is_wp_error( $tag_terms ) ) {
-			foreach ( $tag_terms as $term ) {
-				$tags[] = $term->name;
-			}
-		}
-
-		$sku = $download->get_sku();
-		// Fallback to download ID if SKU is not set.
-		if ( empty( $sku ) ) {
-			$sku = (string) $download->get_ID();
-		}
-
-		$data = [
-			'product_type' => $download->has_variable_prices() ? 'variable' : 'simple',
-			'pricing'      => [
-				'currency' => $currency,
-				'price'    => $price,
-			],
-			'sku'          => $sku,
-			'categories'   => $categories,
-			'tags'         => $tags,
-			'sales'        => (int) $download->get_sales(),
-			'is_free'      => ! (bool) $price,
-			'is_bundled'   => $download->is_bundled_download(),
-		];
-
-		/** Include variable pricing details when pro is active. */
-		$variations = $this->extract_edd_variations( $download, $currency );
-
-		if ( $variations ) {
-			$data['variations'] = $variations;
-		}
-
-		return array_filter( $data );
-	}
-
-	/**
-	 * Extract EDD variable pricing tiers for product offers schema.
-	 *
-	 * EDD "variations" are pricing tiers (e.g. Personal, Business, Developer),
-	 * not actual product variants — they become multiple Offer objects.
-	 *
-	 * @since 1.0.0
-	 *
-	 * @param \EDD_Download $download The EDD download object.
-	 * @param string        $currency Store currency code.
-	 *
-	 * @return array|null Variable pricing data or null.
-	 */
-	public function extract_edd_variations( $download, $currency ) {
-		if ( ! $download->has_variable_prices() ) {
-			return null;
-		}
-
-		$prices   = $download->get_prices();
-		$variants = [];
-
-		if ( empty( $prices ) || ! is_array( $prices ) ) {
-			return null;
-		}
-
-		foreach ( $prices as $price_id => $price_option ) {
-			$name   = $price_option['name'] ?? '';
-			$amount = isset( $price_option['amount'] ) ? $price_option['amount'] : 0;
-
-			$variants[] = array_filter(
-				[
-					'price_id' => $price_id,
-					'name'     => $name,
-					'price'    => $amount,
-					'currency' => $currency,
-				]
-			);
-		}
-
-		if ( empty( $variants ) ) {
-			return null;
-		}
-
-		return [
-			'varies_by' => [ 'price_option' ],
-			'items'     => $variants,
-		];
-	}
-
 	private function build_breadcrumbs() {
 		$crumbs = [
 			[
@@ -1557,7 +963,8 @@ class ContentExtractor {
 	 * @return array|\WP_Error Compact payload or WP_Error.
 	 */
 	public function extract_for_classification( $post_id ) {
-		$this->post = get_post( $post_id );
+		// Password-protected: title and SEO meta only, never the body (see Functions::schema_safe_post()).
+		$this->post = Functions::schema_safe_post( get_post( $post_id ) );
 
 		if ( ! $this->post ) {
 			return new \WP_Error( 'invalid_post', __( 'Post not found.', 'review-schema' ) );

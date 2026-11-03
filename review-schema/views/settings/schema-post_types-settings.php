@@ -18,12 +18,15 @@ $rtrs_posts_tabs = [];
 
 if ( ! empty( $rtrs_post_types ) ) {
 	foreach ( $rtrs_post_types as $rtrs_key => $rtrs_value ) {
+		$rtrs_pt_object     = get_post_type_object( $rtrs_key );
+		$rtrs_singular_name = ( $rtrs_pt_object && ! empty( $rtrs_pt_object->labels->singular_name ) ) ? $rtrs_pt_object->labels->singular_name : $rtrs_value;
 		$rtrs_posts_tabs[ $rtrs_key ] = [
 			'label'  => $rtrs_value,
 			'fields' => [
 				$rtrs_key . '_schema_type'         => [
 					'title'       => esc_html__( 'Schema Type', 'review-schema' ),
-					'description' => esc_html__( 'Choose the default schema type that will be applied to your blog archive and post listing pages.', 'review-schema' ),
+					/* translators: %s: post type singular name, e.g. "Post". */
+					'description' => sprintf( esc_html__( 'Default schema type for single %s pages.', 'review-schema' ), esc_html( $rtrs_singular_name ) ),
 					'type'        => 'select',
 					'class'       => 'regular-text',
 					'options'     => $rtrs_auto_cat_types,
@@ -72,11 +75,12 @@ if ( ! empty( $rtrs_post_types ) ) {
 					],
 				],
 				$rtrs_key . '_auto_generate'       => [
-					'title'       => esc_html__( 'Auto-Generate', 'review-schema' ),
+					'title'       => esc_html__( 'Apply Schema Automatically', 'review-schema' ),
 					'label'       => esc_html__( 'Enable', 'review-schema' ),
 					'type'        => 'checkbox',
 					'default'     => '',
-					'description' => esc_html__( 'Automatically generate schema with AI based on site info & schema type settings.', 'review-schema' ),
+					'description' => esc_html__( 'Automatically generates the selected schema type for each post of this type using post content and Site Info. You can override the generated schema on individual posts or pages.', 'review-schema' )
+						. ' ' . esc_html__( 'This setting uses built-in schema templates, not AI. AI-generated schema is controlled separately in AI Settings.', 'review-schema' ),
 					'depends'     => [
 						'on' => [
 							[
@@ -170,7 +174,7 @@ if ( ! empty( $rtrs_post_types ) ) {
 $rtrs_options = [
 	'post_types_section' => [
 		'title'       => esc_html__( 'Post Types Schema', 'review-schema' ),
-		'description' => esc_html__( 'Configure the default schema type for each post type. When auto-generate is enabled, schema markup will be created automatically based on your Site Info settings.', 'review-schema' ),
+		'description' => esc_html__( 'Configure the default schema type for each post type. When Apply Schema Automatically is enabled, schema markup is created from post content and your Site Info settings.', 'review-schema' ),
 		'type'        => 'title',
 	],
 	'post_type_tabs'     => [

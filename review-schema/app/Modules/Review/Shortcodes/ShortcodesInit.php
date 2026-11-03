@@ -195,11 +195,14 @@ class ShortcodesInit {
 				<?php
 				do_action( 'rtrs_before_review_comments_list', $p_meta, $source_post_id );
 				$per_page = (int) get_option( 'comments_per_page', 10 );
+				$cpage    = max( 1, (int) get_query_var( 'cpage' ) );
 				$args     = [
 					'post_id' => $source_post_id,
 					'type'    => 'review',
 					'status'  => 'approve',
 					'number'  => $per_page,
+					// Page links ("Number") reload the host page with comment-page-N.
+					'offset'  => ( $cpage - 1 ) * $per_page,
 				];
 				$comments = get_comments( apply_filters( 'rtrs_comments_query_args', $args, $p_meta ) );
 				wp_list_comments(
@@ -207,6 +210,9 @@ class ShortcodesInit {
 						'style'      => 'li',
 						'short_ping' => true,
 						'callback'   => [ ReviewFns::class, 'comment_list' ],
+						// $comments is already the requested page (offset above).
+						'page'       => 1,
+						'per_page'   => $per_page,
 					],
 					$comments
 				);
@@ -228,13 +234,13 @@ class ShortcodesInit {
 		</h3>
 		<?php } ?>
 		<?php
-		$pagination_type = isset( $p_meta['pagination_type'] ) ? $p_meta['pagination_type'][0] : 'number';
+		$pagination_type = ReviewFns::pagination_type( $p_meta );
 		$per_page        = (int) get_option( 'comments_per_page', 10 );
 		$max_pages       = (int) ceil( $total_rating / $per_page );
-		if ( 'number' === $pagination_type || 'number-ajax' === $pagination_type ) {
+		if ( 'number' === $pagination_type ) {
 			if ( $max_pages > 1 ) :
 				?>
-				<div class="rtrs-paginate rtrs-paginate-ajax" data-max="<?php echo esc_attr( $max_pages ); ?>">
+				<div class="<?php echo esc_attr( apply_filters( 'rtrs_review_number_pagination_class', 'rtrs-paginate', 'shortcode' ) ); ?>" data-max="<?php echo esc_attr( $max_pages ); ?>">
 					<?php
 					paginate_comments_links(
 						[
@@ -245,14 +251,13 @@ class ShortcodesInit {
 					);
 					?>
 				</div>
-			<?php endif; ?>
-		<?php } elseif ( 'load-more' === $pagination_type ) { ?>
-			<div class="rtrs-paginate rtrs-paginate-load-more rtrs-align-center">
-				<a href="#" id="rtrs-load-more" data-current_page="1" data-max="<?php echo esc_attr( $max_pages ); ?>"><?php echo esc_html__( 'Load More', 'review-schema' ); ?></a>
-			</div>
-		<?php } elseif ( 'auto-scroll' === $pagination_type ) { ?>
-			<div class="rtrs-paginate rtrs-paginate-onscroll" data-current_page="1" data-max="<?php echo esc_attr( $max_pages ); ?>"></div>
-		<?php } ?>
+				<?php
+			endif;
+		} else {
+			// Other pagination types are provided by the Pro plugin.
+			do_action( 'rtrs_review_pagination', $pagination_type, $max_pages, 'shortcode' );
+		}
+		?>
 		<?php
 		if ( $is_cross_page ) {
 			echo '</div>';

@@ -12,6 +12,7 @@ namespace Rtrs\Modules;
 use Rtrs\Block\Faq\FaqBlock;
 use Rtrs\Helpers\Functions;
 use Rtrs\Modules\Review\ReviewInit;
+use Rtrs\Modules\Review\Helpers\ReviewFns;
 use Rtrs\Modules\Schema\SchemaInit;
 use Rtrs\Modules\Seo\SeoInit;
 use Rtrs\Modules\Aeo\AeoInit;
@@ -22,7 +23,6 @@ use Rtrs\Supports\FluentCart\FluentCartReview;
 use Rtrs\Supports\LearnPress\LearnPressReview;
 use Rtrs\Supports\SureCart\SureCartReview;
 use Rtrs\Supports\LifterLms\LifterLmsReview;
-use Rtrs\Supports\Pricing\PricingCollector;
 use Rtrs\Supports\TutorLms\TutorLmsReview;
 use Rtrs\Traits\SingletonTrait;
 
@@ -63,6 +63,10 @@ class ModulesInit {
 	 * @return void
 	 */
 	public function init() {
+		// Review ratings read as 1–5 everywhere (templates, averages, schema,
+		// AI, shop bridges, Pro), including values stored before the limit.
+		add_filter( 'get_comment_metadata', [ ReviewFns::class, 'filter_rating_meta' ], 10, 4 );
+
 		if ( Functions::review_enabled() ) {
 			ReviewInit::getInstance();
 		}
@@ -87,11 +91,6 @@ class ModulesInit {
 		GeoInit::getInstance();
 
 		FaqBlock::getInstance();
-
-		// Dynamic pricing collector for Product/SoftwareApplication schemas.
-		if ( Functions::schema_enabled() ) {
-			PricingCollector::getInstance();
-		}
 
 		// Third-party plugin support.
 		if ( Functions::review_enabled() && Functions::is_plugin_active( 'tutor/tutor.php' ) ) {

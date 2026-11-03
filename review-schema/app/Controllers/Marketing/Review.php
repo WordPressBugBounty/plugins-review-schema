@@ -1,12 +1,28 @@
 <?php
+/**
+ * Review request admin notice.
+ *
+ * @package Rtrs\Controllers\Marketing
+ */
 
-namespace Rtrs\Controllers\Marketing; 
+namespace Rtrs\Controllers\Marketing;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Asks administrators for a WordPress.org rating 15 days after activation.
+ *
+ * State lives in the `rtrs_spare_me` option: "1" = No Thanks (permanent),
+ * "2" = Remind Me Later (again 15 days after `rtrs_remind_me`), "3" = Already Rated (permanent).
+ */
 class Review {
+
+	/**
+	 * Capability required to see and answer the notice.
+	 */
+	const CAPABILITY = 'manage_options';
 
     public static function init() {
         $current      = time();
@@ -17,9 +33,13 @@ class Review {
         }
     }
 
-    //check if review notice should be shown or not
+    /**
+     * Hook the notice when it is due, for users who can answer it.
+     *
+     * @return void
+     */
     public static function rtrs_check_installation_time() {
-	    if ( isset($GLOBALS['rtrs_notice']) ) {
+	    if ( isset($GLOBALS['rtrs_notice']) || ! current_user_can( self::CAPABILITY ) ) {
 		    return;
 	    }
         // Added Lines Start 
@@ -80,7 +100,7 @@ class Review {
             // phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- All values are pre-escaped above via esc_html__() / esc_url() before being interpolated.
             printf(
                 '<div class="notice rtrs-review-notice rtrs-review-notice--extended">
-                <a href="%7$s" class="rtrs-review-notice_dismiss" aria-label="' . esc_attr__( 'Dismiss this notice', 'review-schema' ) . '"><span class="dashicons dashicons-no-alt"></span></a>
+                <a href="%9$s" class="rtrs-review-notice_dismiss" aria-label="' . esc_attr__( 'Dismiss this notice', 'review-schema' ) . '"><span class="dashicons dashicons-no-alt"></span></a>
                 <div class="rtrs-review-notice_content">
                     <h3>%1$s</h3>
                     <p>%2$s</p>
@@ -88,6 +108,7 @@ class Review {
                         <a href="%3$s" class="rtrs-review-button rtrs-review-button-action rtrs-review-button--cta" target="_blank"><span>%4$s</span></a>
                         <a href="%5$s" class="rtrs-review-button rtrs-review-button--cta rtrs-review-button--outline"><span>%6$s</span></a>
                         <a href="%7$s" class="rtrs-review-button rtrs-review-button--cta rtrs-review-button--outline"><span>%8$s</span></a>
+                        <a href="%9$s" class="rtrs-review-button rtrs-review-button--cta rtrs-review-button--outline"><span>%10$s</span></a>
                     </div>
                 </div>
             </div>',
@@ -241,42 +262,54 @@ class Review {
         }
     }
 
-    // remove the notice for the user if review already done or if the user does not want to
+    /**
+     * Save the administrator's answer: No Thanks, Remind Me Later or Already Rated.
+     *
+     * Requires a valid `rtrs_notice_nonce` and the manage_options capability;
+     * anything else changes nothing.
+     *
+     * @return void
+     */
     public static function rtrs_spare_me() {
-        
-        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Nonce value verified via wp_verify_nonce() immediately after.
-        if ( ! isset( $_REQUEST['_wpnonce'] ) || !wp_verify_nonce( $_REQUEST['_wpnonce'], 'rtrs_notice_nonce' ) ) {
-			return;
-		}
-
-        if ( isset( $_GET['rtrs_spare_me'] ) && ! empty( $_GET['rtrs_spare_me'] ) ) {
-            // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only flag query parameter; only existence checked.
-            $spare_me = $_GET['rtrs_spare_me'];
-            if ( 1 == $spare_me ) {
-                update_option( 'rtrs_spare_me', "1" );
-            }
+        $nonce = isset( $_REQUEST['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['_wpnonce'] ) ) : '';
+        if ( ! $nonce || ! wp_verify_nonce( $nonce, 'rtrs_notice_nonce' ) || ! current_user_can( self::CAPABILITY ) ) {
+            return;
         }
 
-        if ( isset( $_GET['rtrs_remind_me'] ) && ! empty( $_GET['rtrs_remind_me'] ) ) {
-            // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only flag query parameter; only existence checked.
-            $remind_me = $_GET['rtrs_remind_me'];
-            if ( 1 == $remind_me ) {
-                $get_activation_time = strtotime( "now" );
-                update_option( 'rtrs_remind_me', $get_activation_time );
-                update_option( 'rtrs_spare_me', "2" );
-            }
+        if ( self::is_requested( 'rtrs_spare_me' ) ) {
+            update_option( 'rtrs_spare_me', "1" );
         }
 
-        if ( isset( $_GET['rtrs_rated'] ) && ! empty( $_GET['rtrs_rated'] ) ) {
-            // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only flag query parameter; only existence checked.
-            $rtrs_rated = $_GET['rtrs_rated'];
-            if ( 1 == $rtrs_rated ) {
-                update_option( 'rtrs_rated', 'yes' );
-                update_option( 'rtrs_spare_me', "3" );
-            }
+        if ( self::is_requested( 'rtrs_remind_me' ) ) {
+            update_option( 'rtrs_remind_me', time() );
+            update_option( 'rtrs_spare_me', "2" );
+        }
+
+        if ( self::is_requested( 'rtrs_rated' ) ) {
+            update_option( 'rtrs_rated', 'yes' );
+            update_option( 'rtrs_spare_me', "3" );
         }
     }
 
+    /**
+     * Whether a notice action flag is set to 1 in the query string.
+     *
+     * Only called after the nonce check in rtrs_spare_me().
+     *
+     * @param string $key Query parameter name.
+     *
+     * @return bool
+     */
+    private static function is_requested( $key ) {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce verified in rtrs_spare_me() before this is called.
+        return isset( $_GET[ $key ] ) && is_scalar( $_GET[ $key ] ) && 1 === absint( wp_unslash( $_GET[ $key ] ) );
+    }
+
+    /**
+     * Current admin URL without the notice and nonce parameters.
+     *
+     * @return string
+     */
     protected static function rtrs_current_admin_url() {
         $uri = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
         $uri = preg_replace( '|^.*/wp-admin/|i', '', $uri );

@@ -47,30 +47,13 @@ $rtrs_summary_post_id = ! empty( $post_id ) ? absint( $post_id ) : get_the_ID();
 		<?php
 	}
 
-	if ( isset( $p_meta['recommendation'] ) && $p_meta['recommendation'][0] == '1' ) {
-		?>
-	<div class="rtrs-summary-box">
-		<div class="rtrs-rating-box">
-			<div class="rtrs-recomnded-icon">
-				<i class="rtrs-thumbs-up"></i>
-			</div>
-			<div class="rtrs-recomnded-content">
-				<span class="rtrs-recomnded-number"> 
-					<?php
-						$rtrs_total_recommended = ReviewFns::getTotalRecommendation( $rtrs_summary_post_id );
-						printf(
-							/* translators: %s: number of users who recommended this item */
-							wp_kses( _n( '<span>%s</span>User', '<span>%s</span>Users', $rtrs_total_recommended, 'review-schema' ), [ 'span' => [] ] ),
-							esc_html( $rtrs_total_recommended )
-						);
-					?>
-									</span>
-				<p class="rtrs-recomnded-text"><?php echo esc_html_e( 'Recommended this item', 'review-schema' ); ?></p>
-			</div>
-		</div>
-	</div> 
-		<?php
-	} //end recommendation
+	/**
+	 * Recommendation summary box (Pro).
+	 *
+	 * @param array $p_meta  Review config of the post type.
+	 * @param int   $post_id Post whose reviews are summarised.
+	 */
+	do_action( 'rtrs_review_summary_recommendation', $p_meta, (int) $rtrs_summary_post_id );
 
 	if ( isset( $p_meta['criteria'] ) && $p_meta['criteria'][0] == 'multi' ) {
 		?>

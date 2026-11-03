@@ -81,6 +81,7 @@ class MediaLibrary {
 	public function exclude_from_grid( $args ) {
 		$meta_query = isset( $args['meta_query'] ) && is_array( $args['meta_query'] ) ? $args['meta_query'] : [];
 
+		// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Admin-only Media Library grid filter (hides review uploads); runs on the paginated admin query only.
 		$args['meta_query'] = $meta_query
 			? [
 				'relation' => 'AND',

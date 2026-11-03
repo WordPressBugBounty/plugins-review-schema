@@ -13,7 +13,6 @@
 
 namespace Rtrs\Modules\Seo\Rest;
 
-use Rtrs\AI\AiVerifyStore;
 use Rtrs\Modules\Seo\Analysis\AnalysisContext;
 use Rtrs\Modules\Seo\Analysis\Grade;
 use Rtrs\Modules\Seo\Analysis\SeoSuggestions;
@@ -202,18 +201,18 @@ class SeoRestController {
 		$want_clear  = rest_sanitize_boolean( $request['clear'] );
 		if ( $want_clear ) {
 			// Remove any saved AI review — revert to the deterministic channel.
-			AiVerifyStore::clear( 'seo', $post_id );
+			do_action( 'rtrs_ai_verify_clear', 'seo', $post_id ); // Pro stores verifications.
 		} elseif ( $want_verify && has_filter( 'rtrs_seo_ai_verify' ) ) {
 			$verify_context = new AnalysisContext( $post_id, $content_override );
 			$verified       = apply_filters( 'rtrs_seo_ai_verify', $channel, $post_id, $verify_context );
 			if ( is_wp_error( $verified ) ) {
 				return $verified; // Surface the provider error to the editor.
 			}
-			AiVerifyStore::save( 'seo', $post_id, $channel, $verified );
+			do_action( 'rtrs_ai_verified', 'seo', $post_id, $channel, $verified );
 			$channel = $verified;
 		} elseif ( ! $want_ai ) {
 			// Re-apply a saved verification while its signature still matches.
-			$channel = AiVerifyStore::restore( 'seo', $post_id, $channel );
+			$channel = apply_filters( 'rtrs_ai_verify_restore', $channel, 'seo', $post_id );
 		}
 
 		return rest_ensure_response(

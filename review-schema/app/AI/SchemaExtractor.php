@@ -43,6 +43,13 @@ class SchemaExtractor {
 
 	private $faq_count = null;
 
+	/**
+	 * Post being generated for; enables content-sourced articleBody / wordCount.
+	 *
+	 * @var int
+	 */
+	private $post_id = 0;
+
 	public function __construct() {
 		$this->ai_client = new AIClient();
 	}
@@ -51,6 +58,7 @@ class SchemaExtractor {
 		if ( ! empty( $options['faq_count'] ) ) {
 			$this->faq_count = (int) $options['faq_count'];
 		}
+		$this->post_id = absint( $options['post_id'] ?? 0 );
 
 		$entity_data       = AIInit::getEntityData();
 		$this->entity_type = $entity_data['entity_type'];
@@ -102,6 +110,7 @@ class SchemaExtractor {
 			. "5. All URLs must be absolute. Dates must be ISO 8601. Images must include url, width, height when available.\n"
 			. "6. Generate a schema node for EACH requested type in the @graph array.\n"
 			. "7. Do NOT generate WebPage, WebSite, BreadcrumbList, or Organization/entity nodes — these are built separately from site settings.\n"
+			. "8. inLanguage must be a BCP 47 language tag with a hyphen (e.g. \"en-US\", \"de-DE\"), never a WordPress locale with an underscore (\"en_US\").\n"
 			. "\n"
 			. "@id naming convention (use the actual permalink from the content):\n"
 			. "- Use {permalink}#{type_lowercase} pattern, e.g. {permalink}#article, {permalink}#faqpage, {permalink}#product, etc.\n"
@@ -147,21 +156,18 @@ class SchemaExtractor {
 			'Person'               => $this->get_person_template(),
 			'Service'              => $this->get_service_template(),
 			'Movie'                => $this->get_movie_template(),
-			'SoftwareApplication'  => $this->get_software_app_template(),
-			'WebApplication'       => $this->get_software_app_template(),
-			'MobileApplication'    => $this->get_software_app_template(),
 		];
 
 		$template = $templates[ $type ] ?? '';
 
-		// Allow Pro to provide templates for pro-gated types (Product, Course, Book, etc.).
+		// Allow Pro to provide templates for pro-gated types (Product, Course, SoftwareApplication, Book, etc.).
 		return apply_filters( 'rtrs_ai_type_template', $template, $type, $this->entity_type );
 	}
 
 	private function get_article_template() {
 		return "Required fields for Article/BlogPosting:\n"
 			. "- headline (max 110 chars)\n"
-			. "- author (Person with name and url)\n"
+			. "- author (Person with name; include url only if one is given in the content data — never invent one)\n"
 			. "- datePublished (ISO 8601)\n"
 			. "- dateModified (ISO 8601)\n"
 			. "- image (ImageObject with url, width, height)\n"
@@ -287,15 +293,6 @@ class SchemaExtractor {
 			. "- aggregateRating (if reviews exist)";
 	}
 
-	private function get_software_app_template() {
-		return "Required fields for SoftwareApplication:\n"
-			. "- name, description\n"
-			. "- applicationCategory\n"
-			. "- operatingSystem (if available)\n"
-			. "- offers (if pricing available)\n"
-			. "- aggregateRating (if reviews exist)";
-	}
-
 	private function build_user_prompt( $payload ) {
 		$data = wp_json_encode( $payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE );
 
@@ -405,7 +402,6 @@ class SchemaExtractor {
 				case 'Product':
 					// Pro fills product data (name, description, offers, reviews, etc.).
 					$schema = apply_filters( 'rtrs_ai_fill_product_schema', $schema, $primary, $secondary, $permalink, $entity_id );
-					$this->fix_product_offers( $schema, $entity_id );
 
 					// Allow Pro to upgrade Product to ProductGroup when product has variations.
 					// WooCommerce and SureCart support true product variants → ProductGroup.
@@ -421,8 +417,9 @@ class SchemaExtractor {
 				case 'SoftwareApplication':
 				case 'WebApplication':
 				case 'MobileApplication':
-					$this->fill_software_application( $schema, $primary, $secondary, $permalink, $entity_id );
-					$this->fix_product_offers( $schema, $entity_id );
+					// Pro fills SoftwareApplication data (category, OS, offers, author);
+					// the extractor is passed for its shared fallback_author() helper.
+					$schema = apply_filters( 'rtrs_ai_fill_software_application_schema', $schema, $primary, $secondary, $permalink, $entity_id, $this );
 					break;
 
 				case 'Course':
@@ -493,11 +490,6 @@ class SchemaExtractor {
 				$schema['review'] = array_slice( $reviews, 0, 2 );
 			}
 
-			// Remove duplicate priceSpecification when ListPrice equals SalePrice.
-			if ( ! empty( $schema['offers'] ) && is_array( $schema['offers'] ) ) {
-				$this->deduplicate_price_specifications( $schema['offers'] );
-			}
-
 			// Strip subjectOf — link_faq_to_graph() handles this at render time.
 			unset( $schema['subjectOf'] );
 
@@ -505,6 +497,18 @@ class SchemaExtractor {
 			$this->strip_invalid_properties( $schema );
 		}
 		unset( $schema );
+
+		// Never publish a login-revealing author archive url / @id, even if
+		// the model reconstructed one from the content.
+		$schemas = \Rtrs\Modules\Schema\Helpers\SchemaFns::sanitize_author_nodes( $schemas );
+
+		// The model may still answer with a WordPress locale (de_DE).
+		$schemas = \Rtrs\Modules\Schema\Helpers\SchemaFns::normalize_in_language( $schemas );
+
+		// articleBody / wordCount come from the current post, not the model.
+		if ( $this->post_id ) {
+			$schemas = ArticleBodySync::apply_to_schemas( $schemas, $this->post_id );
+		}
 
 		return apply_filters( 'rtrs_ai_generated_schemas', $schemas, $full_payload );
 	}
@@ -527,16 +531,7 @@ class SchemaExtractor {
 		}
 
 		if ( empty( $schema['author'] ) && ! empty( $primary['author']['name'] ) ) {
-			$author = [
-				'@type' => 'Person',
-				'name'  => $primary['author']['name'],
-			];
-
-			if ( ! empty( $primary['author']['url'] ) ) {
-				$author['url'] = $primary['author']['url'];
-			}
-
-			$schema['author'] = $author;
+			$schema['author'] = $this->fallback_author( $primary );
 		}
 
 		if ( empty( $schema['image'] ) && ! empty( $primary['featured_image']['url'] ) ) {
@@ -579,211 +574,31 @@ class SchemaExtractor {
 
 
 	/**
-	 * Fill missing SoftwareApplication fields from extracted EDD/WC product data.
+	 * Author Person built from the extracted (already privacy-safe) author.
+	 *
+	 * Adds the opaque author @id when the post is known.
+	 *
+	 * @param array $primary Primary signals.
+	 *
+	 * @return array
+	 *
+	 * Public: shared with the Pro SoftwareApplication filler
+	 * (`rtrs_ai_fill_software_application_schema` passes this extractor).
 	 */
-	private function fill_software_application( &$schema, $primary, $secondary, $permalink, $entity_id = '' ) {
-		$edd = $secondary['edd_product'] ?? [];
-		$wc  = $secondary['wc_product'] ?? [];
+	public function fallback_author( $primary ) {
+		$author = [ '@type' => 'Person' ];
 
-		if ( empty( $schema['name'] ) && ! empty( $primary['title'] ) ) {
-			$schema['name'] = $primary['title'];
+		$post = $this->post_id ? get_post( $this->post_id ) : null;
+		if ( $post && ! empty( $post->post_author ) ) {
+			$author['@id'] = \Rtrs\Modules\Schema\Helpers\SchemaFns::get_author_schema_id( $post->post_author );
 		}
 
-		if ( empty( $schema['description'] ) && ! empty( $primary['excerpt'] ) ) {
-			$schema['description'] = mb_substr( $primary['excerpt'], 0, 200 );
+		$author['name'] = $primary['author']['name'];
+		if ( ! empty( $primary['author']['url'] ) ) {
+			$author['url'] = $primary['author']['url'];
 		}
 
-		if ( empty( $schema['url'] ) && ! empty( $primary['permalink'] ) ) {
-			$schema['url'] = $primary['permalink'];
-		}
-
-		if ( empty( $schema['image'] ) && ! empty( $primary['featured_image']['url'] ) ) {
-			$fi              = $primary['featured_image'];
-			$schema['image'] = array_filter( [
-				'@type'  => 'ImageObject',
-				'url'    => $fi['url'],
-				'width'  => $fi['width'] ?? null,
-				'height' => $fi['height'] ?? null,
-			] );
-		}
-
-		if ( empty( $schema['applicationCategory'] ) ) {
-			$cats = $edd['categories'] ?? $wc['categories'] ?? [];
-			if ( ! empty( $cats ) ) {
-				$schema['applicationCategory'] = implode( ', ', $cats );
-			} else {
-				$schema['applicationCategory'] = 'BusinessApplication';
-			}
-		}
-
-		if ( empty( $schema['operatingSystem'] ) ) {
-			$schema['operatingSystem'] = 'All';
-		}
-
-		// Build offers from EDD or WC product data if AI didn't generate them.
-		if ( empty( $schema['offers'] ) ) {
-			$seller = [ '@id' => $entity_id ];
-
-			// EDD variable pricing → multiple offers (one per pricing tier).
-			if ( ! empty( $edd['variations']['items'] ) ) {
-				$offers = [];
-
-				foreach ( $edd['variations']['items'] as $item ) {
-					$item_price    = $item['price'] ?? '';
-					$item_currency = $item['currency'] ?? $edd['pricing']['currency'] ?? 'USD';
-
-					if ( '' !== $item_price && (float) $item_price > 0 ) {
-						$offer = [
-							'@type'         => 'Offer',
-							'price'         => $item_price,
-							'priceCurrency' => $item_currency,
-							'availability'  => 'https://schema.org/InStock',
-							'url'           => $permalink,
-							'seller'        => $seller,
-						];
-
-						if ( ! empty( $item['name'] ) ) {
-							$offer['name'] = $item['name'];
-						}
-
-						$offers[] = $offer;
-					}
-				}
-
-				if ( ! empty( $offers ) ) {
-					$schema['offers'] = $offers;
-				}
-			} else {
-				$price    = $edd['pricing']['price'] ?? $wc['pricing']['price'] ?? '';
-				$currency = $edd['pricing']['currency'] ?? $wc['pricing']['currency'] ?? 'USD';
-
-				if ( '' !== $price && (float) $price > 0 ) {
-					$schema['offers'] = [
-						[
-							'@type'         => 'Offer',
-							'price'         => $price,
-							'priceCurrency' => $currency,
-							'availability'  => 'https://schema.org/InStock',
-							'url'           => $permalink,
-							'seller'        => $seller,
-						],
-					];
-				}
-			}
-		}
-
-		// Ensure publisher/author references.
-		if ( empty( $schema['author'] ) && ! empty( $primary['author']['name'] ) ) {
-			$author = [ '@type' => 'Person', 'name' => $primary['author']['name'] ];
-			if ( ! empty( $primary['author']['url'] ) ) {
-				$author['url'] = $primary['author']['url'];
-			}
-			$schema['author'] = $author;
-		}
-	}
-
-	/**
-	 * Post-process Product offers to fix common AI output issues:
-	 * - Ensure seller uses @id reference (not inline Organization).
-	 * - Ensure price & priceCurrency are direct Offer/AggregateOffer children.
-	 * - Add hasMerchantReturnPolicy and shippingDetails @id references (Pro).
-	 */
-	private function fix_product_offers( &$schema, $entity_id ) {
-		if ( empty( $schema['offers'] ) || ! is_array( $schema['offers'] ) ) {
-			return;
-		}
-
-		// Build return policy and shipping @id references when Pro is active.
-		$return_policy_ref = [];
-		$shipping_refs     = [];
-
-		if ( function_exists( 'rtrsp' ) && class_exists( 'Rtrsp\\Helpers\\FnsPro' ) ) {
-			$return_policy = \Rtrsp\Helpers\FnsPro::get_merchant_return_policy();
-			if ( ! empty( $return_policy['@id'] ) ) {
-				$return_policy_ref = [ '@id' => $return_policy['@id'] ];
-			}
-
-			$currency = 'USD';
-			if ( function_exists( 'get_woocommerce_currency' ) ) {
-				$currency = get_woocommerce_currency();
-			} elseif ( class_exists( 'FluentCart\Api\CurrencySettings' ) ) {
-				$currency = \FluentCart\Api\CurrencySettings::get( 'currency' ) ?: 'USD';
-			}
-			$shipping_details = \Rtrsp\Helpers\FnsPro::get_offer_shipping_details( $currency );
-			if ( ! empty( $shipping_details ) ) {
-				foreach ( $shipping_details as $sd ) {
-					if ( ! empty( $sd['@id'] ) ) {
-						$shipping_refs[] = [ '@id' => $sd['@id'] ];
-					}
-				}
-			}
-		}
-
-		// Default priceValidUntil: 1 year from now.
-		$default_price_valid_until = gmdate( 'Y-m-d', strtotime( '+1 year' ) );
-
-		foreach ( $schema['offers'] as &$offer ) {
-			if ( ! is_array( $offer ) ) {
-				continue;
-			}
-
-			// Fix seller: replace inline Organization with @id reference.
-			if ( ! empty( $offer['seller'] ) && is_array( $offer['seller'] ) && empty( $offer['seller']['@id'] ) ) {
-				$offer['seller'] = [ '@id' => $entity_id ];
-			}
-
-			if ( empty( $offer['seller'] ) ) {
-				$offer['seller'] = [ '@id' => $entity_id ];
-			}
-
-			// Add priceValidUntil if missing (default: 1 year from now).
-			if ( empty( $offer['priceValidUntil'] ) ) {
-				$offer['priceValidUntil'] = $default_price_valid_until;
-			}
-
-			// Add return policy @id reference.
-			if ( ! empty( $return_policy_ref ) && empty( $offer['hasMerchantReturnPolicy'] ) ) {
-				$offer['hasMerchantReturnPolicy'] = $return_policy_ref;
-			}
-
-			// Add shipping details @id references.
-			if ( ! empty( $shipping_refs ) && empty( $offer['shippingDetails'] ) ) {
-				$offer['shippingDetails'] = $shipping_refs;
-			}
-
-			$offer_type = $offer['@type'] ?? '';
-
-			// Ensure price & priceCurrency are direct children of Offer.
-			if ( 'Offer' === $offer_type ) {
-				if ( empty( $offer['price'] ) && ! empty( $offer['priceSpecification'] ) ) {
-					foreach ( $offer['priceSpecification'] as $spec ) {
-						if ( ! empty( $spec['price'] ) ) {
-							$offer['price'] = $spec['price'];
-							if ( ! empty( $spec['priceCurrency'] ) ) {
-								$offer['priceCurrency'] = $spec['priceCurrency'];
-							}
-							break;
-						}
-					}
-				}
-			}
-
-			// Ensure price & priceCurrency are direct children of AggregateOffer.
-			if ( 'AggregateOffer' === $offer_type ) {
-				if ( empty( $offer['price'] ) && ! empty( $offer['lowPrice'] ) ) {
-					$offer['price'] = $offer['lowPrice'];
-				}
-				if ( empty( $offer['priceCurrency'] ) && ! empty( $offer['priceSpecification'] ) ) {
-					foreach ( $offer['priceSpecification'] as $spec ) {
-						if ( ! empty( $spec['priceCurrency'] ) ) {
-							$offer['priceCurrency'] = $spec['priceCurrency'];
-							break;
-						}
-					}
-				}
-			}
-		}
-		unset( $offer );
+		return $author;
 	}
 
 	/**
@@ -794,86 +609,6 @@ class SchemaExtractor {
 	 *
 	 * @param array $schema Schema node (passed by reference).
 	 */
-	/**
-	 * Remove duplicate priceSpecification entries from offers.
-	 *
-	 * When ListPrice and SalePrice have the same price value (product not on sale),
-	 * keep only one entry without priceType to avoid redundant data.
-	 *
-	 * @param array $offers Offers array (by reference).
-	 */
-	private function deduplicate_price_specifications( &$offers ) {
-		// Single offer object.
-		if ( isset( $offers['@type'] ) ) {
-			$this->deduplicate_single_offer_specs( $offers );
-
-			// AggregateOffer with nested offers.
-			if ( ! empty( $offers['offers'] ) && is_array( $offers['offers'] ) ) {
-				foreach ( $offers['offers'] as &$nested ) {
-					if ( is_array( $nested ) ) {
-						$this->deduplicate_single_offer_specs( $nested );
-					}
-				}
-				unset( $nested );
-			}
-
-			return;
-		}
-
-		// Array of offers.
-		if ( isset( $offers[0] ) ) {
-			foreach ( $offers as &$offer ) {
-				if ( is_array( $offer ) ) {
-					$this->deduplicate_price_specifications( $offer );
-				}
-			}
-			unset( $offer );
-		}
-	}
-
-	/**
-	 * Deduplicate priceSpecification on a single offer.
-	 *
-	 * @param array $offer Single offer (by reference).
-	 */
-	private function deduplicate_single_offer_specs( &$offer ) {
-		if ( empty( $offer['priceSpecification'] ) || ! is_array( $offer['priceSpecification'] ) ) {
-			return;
-		}
-
-		$specs = $offer['priceSpecification'];
-		if ( count( $specs ) < 2 ) {
-			return;
-		}
-
-		// Collect prices by priceType.
-		$list_price = null;
-		$sale_price = null;
-
-		foreach ( $specs as $spec ) {
-			$type = $spec['priceType'] ?? '';
-			if ( 'https://schema.org/ListPrice' === $type ) {
-				$list_price = (string) ( $spec['price'] ?? '' );
-			} elseif ( 'https://schema.org/SalePrice' === $type ) {
-				$sale_price = (string) ( $spec['price'] ?? '' );
-			}
-		}
-
-		// If both exist with same price, keep only one entry (the current price).
-		if ( null !== $list_price && null !== $sale_price && $list_price === $sale_price ) {
-			$offer['priceSpecification'] = [
-				array_filter(
-					[
-						'@type'                 => 'UnitPriceSpecification',
-						'price'                 => $list_price,
-						'priceCurrency'         => $specs[0]['priceCurrency'] ?? null,
-						'valueAddedTaxIncluded' => $specs[0]['valueAddedTaxIncluded'] ?? null,
-					]
-				),
-			];
-		}
-	}
-
 	private function strip_invalid_properties( &$schema ) {
 		$type = $schema['@type'] ?? '';
 

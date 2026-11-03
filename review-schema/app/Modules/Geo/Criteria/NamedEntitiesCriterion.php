@@ -86,14 +86,14 @@ class NamedEntitiesCriterion extends AbstractGeoCriterion {
 			$list  = implode( ', ', $shown );
 			if ( $distinct > count( $shown ) ) {
 				$list .= sprintf(
-					/* translators: %d: number of additional entities. */
+					/* translators: %d: number of additional items not listed. */
 					__( ', +%d more', 'review-schema' ),
 					$distinct - count( $shown )
 				);
 			}
 			$checks[] = $this->check(
 				sprintf(
-					/* translators: %s: comma-separated list of detected entities. */
+					/* translators: %s: comma-separated list of detected items. */
 					__( 'Detected: %s', 'review-schema' ),
 					$list
 				),

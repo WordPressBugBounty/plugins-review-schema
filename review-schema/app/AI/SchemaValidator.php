@@ -245,212 +245,15 @@ class SchemaValidator {
 		}
 
 		// Allow Pro to validate additional schema types (Product, Course, Recipe, etc.).
-		do_action( 'rtrs_ai_validate_schema_type', $type, $schema, $prefix, $this );
+		// An older Pro calls offer validators that now live in Pro: skip it.
+		if ( ! \Rtrs\Controllers\Admin\ProCompatibilityNotice::is_pro_outdated() ) {
+			do_action( 'rtrs_ai_validate_schema_type', $type, $schema, $prefix, $this );
+		}
 	}
 
 	// -------------------------------------------------------------------------
 	// Type-specific validators
 	// -------------------------------------------------------------------------
-
-	/**
-	 * Validate Product offers (single Offer, AggregateOffer, or array of either).
-	 *
-	 * @since 1.0.0
-	 * @param array  $offers Offers data (single Offer, AggregateOffer, or array of Offers).
-	 * @param string $prefix Error prefix.
-	 * @return void
-	 */
-	public function validate_product_offers( $offers, $prefix ) {
-		$offer_type = $offers['@type'] ?? '';
-
-		if ( 'AggregateOffer' === $offer_type ) {
-			$this->validate_aggregate_offer( $offers, $prefix );
-			return;
-		}
-
-		/** Single Offer object. */
-		if ( 'Offer' === $offer_type ) {
-			$this->validate_single_offer( $offers, $prefix, 0 );
-			return;
-		}
-
-		/** Array of Offer/AggregateOffer objects. */
-		if ( isset( $offers[0] ) ) {
-			foreach ( $offers as $i => $offer ) {
-				$item_type = $offer['@type'] ?? '';
-
-				if ( 'AggregateOffer' === $item_type ) {
-					$this->validate_aggregate_offer( $offer, $prefix );
-				} else {
-					$this->validate_single_offer( $offer, $prefix, $i );
-				}
-			}
-		}
-	}
-
-	/**
-	 * Validate a single Offer object.
-	 *
-	 * Accepts price via top-level 'price' + 'priceCurrency' fields,
-	 * or via 'priceSpecification' array of UnitPriceSpecification.
-	 *
-	 * @since 1.0.0
-	 * @param array  $offer  Offer data.
-	 * @param string $prefix Error prefix.
-	 * @param int    $index  Offer index for messaging.
-	 * @return void
-	 */
-	public function validate_single_offer( $offer, $prefix, $index ) {
-		$label              = $index > 0 ? "Offer #{$index}" : 'Offer';
-		$has_price          = isset( $offer['price'] ) && '' !== $offer['price'];
-		$has_price_spec     = ! empty( $offer['priceSpecification'] ) && is_array( $offer['priceSpecification'] );
-
-		/** Price is required via top-level price or priceSpecification. */
-		if ( ! $has_price && ! $has_price_spec ) {
-			$this->errors[] = "{$prefix}: {$label} missing required 'price' or 'priceSpecification'";
-		}
-
-		/** priceCurrency is required when using top-level price (not needed if only in priceSpecification). */
-		if ( $has_price && ! $has_price_spec && empty( $offer['priceCurrency'] ) ) {
-			$this->errors[] = "{$prefix}: {$label} missing required 'priceCurrency'";
-		}
-
-		/** Validate each priceSpecification entry. */
-		if ( $has_price_spec ) {
-			$specs = $this->normalize_price_specs( $offer['priceSpecification'] );
-			foreach ( $specs as $si => $spec ) {
-				if ( ! is_array( $spec ) ) {
-					continue;
-				}
-
-				$sn = (int) $si + 1;
-
-				if ( ! isset( $spec['price'] ) || '' === $spec['price'] ) {
-					$this->errors[] = "{$prefix}: {$label} priceSpecification #{$sn} missing 'price'";
-				}
-
-				if ( empty( $spec['priceCurrency'] ) ) {
-					$this->errors[] = "{$prefix}: {$label} priceSpecification #{$sn} missing 'priceCurrency'";
-				}
-			}
-		}
-
-		if ( empty( $offer['availability'] ) ) {
-			$this->warnings[] = "{$prefix}: {$label} missing recommended 'availability'";
-		} elseif ( ! $this->is_schema_org_url( $offer['availability'] ) ) {
-			$this->warnings[] = "{$prefix}: {$label} 'availability' should be a Schema.org URL (e.g. https://schema.org/InStock)";
-		}
-
-		if ( empty( $offer['url'] ) ) {
-			$this->warnings[] = "{$prefix}: {$label} missing recommended 'url'";
-		}
-
-		if ( ! empty( $offer['priceValidUntil'] ) && ! $this->is_iso8601( $offer['priceValidUntil'] ) ) {
-			$this->warnings[] = "{$prefix}: {$label} 'priceValidUntil' should be in ISO 8601 date format";
-		}
-
-		if ( empty( $offer['hasMerchantReturnPolicy'] ) ) {
-			$this->warnings[] = "{$prefix}: {$label} missing recommended 'hasMerchantReturnPolicy'";
-		}
-
-		if ( empty( $offer['shippingDetails'] ) ) {
-			$this->warnings[] = "{$prefix}: {$label} missing recommended 'shippingDetails'";
-		}
-	}
-
-	/**
-	 * Validate an AggregateOffer object.
-	 *
-	 * @since 1.0.0
-	 * @param array  $offer  AggregateOffer data.
-	 * @param string $prefix Error prefix.
-	 * @return void
-	 */
-	public function validate_aggregate_offer( $offer, $prefix ) {
-		if ( empty( $offer['lowPrice'] ) ) {
-			$this->errors[] = "{$prefix}: AggregateOffer missing required 'lowPrice'";
-		}
-
-		if ( empty( $offer['priceCurrency'] ) ) {
-			$this->errors[] = "{$prefix}: AggregateOffer missing required 'priceCurrency'";
-		}
-
-		if ( empty( $offer['highPrice'] ) ) {
-			$this->warnings[] = "{$prefix}: AggregateOffer missing recommended 'highPrice'";
-		}
-
-		if ( empty( $offer['offerCount'] ) ) {
-			$this->warnings[] = "{$prefix}: AggregateOffer missing recommended 'offerCount'";
-		}
-
-		if ( empty( $offer['availability'] ) ) {
-			$this->warnings[] = "{$prefix}: AggregateOffer missing recommended 'availability'";
-		}
-
-		if ( empty( $offer['url'] ) ) {
-			$this->warnings[] = "{$prefix}: AggregateOffer missing recommended 'url'";
-		}
-
-		if ( ! empty( $offer['priceValidUntil'] ) && ! $this->is_iso8601( $offer['priceValidUntil'] ) ) {
-			$this->warnings[] = "{$prefix}: AggregateOffer 'priceValidUntil' should be in ISO 8601 date format";
-		}
-
-		if ( empty( $offer['hasMerchantReturnPolicy'] ) ) {
-			$this->warnings[] = "{$prefix}: AggregateOffer missing recommended 'hasMerchantReturnPolicy'";
-		}
-
-		if ( empty( $offer['shippingDetails'] ) ) {
-			$this->warnings[] = "{$prefix}: AggregateOffer missing recommended 'shippingDetails'";
-		}
-
-		/** Validate priceSpecification entries if present. */
-		if ( ! empty( $offer['priceSpecification'] ) && is_array( $offer['priceSpecification'] ) ) {
-			$specs = $this->normalize_price_specs( $offer['priceSpecification'] );
-			foreach ( $specs as $si => $spec ) {
-				if ( ! is_array( $spec ) ) {
-					continue;
-				}
-
-				$sn = (int) $si + 1;
-
-				if ( ! isset( $spec['price'] ) || '' === $spec['price'] ) {
-					$this->errors[] = "{$prefix}: AggregateOffer priceSpecification #{$sn} missing 'price'";
-				}
-
-				if ( empty( $spec['priceCurrency'] ) ) {
-					$this->errors[] = "{$prefix}: AggregateOffer priceSpecification #{$sn} missing 'priceCurrency'";
-				}
-			}
-		}
-	}
-
-	/**
-	 * Normalize a priceSpecification value into a list of spec objects.
-	 *
-	 * Schema.org allows priceSpecification to be a single object or an array
-	 * of objects. A single associative object (e.g. one UnitPriceSpecification)
-	 * is wrapped in a one-element list so callers can iterate uniformly without
-	 * mistaking the object's own keys for separate specifications.
-	 *
-	 * @since 1.0.0
-	 *
-	 * @param mixed $specs priceSpecification value (object or list of objects).
-	 *
-	 * @return array List of priceSpecification objects.
-	 */
-	private function normalize_price_specs( $specs ) {
-		if ( ! is_array( $specs ) ) {
-			return [];
-		}
-
-		// A list has sequential integer keys (specs[0] exists); a single object
-		// uses string keys like '@type'/'price'. Wrap a single object as a list.
-		if ( ! isset( $specs[0] ) ) {
-			return [ $specs ];
-		}
-
-		return $specs;
-	}
 
 	/**
 	 * Validate an AggregateRating object.
@@ -642,8 +445,10 @@ class SchemaValidator {
 	 * @param string $value Date string to test.
 	 *
 	 * @return bool
+	 *
+	 * Public: shared with Pro's offer validators (ProSchemaTypes).
 	 */
-	private function is_iso8601( $value ) {
+	public function is_iso8601( $value ) {
 		if ( ! is_string( $value ) ) {
 			return false;
 		}
@@ -662,8 +467,10 @@ class SchemaValidator {
 	 * @param string $value Duration string to test.
 	 *
 	 * @return bool
+	 *
+	 * Public: shared with Pro's offer validators (ProSchemaTypes).
 	 */
-	private function is_iso8601_duration( $value ) {
+	public function is_iso8601_duration( $value ) {
 		if ( ! is_string( $value ) ) {
 			return false;
 		}
@@ -679,8 +486,10 @@ class SchemaValidator {
 	 * @param string $url URL to test.
 	 *
 	 * @return bool
+	 *
+	 * Public: shared with Pro's offer validators (ProSchemaTypes).
 	 */
-	private function is_schema_org_url( $url ) {
+	public function is_schema_org_url( $url ) {
 		if ( ! is_string( $url ) ) {
 			return false;
 		}

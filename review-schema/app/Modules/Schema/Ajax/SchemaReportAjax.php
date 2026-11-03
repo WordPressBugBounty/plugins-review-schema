@@ -190,20 +190,20 @@ class SchemaReportAjax {
 			// The AI graph uses the AI filter (matches the editor's own validation);
 			// the manual graph uses the manual filter. Both resolve to the same
 			// Pro SchemaEvaluator, so scores stay consistent across surfaces.
-			$evaluation = apply_filters(
-				$is_ai_graph ? 'rtrs_ai_schema_evaluation' : 'rtrs_manual_schema_evaluation',
-				RestApi::get_dummy_evaluation(),
-				$graph_nodes
-			);
+			if ( $is_ai_graph ) {
+				$evaluation = apply_filters( 'rtrs_ai_schema_evaluation', RestApi::get_dummy_evaluation(), $graph_nodes );
+			} else {
+				$evaluation = apply_filters( 'rtrs_manual_schema_evaluation', RestApi::get_dummy_evaluation(), $graph_nodes );
+			}
 		}
 
 		return [
 			'validation'     => $validation,
 			'evaluation'     => $evaluation,
 			'detected_types' => $detected_types,
-			'seo'            => \Rtrs\AI\AiVerifyStore::restore( 'seo', $post_id, SeoAnalyzer::analyze( $post_id ) ),
-			'aeo'            => \Rtrs\AI\AiVerifyStore::restore( 'aeo', $post_id, \Rtrs\Modules\Aeo\Analyzers\AeoAnalyzer::analyze( $post_id ) ),
-			'geo'            => \Rtrs\AI\AiVerifyStore::restore( 'geo', $post_id, \Rtrs\Modules\Geo\Analyzers\GeoAnalyzer::analyze( $post_id ) ),
+			'seo'            => apply_filters( 'rtrs_ai_verify_restore', SeoAnalyzer::analyze( $post_id ), 'seo', $post_id ),
+			'aeo'            => apply_filters( 'rtrs_ai_verify_restore', \Rtrs\Modules\Aeo\Analyzers\AeoAnalyzer::analyze( $post_id ), 'aeo', $post_id ),
+			'geo'            => apply_filters( 'rtrs_ai_verify_restore', \Rtrs\Modules\Geo\Analyzers\GeoAnalyzer::analyze( $post_id ), 'geo', $post_id ),
 		];
 	}
 

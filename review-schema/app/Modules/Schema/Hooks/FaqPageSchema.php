@@ -51,6 +51,11 @@ class FaqPageSchema {
 			return $schema_graph_list;
 		}
 
+		// Password-protected: FAQ text is post content, keep it out of public schema.
+		if ( Functions::is_schema_protected( $post_id ) ) {
+			return $schema_graph_list;
+		}
+
 		// Skip if post uses Gutenberg FAQ blocks — GutenbergFaq handles schema for those.
 		$post = get_post( $post_id );
 		if ( $post && has_blocks( $post->post_content ) && ( has_block( 'rtrs/faq', $post->post_content ) || has_block( 'yoast/faq-block', $post->post_content ) || has_block( 'rank-math/faq-block', $post->post_content ) ) ) {

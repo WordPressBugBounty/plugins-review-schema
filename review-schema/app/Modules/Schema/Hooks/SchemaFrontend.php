@@ -33,7 +33,8 @@ class SchemaFrontend {
 		if ( ! Functions::schema_enabled() ) {
 			return;
 		}
-		$post_id = get_queried_object_id();
+		// A term / user ID on archives is not a post ID (see get_queried_post_id()).
+		$post_id = Schema::get_queried_post_id();
 
 		// Skip if AI schema is enabled and this is a singular post — AI renderer handles it.
 		if ( is_singular() && 'yes' === AIInit::getSetting( 'ai_enabled', 'no' ) ) {

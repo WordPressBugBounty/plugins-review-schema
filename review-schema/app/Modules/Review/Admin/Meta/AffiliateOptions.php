@@ -88,7 +88,6 @@ class AffiliateOptions {
 				'type'   => 'group',
 				'name'   => 'rating_criteria',
 				'id'     => 'rtrs-affiliate_criteria',
-				'is_pro' => true,
 				'label'  => esc_html__( 'Rating criteria', 'review-schema' ),
 				'fields' => [
 					[
@@ -351,7 +350,7 @@ class AffiliateOptions {
 				'class'       => 'rtrs-date',
 				'desc'        => sprintf(
 					/* translators: %s: example date in Y-m-d H:i:s format */
-					esc_html__( 'The date (in ISO 8601 date format) after which the price will no longer be available. Like this: %s', 'review-schema' ),
+					esc_html_x( 'The date (in ISO 8601 date format) after which the price will no longer be available. Like this: %s', 'affiliate price valid until, Y-m-d H:i:s example', 'review-schema' ),
 					wp_date( 'Y-m-d H:i:s' )
 				),
 			],

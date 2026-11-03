@@ -3,6 +3,7 @@
 namespace Rtrs\Models;
 
 use Rtrs\Helpers\Functions;
+use Rtrs\Controllers\Admin\ProCompatibilityNotice;
 use Rtrs\Modules\Review\Helpers\ReviewFns;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -124,7 +125,8 @@ class Field {
 		$this->required      = isset( $attr['required'] ) ? ( $attr['required'] ? sanitize_text_field( $attr['required'] ) : null ) : null;
 		$this->recommended   = isset( $attr['recommended'] ) ? ( $attr['recommended'] ? sanitize_text_field( $attr['recommended'] ) : null ) : null;
 		$this->accordion     = isset( $attr['accordion'] ) ? ( $attr['accordion'] ? sanitize_text_field( $attr['accordion'] ) : null ) : null;
-		if ( function_exists( 'rtrsp' ) ) {
+		// Unlocked with Pro, except features an outdated Pro no longer provides.
+		if ( function_exists( 'rtrsp' ) && ! ProCompatibilityNotice::is_pro_field_locked( isset( $attr['name'] ) ? $attr['name'] : '', $this->type ) ) {
 			$this->is_pro = false;
 		}
 		$this->has_prefix  = isset( $attr['has_prefix'] ) ? ( $attr['has_prefix'] ? rest_sanitize_boolean( $attr['has_prefix'] ) : null ) : null;
@@ -154,7 +156,7 @@ class Field {
 		$this->setArgument( $attr, $group, $index );
 		$holderId  = $this->name . '_holder';
 		$html      = null;
-		$pro_label = $this->is_pro ? '<span class="rtrs-pro rtrs-tooltip">' . esc_html__( '[Pro]', 'review-schema' ) . '<span class="rtrs-tooltiptext">' . esc_html__( 'This is premium field', 'review-schema' ) . '</span></span>' : '';
+		$pro_label = $this->is_pro ? '<span class="rtrs-pro rtrs-tooltip">' . ( function_exists( 'rtrsp' ) ? esc_html__( '[Update Pro]', 'review-schema' ) : esc_html__( '[Pro]', 'review-schema' ) ) . '<span class="rtrs-tooltiptext">' . ( function_exists( 'rtrsp' ) ? esc_html__( 'Update SchemaEngine AI Pro to use this field', 'review-schema' ) : esc_html__( 'This is premium field', 'review-schema' ) ) . '</span></span>' : '';
 
 		$tooltip = $this->doc ? '<div class="rtrs-tooltip rtrs-tooltip-doc"> 
                 <i class="dashicons dashicons-editor-help">
@@ -171,7 +173,7 @@ class Field {
                     <span class="rtrs-tooltiptext">' . esc_html__( 'Recommended', 'review-schema' ) . '</span>
                 </i></div>' : '';
 
-		$pro_class = $this->is_pro && ( $this->id != 'rtrs-affiliate_criteria' ) ? 'pro-field' : '';
+		$pro_class = $this->is_pro ? 'pro-field' : '';
 		$pro_label = apply_filters( 'rtrs_pro_label', $pro_label );
 		if ( $this->name == 'rating_criteria' ) {
 			$pro_label = '';
@@ -226,7 +228,7 @@ class Field {
 		);
 
 		$html .= "<div class='rtrs-field " . $pro_class . "'>";
-		$html .= ( $this->is_pro ) && ! function_exists( 'rtrsp' ) && ( $this->id != 'rtrs-affiliate_criteria' ) ? '<div class="pro-field-overlay"></div>' : '';
+		$html .= $this->is_pro ? '<div class="pro-field-overlay"></div>' : '';
 		switch ( $this->type ) {
 			case 'text':
 				$html .= $this->text();
@@ -676,17 +678,8 @@ class Field {
 		}
 		$h .= '</div>';
 
-		$pro_label = '';
-		if ( ! function_exists( 'rtrsp' ) ) {
-			$hidden_class = '';
-			if ( count( $this->options ) < 3 ) {
-				$hidden_class = 'rtrs-hidden';
-			}
-			$pro_label = '<span class="rtrs-pro ' . $hidden_class . '">' . esc_html__( '[Pro]', 'review-schema' ) . '</span>';
-			$pro_label = apply_filters( 'rtrs_pro_label', $pro_label );
-		}
 		$has_prefix = $this->has_prefix ? 'data-single="true"' : false;
-		$h         .= "<a href='#' " . $has_prefix . "><i class='dashicons dashicons-insert'></i> " . esc_html__( 'Add New', 'review-schema' ) . ' ' . wp_kses( $pro_label, [ 'span' => [ 'class' => [] ] ] ) . '</a>';
+		$h         .= "<a href='#' " . $has_prefix . "><i class='dashicons dashicons-insert'></i> " . esc_html__( 'Add New', 'review-schema' ) . '</a>';
 
 		return $h;
 	}
@@ -813,14 +806,8 @@ class Field {
 
 		$pro_label = $data_pro = '';
 		if ( $is_pro && ! function_exists( 'rtrsp' ) ) {
-			$data_pro     = 'yes';
-			$hidden_class = '';
-			if ( $group_name == 'rating_criteria' ) {
-				if ( $loop_count < 3 ) {
-					$hidden_class = 'rtrs-hidden';
-				}
-			}
-			$pro_label = '<span class="rtrs-pro ' . $hidden_class . '">' . esc_html__( '[Pro]', 'review-schema' ) . '</span>';
+			$data_pro  = 'yes';
+			$pro_label = '<span class="rtrs-pro">' . esc_html__( '[Pro]', 'review-schema' ) . '</span>';
 			$pro_label = apply_filters( 'rtrs_pro_label', $pro_label );
 		}
 		$has_prefix = $this->has_prefix ? 'data-single="true"' : false;
@@ -940,11 +927,6 @@ class Field {
 				if ( $worst_rating ) {
 					$h .= ReviewFns::review_stars( $worst_rating, true ) . '(' . $worst_rating . ')';
 				}
-				break;
-
-			case 'total_recommended':
-				$total_recommended = ReviewFns::getTotalRecommendation( $post_id );
-				$h                .= '<b>' . $total_recommended . '</b>';
 				break;
 
 			default:

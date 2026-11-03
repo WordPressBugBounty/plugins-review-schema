@@ -2,6 +2,7 @@
 
 namespace Rtrs\Modules\Review\Ajax;
 
+use Rtrs\Controllers\Admin\ProCompatibilityNotice;
 use Rtrs\Helpers\Functions;
 use Rtrs\Modules\Review\Helpers\ReviewFns;
 use Rtrs\Traits\SingletonTrait;
@@ -20,24 +21,17 @@ class ReviewAjax {
 		add_action( 'wp_ajax_rtrs_review_edit_form', [ $this, 'rtrs_review_edit_form' ] );
 		add_action( 'wp_ajax_nopriv_rtrs_review_edit_form', [ $this, 'rtrs_review_edit_form' ] );
 
-		add_action( 'wp_ajax_rtrs_self_video_popup', [ $this, 'rtrs_self_video_popup' ] );
-		add_action( 'wp_ajax_nopriv_rtrs_self_video_popup', [ $this, 'rtrs_self_video_popup' ] );
-
 		add_action( 'wp_ajax_rtrs_review_edit', [ $this, 'rtrs_review_edit' ] );
 
 		add_action( 'wp_ajax_rtrs_review_filter', [ $this, 'rtrs_review_filter' ] );
 		add_action( 'wp_ajax_nopriv_rtrs_review_filter', [ $this, 'rtrs_review_filter' ] );
 
-		add_action( 'wp_ajax_rtrs_pagination', [ $this, 'rtrs_pagination' ] );
-		add_action( 'wp_ajax_nopriv_rtrs_pagination', [ $this, 'rtrs_pagination' ] );
 
 		add_action( 'wp_ajax_rtrs_image_upload', [ $this, 'rtrs_image_upload' ] );
-		add_action( 'wp_ajax_rtrs_video_upload', [ $this, 'rtrs_video_upload' ] );
 
-		// Guest (non-logged-in) upload endpoints. The handlers self-guard on the
+		// Guest (non-logged-in) upload endpoint. The handler self-guards on the
 		// "Allow Guest Uploads" media setting, so registration is always safe.
 		add_action( 'wp_ajax_nopriv_rtrs_image_upload', [ $this, 'rtrs_image_upload' ] );
-		add_action( 'wp_ajax_nopriv_rtrs_video_upload', [ $this, 'rtrs_video_upload' ] );
 
 		add_action( 'wp_ajax_rtrs_remove_file', [ $this, 'rtrs_remove_file' ] );
 		add_action( 'wp_ajax_nopriv_rtrs_remove_file', [ $this, 'rtrs_remove_file' ] );
@@ -368,42 +362,6 @@ class ReviewAjax {
 	}
 
 	/**
-	 * Review paginaiton ajax.
-	 *
-	 * @since 1.0.0
-	 *
-	 * @return mixed
-	 */
-	// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Read-only sort filter; sanitized via sanitize_text_field().
-	public function rtrs_pagination() {
-
-// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Read-only filter parameter; sanitized via sanitize_text_field().
-
-		if ( ! wp_verify_nonce( Functions::get_nonce(), rtrs()->getNonceId() ) ) {
-			wp_send_json_error( [ 'message' => 'Not allowed' ], 403 );
-		}
-
-		$sort_by   = isset( $_REQUEST['sort_by'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['sort_by'] ) ) : '';
-		$filter_by = isset( $_REQUEST['filter_by'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['filter_by'] ) ) : '';
-		$cur_page  = isset( $_REQUEST['current_page'] ) ? absint( $_REQUEST['current_page'] ) : 1;
-		// Always compute the page count server-side. This handler is reachable
-		// anonymously; a client-supplied max_page would let a caller make
-		// paginate_links() loop an arbitrary number of times.
-		$max_page = $this->get_review_page_count( $sort_by, $filter_by );
-
-		ob_start();
-		$this->get_reviews( $sort_by, $filter_by );
-		$review     = ob_get_clean();
-		$pagination = $this->paginate_comments_links( $cur_page, $max_page );
-		wp_send_json_success(
-			[
-				'review'     => $review,
-				'pagination' => $pagination,
-			]
-		);
-	}
-
-	/**
 	 * Review form upload image.
 	 *
 	 * @since 1.0.0
@@ -418,46 +376,19 @@ class ReviewAjax {
 		}
 
 		if ( ! ReviewFns::canUploadMedia() ) {
-			wp_send_json_error( [ 'msg' => esc_html__( 'You must be logged in to upload files.', 'review-schema' ) ], 403 );
+			wp_send_json_error( [ 'msg' => __( 'You must be logged in to upload files.', 'review-schema' ) ], 403 );
 		}
 
-		$img_max_size = ReviewFns::getMediaOption( 'img_max_size', 1024 );
-
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- $_FILES is validated and sanitized via wp_handle_upload() downstream.
-		$file               = isset( $_FILES['rtrs-image'] ) ? $_FILES['rtrs-image'] : [];
-		$allowed_file_types = ReviewFns::getMediaOption( 'img_type', [ 'image/jpg', 'image/jpeg', 'image/png' ] );
-		// Allowed file size -> 2MB
-		$allowed_file_size = $img_max_size * 1024;
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Checked by ReviewFns::validateReviewUpload() and wp_handle_upload() with an explicit mimes map.
+		$file  = isset( $_FILES['rtrs-image'] ) ? $_FILES['rtrs-image'] : [];
+		$mimes = ReviewFns::getReviewUploadMimes( 'image' );
 
 		if ( ! empty( $file['name'] ) ) {
-			// Check file type
-			if ( ! in_array( $file['type'], $allowed_file_types ) ) {
-				$valid_file_type = str_replace( 'image/', '', implode( ', ', $allowed_file_types ) );
-				$error_file_type = str_replace( 'image/', '', $file['type'] );
-
-				wp_send_json_error(
-					[
-						'msg' => sprintf(
-							/* translators: 1: uploaded file extension, 2: comma separated list of allowed file types */
-							esc_html__( 'Invalid file type: %1$s. Supported file types: %2$s', 'review-schema' ),
-							$error_file_type,
-							$valid_file_type
-						),
-					]
-				);
-			}
-
-			// Check file size
-			if ( $file['size'] > $allowed_file_size ) {
-				wp_send_json_error(
-					[
-						'msg' => sprintf(
-							/* translators: %s: maximum allowed upload file size */
-							esc_html__( 'File is too large. Max. upload file size is %s', 'review-schema' ),
-							Functions::format_bytes( $allowed_file_size )
-						),
-					]
-				);
+			// The browser-sent type is never trusted: extension, content and (for
+			// images) image data are checked against the advertised types only.
+			$valid = ReviewFns::validateReviewUpload( $file, 'image', $mimes, (int) ReviewFns::getMediaOption( 'img_max_size', 1024 ) * 1024 );
+			if ( is_wp_error( $valid ) ) {
+				wp_send_json_error( [ 'msg' => $valid->get_error_message() ] );
 			}
 
 			if ( ! function_exists( 'wp_handle_upload' ) ) {
@@ -469,7 +400,11 @@ class ReviewAjax {
 				require_once ABSPATH . 'wp-admin/includes/image.php';
 				require_once ABSPATH . 'wp-admin/includes/media.php';
 			}
-			$upload_overrides = [ 'test_form' => false ];
+			$upload_overrides = [
+				'test_form' => false,
+				'test_type' => true,
+				'mimes'     => $mimes,
+			];
 			$uploaded         = wp_handle_upload( $file, $upload_overrides );
 
 			if ( $uploaded && ! isset( $uploaded['error'] ) ) {
@@ -512,118 +447,13 @@ class ReviewAjax {
 				 * Error generated by _wp_handle_upload()
 				 * @see _wp_handle_upload() in wp-admin/includes/file.php
 				 */
-				wp_send_json_error( [ 'msg' => $uploaded['error'] ] );
+				wp_send_json_error( [ 'msg' => sanitize_text_field( (string) $uploaded['error'] ) ] );
 			}
 		}
 	}
 
 	/**
-	 * Review form upload video.
-	 *
-	 * @since 1.0.0
-	 *
-	 * @return mixed
-	 // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- File upload array; validated/sanitized via wp_handle_upload() downstream.
-	 */
-	public function rtrs_video_upload() {
-		if ( ! wp_verify_nonce( Functions::get_nonce(), rtrs()->getNonceId() ) ) {
-			wp_send_json_error( [ 'message' => 'Not allowed' ], 403 );
-		}
-
-		if ( ! ReviewFns::canUploadMedia() ) {
-			wp_send_json_error( [ 'msg' => esc_html__( 'You must be logged in to upload files.', 'review-schema' ) ], 403 );
-		}
-
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- $_FILES is validated and sanitized via wp_handle_upload() downstream.
-		$file               = isset( $_FILES['rtrs-video'] ) ? $_FILES['rtrs-video'] : [];
-		$allowed_file_types = ReviewFns::getMediaOption( 'video_type', [ 'video/mp4', 'video/mov', 'video/avi' ] );
-
-		$video_max_size    = ReviewFns::getMediaOption( 'video_max_size', 2048 );
-		$allowed_file_size = $video_max_size * 1024;
-
-		if ( ! empty( $file['name'] ) ) {
-			// Check file type
-			if ( ! in_array( $file['type'], $allowed_file_types ) ) {
-				$valid_file_type = str_replace( 'video/', '', implode( ', ', $allowed_file_types ) );
-				$error_file_type = str_replace( 'video/', '', $file['type'] );
-
-				wp_send_json_error(
-					[
-						'msg' => sprintf(
-							/* translators: 1: uploaded file extension, 2: comma separated list of allowed file types */
-							esc_html__( 'Invalid file type: %1$s. Supported file types: %2$s', 'review-schema' ),
-							$error_file_type,
-							$valid_file_type
-						),
-					]
-				);
-			}
-
-			// Check file size
-			if ( $file['size'] > $allowed_file_size ) {
-				wp_send_json_error(
-					[
-						'msg' => sprintf(
-							/* translators: %s: maximum allowed upload file size */
-							esc_html__( 'File is too large. Max. upload file size is %s', 'review-schema' ),
-							Functions::format_bytes( $allowed_file_size )
-						),
-					]
-				);
-			}
-
-			if ( ! function_exists( 'wp_handle_upload' ) ) {
-				require_once ABSPATH . 'wp-admin/includes/file.php';
-			}
-			$upload_overrides = [ 'test_form' => false ];
-			$uploaded         = wp_handle_upload( $file, $upload_overrides );
-
-			if ( $uploaded && ! isset( $uploaded['error'] ) ) {
-				$filename = $uploaded['file'];
-				$filetype = wp_check_filetype( basename( $filename ), null );
-
-				// Todo: think about sanitization here
-				$attach_id = wp_insert_attachment(
-					[
-						'guid'           => $uploaded['url'],
-						'post_title'     => sanitize_text_field( preg_replace( '/\.[^.]+$/', '', basename( $filename ) ) ),
-						'post_excerpt'   => '',
-						'post_content'   => '',
-						'post_mime_type' => sanitize_text_field( $filetype['type'] ),
-						'post_status'    => 'inherit',
-					],
-					$uploaded['file'],
-					0
-				);
-
-				$file_info = [];
-				if ( ! is_wp_error( $attach_id ) ) {
-					update_post_meta( $attach_id, 'attach_type', 'review' );
-
-					// Stamp guest uploads with the uploader's token so only they can remove it.
-					if ( ! is_user_logged_in() ) {
-						update_post_meta( $attach_id, ReviewFns::GUEST_OWNER_META, ReviewFns::getGuestUploadToken( true ) );
-					}
-
-					$file_info = [
-						'id'   => $attach_id,
-						'name' => preg_replace( '/\.[^.]+$/', '', basename( $filename ) ),
-					];
-				}
-
-				wp_send_json_success( [ 'file_info' => $file_info ] );
-			} else {
-				/*
-				 * Error generated by _wp_handle_upload()
-				 * @see _wp_handle_upload() in wp-admin/includes/file.php
-				 */
-				wp_send_json_error( [ 'msg' => $uploaded['error'] ] );
-			}
-		}
-	}
-
-	/**
-	 * Review form remove file (image, video).
+	 * Review form remove file (any review upload; ownership-checked).
 	 *
 	 * @since 1.0.0
 	 *
@@ -716,7 +546,7 @@ class ReviewAjax {
 		} // get back if not added
 
 		$criteria       = ( isset( $p_meta['criteria'] ) && $p_meta['criteria'][0] == 'multi' );
-		$multi_criteria = isset( $p_meta['multi_criteria'] ) ? unserialize( $p_meta['multi_criteria'][0] ) : null;
+		$multi_criteria = isset( $p_meta['multi_criteria'] ) ? unserialize( $p_meta['multi_criteria'][0], [ 'allowed_classes' => false ] ) : null;
 
 		echo '<div class="rtrs-modal">';
 		echo '<div class="rtrs-review-form rtrs-review-popup">';
@@ -730,7 +560,8 @@ class ReviewAjax {
 				$criteria_style = 'grid-template-columns: repeat(1, 270px);';
 			}
 		}
-		if ( ! $comment_data->comment_parent ) {
+		// Rating only when it is an editable field (the save handler ignores it otherwise).
+		if ( ! $comment_data->comment_parent && in_array( 'rating', (array) $review_edit_field, true ) ) {
 			echo '<div class="rtrs-form-group rtrs-hide-reply"><ul class="rtrs-rating-category" style="' . esc_attr( $criteria_style ) . '">';
 
 			if ( $criteria && $multi_criteria ) {
@@ -915,8 +746,13 @@ class ReviewAjax {
 
 		/**
 		 * Hook to render video edit form field (Pro feature).
+		 *
+		 * Skipped for an outdated Pro: it renders the field but no longer ships
+		 * the upload handler or script, so the field would be dead.
 		 */
-		do_action( 'rtrs_review_edit_form_video_field', $p_meta, $comment_id, $review_edit_field );
+		if ( ! ProCompatibilityNotice::is_pro_outdated() ) {
+			do_action( 'rtrs_review_edit_form_video_field', $p_meta, $comment_id, $review_edit_field );
+		}
 
 		/**
 		 * Hook to render recommendation edit form field (Pro feature).
@@ -956,7 +792,8 @@ class ReviewAjax {
 		<div class="rtrs-form-group">
 			<textarea id="message" class="rtrs-form-control" placeholder="<?php echo esc_attr( $edit_comment_placeholder ); ?>" name="comment" aria-required="true" rows="6" cols="45"><?php
 			$comment = get_comment( intval( $comment_id ) );
-			echo wp_kses_post( trim( (string) $comment->comment_content ) );
+			// Decode once (kses stores "&" as "&amp;"), then esc_textarea re-encodes everything.
+			echo esc_textarea( wp_specialchars_decode( trim( (string) $comment->comment_content ), ENT_QUOTES ) );
 			?></textarea>
 		</div>
 		<?php } ?>
@@ -991,7 +828,13 @@ class ReviewAjax {
 	public function rtrs_review_edit() {
 
 		if ( ! wp_verify_nonce( Functions::get_nonce(), rtrs()->getNonceId() ) ) {
-			 return;
+			wp_send_json_error( __( 'Sorry! You do not have permission.', 'review-schema' ), 403 );
+		}
+
+		// Front-end editing switched off: refused for everyone, whatever the
+		// request contains (administrators still edit in wp-admin).
+		if ( ! ReviewFns::isReviewEditEnabled() ) {
+			wp_send_json_error( __( 'Editing reviews is turned off.', 'review-schema' ), 403 );
 		}
 
 		$comment_id = isset( $_POST['comment_ID'] ) ? absint( $_POST['comment_ID'] ) : 0;
@@ -1006,51 +849,49 @@ class ReviewAjax {
 		// without `wp_ajax_nopriv_`, so anonymous callers cannot reach it today;
 		// the guard is explicit so that stays true if registration ever changes.
 		$comment = get_comment( $comment_id );
-		if ( ! $comment instanceof \WP_Comment ) {
-			return;
+		// Reviews only (every comment on a review-enabled post type is stored as
+		// a "review", replies included): plain comments are not edited here.
+		if ( ! $comment instanceof \WP_Comment || 'review' !== $comment->comment_type ) {
+			wp_send_json_error( __( 'Sorry! You do not have permission.', 'review-schema' ), 403 );
 		}
 		if ( ! current_user_can( 'edit_comment', $comment_id ) ) {
 			if ( ! is_user_logged_in() || (int) $comment->user_id !== get_current_user_id() ) {
-				return;
+				wp_send_json_error( __( 'Sorry! You do not have permission.', 'review-schema' ), 403 );
 			}
 		}
 
-		// not isset means not enable criteria
-		if ( ! isset( $_POST['rt_rating'] ) ) {
-			// Criteria configuration belongs to the post the comment is on, so
-			// read it from the comment rather than from request data.
-			$post_id = (int) $comment->comment_post_ID;
+		// Only the fields the edit form offers may change. Everything else is
+		// removed from the request before any save code — including the Pro
+		// `rtrs_review_edit_pro_meta_save` hook — reads it.
+		$edit_fields = ReviewFns::getReviewEditFields();
+		// The video field comes from the current Pro (same rule as the edit form).
+		// When nothing renders it, its request keys are dropped as well, so an edit
+		// can never clear a stored video while Pro is inactive or outdated.
+		if ( ProCompatibilityNotice::is_pro_outdated() || ! has_action( 'rtrs_review_edit_form_video_field' ) ) {
+			$edit_fields = array_values( array_diff( $edit_fields, [ 'video' ] ) );
+		}
+		$_POST       = ReviewFns::filterReviewEditRequest( $_POST, $edit_fields, (bool) $comment->comment_parent );
+		$_REQUEST    = ReviewFns::filterReviewEditRequest( $_REQUEST, $edit_fields, (bool) $comment->comment_parent );
+		$_GET        = ReviewFns::filterReviewEditRequest( $_GET, $edit_fields, (bool) $comment->comment_parent ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$can_rate    = in_array( 'rating', $edit_fields, true ) && ! $comment->comment_parent;
 
-			$p_meta         = Functions::getMetaByPostType( get_post_type( $post_id ) );
-			$multi_criteria = isset( $p_meta['multi_criteria'] ) ? unserialize( $p_meta['multi_criteria'][0] ) : null;
-
-			if ( $multi_criteria ) {
-				$i               = $total               = $avg_rating               = 0;
-				$criteria_rating = [];
-				foreach ( $multi_criteria as $key => $value ) {
-					$slug = 'rt_rating_' . md5( $value );
-					if ( isset( $_POST[ $slug ] ) && ( '' !== $_POST[ $slug ] ) ) {
-						$rating = absint( $_POST[ $slug ] );
-						$i++;
-						$total            += $rating;
-						$criteria_rating[] = $rating;
-					}
-				}
-				update_comment_meta( $comment_id, 'rt_rating_criteria', array_map( 'absint', $criteria_rating ) );
-
-				// add avg rating
-				if ( 0 === $i ) {
-					$avg_rating = 0;
-				} else {
-					$avg_rating = round( $total / $i, 1 );
-				}
-
-				if ( $avg_rating ) {
-					update_comment_meta( $comment_id, 'rating', abs( $avg_rating ) );
-				}
+		// Rating not editable: the stored rating stays untouched. Ratings are
+		// stored as 1–5 only; an invalid one is refused when ratings are
+		// required, and removed (review without rating) when they are optional.
+		if ( $can_rate ) {
+			$ratings = ReviewFns::readSubmittedRatings( $_POST, (int) $comment->comment_post_ID );
+			if ( $ratings['submitted'] && ! $ratings['valid'] && ReviewFns::isRatingRequired( (int) $comment->comment_post_ID ) ) {
+				wp_send_json_error( __( 'Please choose a rating from 1 to 5 stars.', 'review-schema' ), 400 );
 			}
-		} else {
-			update_comment_meta( $comment_id, 'rating', absint( $_POST['rt_rating'] ) );
+			if ( null !== $ratings['single'] ) {
+				update_comment_meta( $comment_id, 'rating', $ratings['single'] );
+			} elseif ( $ratings['criteria'] ) {
+				update_comment_meta( $comment_id, 'rt_rating_criteria', $ratings['criteria'] );
+				update_comment_meta( $comment_id, 'rating', round( array_sum( $ratings['criteria'] ) / count( $ratings['criteria'] ), 1 ) );
+			} elseif ( $ratings['submitted'] ) {
+				delete_comment_meta( $comment_id, 'rating' );
+				delete_comment_meta( $comment_id, 'rt_rating_criteria' );
+			}
 		}
 
 		// add title
@@ -1061,7 +902,7 @@ class ReviewAjax {
 		/**
 		 * Hook to save pro meta on review edit (highlight, recommendation, anonymous, pros/cons).
 		 */
-		do_action( 'rtrs_review_edit_pro_meta_save', $comment_id );
+		do_action( 'rtrs_review_edit_pro_meta_save', $comment_id, $edit_fields );
 
 		// add image & video
 		//
@@ -1084,7 +925,8 @@ class ReviewAjax {
 		];
 
 		$attachments  = [];
-		$image_source = isset( $_POST['rt_image_source'] ) ? ReviewFns::sanitizeRequestKey( $_POST['rt_image_source'] ) : '';
+		// Same rule as ReviewFns::sanitizeRequestKey(), inline so the sniff sees it.
+		$image_source = isset( $_POST['rt_image_source'] ) && is_scalar( $_POST['rt_image_source'] ) ? sanitize_key( wp_unslash( $_POST['rt_image_source'] ) ) : '';
 
 		if ( 'self' === $image_source ) {
 			if ( isset( $_POST['rt_attachment']['imgs'] ) ) {
@@ -1111,7 +953,7 @@ class ReviewAjax {
 		// Authoritative pass: validate every ID that reached the payload —
 		// including anything added by an extension — before it is persisted.
 		$secured     = ReviewFns::secureReviewAttachmentData( $attachments, $attachment_context );
-		$attachments = $secured['attachments'];
+		$attachments = ReviewFns::keepUnsubmittedAttachments( $secured['attachments'], $stored_attachment, $_POST );
 
 		if ( isset( $attachments['imgs'] ) || isset( $attachments['videos'] ) ) {
 			update_comment_meta( $comment_id, 'rt_attachment', $attachments );
@@ -1131,6 +973,14 @@ class ReviewAjax {
 			wp_update_comment( $commentarr );
 		}
 
+		// Re-moderate: an approved review goes back to pending when WordPress
+		// would hold the same text if it were submitted as a new review. An edit
+		// by a moderator is itself a moderation decision and keeps the status.
+		$edited = get_comment( $comment_id );
+		if ( $edited instanceof \WP_Comment && '1' === (string) $edited->comment_approved && ! current_user_can( 'moderate_comments' ) && ReviewFns::wouldHoldForModeration( $edited, ReviewFns::getReviewEditableText( $comment_id ) . "\n" . implode( "\n", ReviewFns::getChangedExternalMediaUrls( $stored_attachment, get_comment_meta( $comment_id, 'rt_attachment', true ) ) ) ) ) {
+			wp_set_comment_status( $comment_id, 'hold' );
+		}
+
 		// Recalculate the post's aggregate rating after an edit.
 		//
 		// This used to happen as a side effect of the `comment_save_pre`
@@ -1148,55 +998,5 @@ class ReviewAjax {
 		}
 
 		wp_send_json_success();
-	}
-
-	/**
-	 * Self Hosted Video Popup.
-	 *
-	 * @since 1.0.0
-	 *
-	 // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Video URL; passed through esc_url() at output point.
-	 * @return mixed
-	 */
-	public function rtrs_self_video_popup() {
-		if ( ! wp_verify_nonce( Functions::get_nonce(), rtrs()->getNonceId() ) ) {
-			wp_send_json_error( [ 'message' => 'Not allowed' ], 403 );
-		}
-		// Resolve the URL server-side from an attachment ID rather than echoing
-		// back whatever URL the caller supplied. This handler is registered for
-		// `wp_ajax_nopriv_` too, so an anonymous caller could otherwise have it
-		// reflect an arbitrary off-site or internal-host URL into a <video src>.
-		// Deriving it here also keeps CDN/offload filters on wp_get_attachment_url()
-		// working, which a literal uploads-path comparison would have broken.
-		$attachment_id = isset( $_REQUEST['attachment_id'] ) ? absint( wp_unslash( $_REQUEST['attachment_id'] ) ) : 0;
-		$video_url     = '';
-		if ( $attachment_id && ReviewFns::isReviewUpload( $attachment_id ) ) {
-			$video_url = (string) wp_get_attachment_url( $attachment_id );
-		}
-
-		if ( '' === $video_url ) {
-			wp_send_json_error( [ 'message' => __( 'Video not found.', 'review-schema' ) ], 404 );
-		}
-
-		ob_start();
-
-		do_action( 'rtrs_before_self_hosted_popup' );
-
-		// Media lightbox, not the review-form card: `rtrs-modal--media` opts this
-		// shell into the dark, media-sized styling and into backdrop-click close,
-		// neither of which may apply to the review edit form that shares
-		// `.rtrs-modal`. `muted` is required for `autoplay` to be honoured —
-		// browsers block sound-on autoplay, so without it the video just sat
-		// there paused.
-		echo '<div class="rtrs-modal rtrs-modal--media" role="dialog" aria-modal="true" aria-label="' . esc_attr__( 'Review video', 'review-schema' ) . '">';
-		echo '<div class="rtrs-media-lightbox">';
-		echo '<button type="button" class="rtrs-modal-close" aria-label="' . esc_attr__( 'Close', 'review-schema' ) . '">&times;</button>';
-		echo '<div class="rtrs-self-video"><video src="' . esc_url( $video_url ) . '" autoplay muted playsinline controls></video></div>';
-		echo '</div>';
-		echo '</div>'; // modal
-		do_action( 'rtrs_after_self_hosted_popup' );
-
-		$edit_form = ob_get_clean();
-		wp_send_json_success( $edit_form );
 	}
 }

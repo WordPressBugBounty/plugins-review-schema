@@ -135,21 +135,6 @@ class Functions {
 		}
 		return $fields;
 	}
-	/**
-	 * Check if the stored license is valid.
-	 *
-	 * @return bool
-	 */
-	public static function has_valid_license() {
-		static $cached_result = null;
-		// Return cached result if already calculated in this request.
-		if ( null !== $cached_result ) {
-			return $cached_result;
-		}
-		$settings      = self::get_option( 'rtrs_tools_settings' );
-		$cached_result = ( ! empty( $settings['license_status'] ) && 'valid' === $settings['license_status'] );
-		return $cached_result;
-	}
 
 	/**
 	 * Has Role.
@@ -232,9 +217,10 @@ class Functions {
 			]
 		);
 
-		// load template from pro plugin if exist
-		if ( ! $template && function_exists( 'rtrsp' ) ) {
-			$fallback = rtrs()->plugin_path() . '-pro' . "/templates/{$slug}.php";
+		// Pro templates are supplied by the Pro plugin on `rtrs_get_template_part`
+		// (below). An older Pro does not register them yet: keep its layouts working.
+		if ( ! $template && defined( 'RTRSP_PATH' ) && \Rtrs\Controllers\Admin\ProCompatibilityNotice::is_pro_outdated() ) {
+			$fallback = RTRSP_PATH . "templates/{$slug}.php";
 			$template = file_exists( $fallback ) ? $fallback : '';
 		}
 
@@ -1005,31 +991,18 @@ class Functions {
     }
 
 	/**
-	 * Check purchased user.
+	 * Deprecated stub: the "verified buyer" check moved to SchemaEngine AI Pro.
 	 *
-	 * @param comment_id
+	 * Only an older Pro calls this; it gets "not verified" instead of a fatal.
 	 *
-	 * @return mixed
+	 * @deprecated 3.1.4 Use the Pro plugin's ReviewHookFilter.
+	 *
+	 * @param \WP_Comment|null $comment Unused.
+	 *
+	 * @return bool Always false.
 	 */
-	public static function purchased_user($comment = null) {
-		
-		if( ! $comment ){
-			return false;
-		}
-		$varified = false;
-
-		$user_id    = $comment->user_id;
-		$user_email = $comment->comment_author_email;
-		$post_id    = $comment->comment_post_ID;
-		$post_type  = get_post_type($post_id);
-
-		if ($post_type == 'product') {
-			$varified = wc_customer_bought_product($user_email, $user_id, $post_id);
-		} elseif ($post_type == 'download') {
-			$varified = edd_has_user_purchased($user_id, $post_id);
-		}
-
-		return $varified;
+	public static function purchased_user( $comment = null ) {
+		return false;
 	}
 
     /**
@@ -1435,6 +1408,172 @@ class Functions {
     }
 
 	/**
+	 * Convert an HTML fragment to readable plain text.
+	 *
+	 * A space is inserted after block-level closing tags and <br> so text in
+	 * adjacent blocks does not run together; inline tags (strong, a, em) are
+	 * left alone so words are never split. Then the fragment goes through
+	 * schema_plain_text(): entities decoded once, tags stripped, whitespace
+	 * collapsed.
+	 *
+	 * @since 3.1.4
+	 *
+	 * @param string $html           HTML fragment.
+	 * @param bool   $normalize_nbsp Also turn decoded no-break spaces into spaces.
+	 *
+	 * @return string
+	 */
+	public static function html_to_text( $html, $normalize_nbsp = false ) {
+		// Keep words in adjacent blocks apart once tags are stripped ("</p><p>").
+		$text = (string) preg_replace( '#<(?:br|/(?:p|div|h[1-6]|li|dt|dd|blockquote|pre|figcaption|td|th|tr|section|article|header|footer|aside))\b[^>]*>#i', '$0 ', (string) $html );
+
+		return self::schema_plain_text( $text, $normalize_nbsp );
+	}
+
+	/**
+	 * Convert HTML or entity-encoded text to plain text for schema values.
+	 *
+	 * Order matters: entities are decoded exactly once, then tags are stripped
+	 * (repeatedly, until nothing changes — each pass that changes the text
+	 * makes it shorter, so this always ends — so nested input such as
+	 * "<<b>script>" cannot rebuild a tag). A double-encoded entity (&amp;lt;)
+	 * stays literal text (&lt;). A lone "<" that does not start a tag ("5 <10")
+	 * is kept as text. The result is text: consumers must still escape it for
+	 * their sink (JSON-LD uses Schema::getJsonEncode()).
+	 *
+	 * @since 3.1.4
+	 *
+	 * @param string $text           HTML or text.
+	 * @param bool   $normalize_nbsp Also turn no-break spaces into spaces.
+	 *
+	 * @return string
+	 */
+	public static function schema_plain_text( $text, $normalize_nbsp = false ) {
+		$text = html_entity_decode( (string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+
+		// Same as wp_strip_all_tags() for script/style, but only real tags are removed.
+		// Repeat until stable: stripping one tag must not leave a new one behind.
+		do {
+			$before = $text;
+			$text   = (string) preg_replace( '@<(script|style)\b[^>]*>.*?</\1\s*>@si', '', $text );
+			$text   = (string) preg_replace( '@<!--.*?(?:-->|$)@s', '', $text );
+			$text   = (string) preg_replace( '@</?[a-zA-Z!?][^>]*(?:>|$)@', '', $text );
+		} while ( $before !== $text );
+
+		if ( $normalize_nbsp ) {
+			$text = str_replace( "\xC2\xA0", ' ', $text );
+		}
+
+		return trim( (string) preg_replace( '/\s+/', ' ', $text ) );
+	}
+
+	/**
+	 * Whether a post's content must stay out of public schema.
+	 *
+	 * True whenever the post has a password, whatever the current visitor's
+	 * password cookie: schema is read by crawlers and can be cached, so it
+	 * never depends on post_password_required().
+	 *
+	 * @since 3.1.4
+	 *
+	 * @param \WP_Post|object|int|null $post Post object or ID.
+	 *
+	 * @return bool
+	 */
+	public static function is_schema_protected( $post ) {
+		if ( ! is_object( $post ) ) {
+			$post = get_post( $post );
+		}
+
+		return is_object( $post ) && isset( $post->post_password ) && '' !== (string) $post->post_password;
+	}
+
+	/**
+	 * Post meta keys holding an explicit SEO meta description, in priority order.
+	 *
+	 * @since 3.1.4
+	 *
+	 * @return string[]
+	 */
+	public static function seo_description_meta_keys() {
+		return [
+			'_yoast_wpseo_metadesc',  // Yoast SEO.
+			'rank_math_description',  // Rank Math.
+			'_aioseo_description',    // All in One SEO.
+			'_genesis_description',   // Genesis Framework.
+			'_seopress_titles_desc',  // SEOPress.
+		];
+	}
+
+	/**
+	 * Explicit SEO plugin meta description of a post, raw as stored.
+	 *
+	 * Public in the page's meta tags already, so it may be used in schema
+	 * even for password-protected posts.
+	 *
+	 * @since 3.1.4
+	 *
+	 * @param int $post_id Post ID.
+	 *
+	 * @return string Empty string when none is set.
+	 */
+	public static function get_seo_meta_description( $post_id ) {
+		foreach ( self::seo_description_meta_keys() as $meta_key ) {
+			$value = get_post_meta( absint( $post_id ), $meta_key, true );
+			if ( ! empty( $value ) && is_string( $value ) ) {
+				return $value;
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Post copy safe to feed into schema builders and AI extraction.
+	 *
+	 * For a password-protected post, content is emptied and the excerpt is
+	 * replaced by the explicit SEO meta description (or emptied), so nothing
+	 * derived from the protected body can reach public schema. Other posts
+	 * are returned unchanged. The cached post object is never modified.
+	 *
+	 * @since 3.1.4
+	 *
+	 * @param \WP_Post|null $post Post.
+	 *
+	 * @return \WP_Post|null
+	 */
+	public static function schema_safe_post( $post ) {
+		if ( ! $post instanceof \WP_Post || ! self::is_schema_protected( $post ) ) {
+			return $post;
+		}
+
+		$copy               = clone $post;
+		$copy->post_content = '';
+		$copy->post_excerpt = self::get_seo_meta_description( $post->ID );
+
+		return $copy;
+	}
+
+	/**
+	 * Resolve the configured Geo Coordinates radius.
+	 *
+	 * Only a numeric value greater than zero is a configured radius; empty,
+	 * zero, negative and non-numeric values return 0 so callers emit a plain
+	 * GeoCoordinates node instead of a GeoCircle (no implicit default).
+	 *
+	 * @param mixed $radius Raw radius setting value.
+	 *
+	 * @return int Radius, or 0 when not configured / invalid.
+	 */
+	public static function getGeoRadius( $radius ) {
+		if ( ! is_numeric( $radius ) || (float) $radius <= 0 ) {
+			return 0;
+		}
+
+		return absint( $radius );
+	}
+
+	/**
 	 * Check if a schema type is LocalBusiness or a subtype of LocalBusiness.
 	 *
 	 * @param string $type Schema type to check.
@@ -1663,24 +1802,6 @@ class Functions {
 		$collect( self::getSiteSubTypesLocalBusiness() );
 
 		return array_values( array_unique( $flat ) );
-	}
-
-	/**
-	 * Category-conditional field groups for the per-page LocalBusiness metabox.
-	 *
-	 * Keys match the `rtrs-lb-{key}` holder classes in SchemaMeta so the metabox
-	 * JS can show/hide a field for the exact same type list the schema builder
-	 * gates its output on.
-	 *
-	 * @since 3.0.3
-	 * @return array Group key => list of schema types.
-	 */
-	public static function getLocalBusinessCondTypes() {
-		return [
-			'food'    => self::getFoodEstablishmentTypes(),
-			'lodging' => self::getLodgingBusinessTypes(),
-			'medical' => self::getMedicalTypes(),
-		];
 	}
 
 	/**

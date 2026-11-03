@@ -2,10 +2,10 @@
 Contributors: techlabpro1, mamunnu
 Donate link:
 Tags: schema, rich snippets, review, structured data, seo
-Requires at least: 6.0
+Requires at least: 7.0
 Requires PHP: 7.4
 Tested up to: 7.1
-Stable tag: 3.1.3
+Stable tag: 3.1.5
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -129,7 +129,7 @@ SchemaEngine AI is a complete WordPress review plugin for posts, pages, custom p
 
 ==Pro version adds:==
 
-* Auto-Generate — background AI schema generation with WordPress cron scheduling
+* AI Auto-Generate — background AI schema generation with WordPress cron scheduling, for post types with Apply Schema Automatically enabled
 * AI Schema Auto-Classification with confidence scoring
 * Schema Quality Evaluation — multi-criteria quality scoring (0-100) across six dimensions
 * AI Product and Course Data Extraction for WooCommerce, EDD, FluentCart, SureCart, Tutor LMS, and LearnPress
@@ -155,13 +155,16 @@ Migrate your existing structured data from the [WP SEO Structured Data Schema pl
 
 == External services and data handling ==
 
-AI Schema Generator and AI FAQ Generation send the post content you choose to process to a third-party large language model provider. The provider is the one whose API key you enter in plugin settings (OpenAI, Anthropic, or Google). No content is sent to any AI provider until you connect a key and trigger a generation. The plugin does not transmit content to RadiusTheme servers.
+AI Schema Generator and AI FAQ Generation send the post content you choose to process to a third-party large language model provider. The provider is the one whose API key you enter in plugin settings (OpenAI, Anthropic, or Google). No content is sent to any AI provider until you connect a key and trigger a generation. Post content is never sent to RadiusTheme servers.
 
 * **OpenAI API.** [Terms of Use](https://openai.com/policies/terms-of-use) | [Privacy Policy](https://openai.com/policies/privacy-policy)
 * **Anthropic (Claude) API.** [Terms of Service](https://www.anthropic.com/legal/consumer-terms) | [Privacy Policy](https://www.anthropic.com/legal/privacy)
 * **Google (Gemini) API.** [Terms of Service](https://ai.google.dev/terms) | [Privacy Policy](https://policies.google.com/privacy)
 
 Manual and Auto modes do not contact any external service.
+
+* **Google reCAPTCHA** (optional, for the review form). Only when you enter reCAPTCHA keys: the visitor's browser loads the reCAPTCHA script from Google, and the review form's reCAPTCHA token, your secret key and the visitor's IP address are sent to Google to verify a review submission. [Terms of Service](https://policies.google.com/terms) | [Privacy Policy](https://policies.google.com/privacy)
+* **RadiusTheme deactivation survey** (optional). Only when an administrator deactivates the plugin and clicks "Submit & Deactivate" in the feedback dialog: the selected reason, the message typed, the site URL, the plugin version and the date are sent to RadiusTheme (shopbuilderwp.com). "Skip & Deactivate" sends nothing. Service provider: [RadiusTheme](https://www.radiustheme.com/).
 
 == How AI is used in this plugin ==
 
@@ -218,8 +221,8 @@ If you like SchemaEngine AI Plugin, then consider checking out our other WordPre
 4. Activate the plugin in the Plugin dashboard
 
 = Requirements =
-* **WordPress version:** >= 4.5
-* **PHP version:** >= 7.4
+* **WordPress version:** 7.0 or later
+* **PHP version:** 7.4 or later
 
 
 == Frequently Asked Questions ==
@@ -292,6 +295,13 @@ Please report security bugs found in the source code of the undefined plugin thr
 
 == Changelog ==
 
+= 3.1.4 (October 29, 2026) =
+* Security: fixed an issue in structured data output and hardened review submissions, uploads and admin reports. Thanks to Wordfence.
+* Changed: Password-protected posts no longer show their content, prices or ratings in structured data.
+* Changed: Review uploads accept only the supported image and video types.
+* Changed: Review ratings are limited to 1–5 stars.
+* Changed: The FAQ shortcode shows FAQs only from public posts (or posts the visitor can read).
+
 = 3.1.3 (October 17, 2026) =
 * Fixed: The [rtrs-review-form] shortcode and the Elementor Review Form widget showed nothing when "Hide Review Form?" was enabled.
 * Changed: "Hide Review Summary?", "Hide Review List?" and "Hide Review Form?" now only hide the automatic review section. The [rtrs-review-summary], [rtrs-review-list] and [rtrs-review-form] shortcodes always display, while the existing review rules (one review per user, WooCommerce verified buyers) still apply.
@@ -329,10 +339,14 @@ Please report security bugs found in the source code of the undefined plugin thr
 * Improved: Safer AI JSON parsing using balanced-brace matching.
 * Improved: FAQ output capped to the configured count.
 * Improved: Bounded, configurable AI request timeout.
+* Requires WordPress 7.0 or later.
 
 [See changelog for all versions.](https://raw.githubusercontent.com/radiustheme/changelog/refs/heads/main/review-schema.txt)
 
 == Upgrade Notice ==
+
+= 3.1.4 =
+Security release. Please update.
 
 = 3.0.0 =
 Review Schema is now SchemaEngine AI. Same plugin, expanded with AI-powered schema generation. Your reviews and settings are preserved automatically.

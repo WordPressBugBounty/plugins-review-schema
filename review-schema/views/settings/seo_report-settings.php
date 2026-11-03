@@ -26,8 +26,8 @@ $rtrs_options = [
 		'title'       => esc_html__( 'XML Sitemap URL', 'review-schema' ),
 		'type'        => 'text',
 		'default'     => '',
-		/* translators: %s: example sitemap URL. */
 		'description' => sprintf(
+			/* translators: %s: example sitemap URL. */
 			esc_html__( 'Enter your site\'s XML sitemap URL (e.g. %s). Internal-link suggestions will use the URLs from this sitemap as link targets. Sitemap indexes are supported. Leave empty to use the built-in content scan.', 'review-schema' ),
 			'<code>' . esc_html( home_url( '/sitemap.xml' ) ) . '</code>'
 		),

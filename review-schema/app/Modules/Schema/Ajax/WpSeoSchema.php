@@ -256,35 +256,9 @@ class WpSeoSchema {
 			case 'medical_webpage':
 				$generated_data = $this->get_medical_webpage_schema_field_data_map( $_kseo_metaData );
 				break;
-			case 'product':
-				$generated_data = $this->get_product_schema_field_data_map( $_kseo_metaData );
-				break;
-			case 'course':
-				$generated_data = $this->get_course_schema_field_data_map( $_kseo_metaData );
-				break;
-			case 'job_posting':
-				$generated_data = $this->get_job_posting_schema_field_data_map( $_kseo_metaData );
-				break;
-			case 'recipe':
-				$generated_data = $this->get_recipe_schema_field_data_map( $_kseo_metaData );
-				break;
-			case 'software_app':
-				$generated_data = $this->get_software_app_schema_field_data_map( $_kseo_metaData );
-				break;
-			case 'book':
-				$generated_data = $this->get_book_schema_field_data_map( $_kseo_metaData );
-				break;
-			case 'Restaurant':
-				$generated_data = $this->get_restaurant_schema_field_data_map( $_kseo_metaData );
-				break;
-			case 'tv_series':
-				$generated_data = $this->get_tv_series_schema_field_data_map( $_kseo_metaData );
-				break;
-			case 'vacation_rental':
-				$generated_data = $this->get_vacation_rental_schema_field_data_map( $_kseo_metaData );
-				break;
-			case 'vehicle_listing':
-				$generated_data = $this->get_vehicle_listing_schema_field_data_map( $_kseo_metaData );
+			default:
+				// Pro schema types (Product, Course, Recipe, ...) are mapped by the Pro plugin.
+				$generated_data = apply_filters( 'rtrs_wpseo_schema_field_data', [], $rtrs_schema_type, $_kseo_metaData, $this );
 				break;
 		}
 
@@ -306,8 +280,10 @@ class WpSeoSchema {
 	 * @param mixed $image Image URL string or empty value.
 	 *
 	 * @return int Attachment ID or 0.
+	 *
+	 * Public: shared with the Pro import mappers (`rtrs_wpseo_schema_field_data`).
 	 */
-	private function image_url_to_id( $image ) {
+	public function image_url_to_id( $image ) {
 		if ( empty( $image ) ) {
 			return 0;
 		}
@@ -349,8 +325,10 @@ class WpSeoSchema {
 	 * @param string $date Date string.
 	 *
 	 * @return string ISO 8601 formatted date, or original string if parsing fails.
+	 *
+	 * Public: shared with the Pro import mappers (`rtrs_wpseo_schema_field_data`).
 	 */
-	private function to_iso8601( $date ) {
+	public function to_iso8601( $date ) {
 		if ( empty( $date ) ) {
 			return '';
 		}
@@ -456,8 +434,10 @@ class WpSeoSchema {
 	 * @param array $source Source meta data with review_* keys.
 	 *
 	 * @return array Review fields for review-schema.
+	 *
+	 * Public: shared with the Pro import mappers (`rtrs_wpseo_schema_field_data`).
 	 */
-	private function map_review_fields( $source ) {
+	public function map_review_fields( $source ) {
 		$fields = [];
 		if ( ! empty( $source['review_active'] ) ) {
 			$fields['review_active']        = 'show';
@@ -968,542 +948,6 @@ class WpSeoSchema {
 	}
 
 	/**
-	 * Map product schema fields.
-	 *
-	 * @param array $_kseo Source meta data.
-	 *
-	 * @return array Review-schema formatted data.
-	 */
-	private function get_product_schema_field_data_map( $_kseo ) {
-		return [
-			[
-				'status'            => 'show',
-				'name'              => $_kseo['name'] ?? '',
-				'image'             => $this->image_url_to_id( $_kseo['image'] ?? '' ),
-				'description'       => $_kseo['description'] ?? '',
-				'sku'               => $_kseo['sku'] ?? '',
-				'brand'             => $_kseo['brand'] ?? '',
-				'identifier_type'   => $_kseo['identifier_type'] ?? '',
-				'identifier'        => $_kseo['identifier'] ?? '',
-				'reviewRatingValue' => $_kseo['reviewRatingValue'] ?? '',
-				'reviewBestRating'  => $_kseo['reviewBestRating'] ?? '',
-				'reviewWorstRating' => $_kseo['reviewWorstRating'] ?? '',
-				'reviewAuthor'      => $_kseo['reviewAuthor'] ?? '',
-				'ratingValue'       => $_kseo['ratingValue'] ?? '',
-				'reviewCount'       => $_kseo['reviewCount'] ?? '',
-				'priceCurrency'     => $_kseo['priceCurrency'] ?? '',
-				'price'             => $_kseo['price'] ?? '',
-				'priceValidUntil'   => $this->to_iso8601( $_kseo['priceValidUntil'] ?? '' ),
-				'availability'      => $_kseo['availability'] ?? '',
-				'itemCondition'     => $_kseo['itemCondition'] ?? '',
-				'url'               => $_kseo['url'] ?? '',
-			],
-		];
-	}
-
-	/**
-	 * Map course schema fields.
-	 *
-	 * @param array $_kseo Source meta data.
-	 *
-	 * @return array Review-schema formatted data.
-	 */
-	private function get_course_schema_field_data_map( $_kseo ) {
-		$data = [
-			'status'          => 'show',
-			'name'            => $_kseo['name'] ?? '',
-			'description'     => $_kseo['description'] ?? '',
-			'provider'        => $_kseo['provider'] ?? '',
-			'courseMode'       => $_kseo['courseMode'] ?? '',
-			'duration'        => $_kseo['duration'] ?? '',
-			'repeatFrequency' => $_kseo['repeatFrequency'] ?? '',
-			'repeatCount'     => $_kseo['repeatCount'] ?? '',
-			'startDate'       => $this->to_iso8601( $_kseo['startDate'] ?? '' ),
-			'endDate'         => $this->to_iso8601( $_kseo['endDate'] ?? '' ),
-			'locationName'    => $_kseo['locationName'] ?? '',
-			'locationAddress' => $_kseo['locationAddress'] ?? '',
-			'image'           => $this->image_url_to_id( $_kseo['image'] ?? '' ),
-			'category'        => $_kseo['category'] ?? '',
-			'price'           => $_kseo['price'] ?? '',
-			'priceCurrency'   => $_kseo['priceCurrency'] ?? '',
-			'availability'    => $_kseo['availability'] ?? '',
-			'url'             => $_kseo['url'] ?? '',
-			'validFrom'       => $this->to_iso8601( $_kseo['validFrom'] ?? '' ),
-			'performerType'   => $_kseo['performerType'] ?? '',
-			'performerName'   => $_kseo['performerName'] ?? '',
-		];
-
-		$data = array_merge( $data, $this->map_review_fields( $_kseo ) );
-
-		return [ $data ];
-	}
-
-	/**
-	 * Map job posting schema fields.
-	 *
-	 * @param array $_kseo Source meta data.
-	 *
-	 * @return array Review-schema formatted data.
-	 */
-	private function get_job_posting_schema_field_data_map( $_kseo ) {
-		return [
-			[
-				'status'                => 'show',
-				'title'                 => $_kseo['title'] ?? '',
-				'salaryAmount'          => $_kseo['salaryAmount'] ?? '',
-				'currency'              => $_kseo['currency'] ?? '',
-				'salaryAt'              => $_kseo['salaryAt'] ?? '',
-				'validThrough'          => $this->to_iso8601( $_kseo['validThrough'] ?? '' ),
-				'description'           => $_kseo['description'] ?? '',
-				'employmentType'        => $_kseo['employmentType'] ?? '',
-				'workHours'             => $_kseo['workHours'] ?? '',
-				'hiringOrganization'    => $_kseo['hiringOrganization'] ?? '',
-				'addressLocality'       => $_kseo['addressLocality'] ?? '',
-				'addressRegion'         => $_kseo['addressRegion'] ?? '',
-				'postalCode'            => $_kseo['postalCode'] ?? '',
-				'streetAddress'         => $_kseo['streetAddress'] ?? '',
-				'jobBenefits'           => $_kseo['jobBenefits'] ?? '',
-				'educationRequirements' => $_kseo['educationRequirements'] ?? '',
-				'experienceRequirements' => $_kseo['experienceRequirements'] ?? '',
-				'industry'              => $_kseo['industry'] ?? '',
-				'occupationalCategory'  => $_kseo['occupationalCategory'] ?? '',
-				'qualifications'        => $_kseo['qualifications'] ?? '',
-				'responsibilities'      => $_kseo['responsibilities'] ?? '',
-				'skills'                => $_kseo['skills'] ?? '',
-			],
-		];
-	}
-
-	/**
-	 * Map recipe schema fields.
-	 *
-	 * @param array $_kseo Source meta data.
-	 *
-	 * @return array Review-schema formatted data.
-	 */
-	private function get_recipe_schema_field_data_map( $_kseo ) {
-		$instructions = [];
-		if ( ! empty( $_kseo['recipe_instructions'] ) && is_array( $_kseo['recipe_instructions'] ) ) {
-			foreach ( $_kseo['recipe_instructions'] as $step ) {
-				$instructions[] = [
-					'name'  => $step['name'] ?? '',
-					'text'  => $step['text'] ?? '',
-					'image' => $this->image_url_to_id( $step['image'] ?? '' ),
-					'url'   => $step['url'] ?? '',
-				];
-			}
-		}
-
-		$video_info = [];
-		if ( ! empty( $_kseo['video_info'] ) && is_array( $_kseo['video_info'] ) ) {
-			foreach ( $_kseo['video_info'] as $vi ) {
-				$video_info[] = [
-					'name'         => $vi['name'] ?? '',
-					'description'  => $vi['description'] ?? '',
-					'thumbnailUrl' => $this->image_url_to_id( $vi['thumbnailUrl'] ?? '' ),
-					'contentUrl'   => $vi['contentUrl'] ?? '',
-					'embedUrl'     => $vi['embedUrl'] ?? '',
-					'uploadDate'   => $this->to_iso8601( $vi['uploadDate'] ?? '' ),
-					'duration'     => $vi['duration'] ?? '',
-				];
-			}
-		}
-
-		$data = [
-			'status'               => 'show',
-			'name'                 => $_kseo['name'] ?? '',
-			'author'               => $_kseo['author'] ?? '',
-			'datePublished'        => $this->to_iso8601( $_kseo['datePublished'] ?? '' ),
-			'image'                => $this->image_url_to_id( $_kseo['image'] ?? '' ),
-			'description'          => $_kseo['description'] ?? '',
-			'keywords'             => $_kseo['keywords'] ?? '',
-			'recipeCategory'       => $_kseo['recipeCategory'] ?? '',
-			'recipeCuisine'        => $_kseo['recipeCuisine'] ?? '',
-			'prepTime'             => $_kseo['prepTime'] ?? '',
-			'cookTime'             => $_kseo['cookTime'] ?? '',
-			'recipeIngredient'     => $_kseo['recipeIngredient'] ?? '',
-			'calories'             => $_kseo['calories'] ?? '',
-			'fatContent'           => $_kseo['fatContent'] ?? '',
-			'recipeYield'          => $_kseo['recipeYield'] ?? '',
-			'suitableForDiet'      => $_kseo['suitableForDiet'] ?? '',
-			'ratingValue'          => $_kseo['ratingValue'] ?? '',
-			'reviewCount'          => $_kseo['reviewCount'] ?? '',
-			'bestRating'           => $_kseo['bestRating'] ?? '',
-			'worstRating'          => $_kseo['worstRating'] ?? '',
-		];
-
-		if ( ! empty( $instructions ) ) {
-			$data['recipe_instructions'] = $instructions;
-		}
-		if ( ! empty( $video_info ) ) {
-			$data['video_info'] = $video_info;
-		}
-
-		$data = array_merge( $data, $this->map_review_fields( $_kseo ) );
-
-		return [ $data ];
-	}
-
-	/**
-	 * Map software application schema fields.
-	 *
-	 * @param array $_kseo Source meta data.
-	 *
-	 * @return array Review-schema formatted data.
-	 */
-	private function get_software_app_schema_field_data_map( $_kseo ) {
-		$data = [
-			'status'               => 'show',
-			'name'                 => $_kseo['name'] ?? '',
-			'description'          => $_kseo['description'] ?? '',
-			'image'                => $this->image_url_to_id( $_kseo['image'] ?? '' ),
-			'price'                => $_kseo['price'] ?? '',
-			'priceCurrency'        => $_kseo['priceCurrency'] ?? '',
-			'applicationCategory'  => $_kseo['applicationCategory'] ?? '',
-			'operatingSystem'      => $_kseo['operatingSystem'] ?? '',
-			'softwareVersion'      => $_kseo['softwareVersion'] ?? '',
-			'downloadUrl'          => $_kseo['downloadUrl'] ?? '',
-			'aggregate_ratingValue' => $_kseo['aggregate_ratingValue'] ?? '',
-			'aggregate_bestRating'  => $_kseo['aggregate_bestRating'] ?? '',
-			'aggregate_worstRating' => $_kseo['aggregate_worstRating'] ?? '',
-			'aggregate_ratingCount' => $_kseo['aggregate_ratingCount'] ?? '',
-		];
-
-		$data = array_merge( $data, $this->map_review_fields( $_kseo ) );
-
-		return [ $data ];
-	}
-
-	/**
-	 * Map book schema fields.
-	 *
-	 * @param array $_kseo Source meta data.
-	 *
-	 * @return array Review-schema formatted data.
-	 */
-	private function get_book_schema_field_data_map( $_kseo ) {
-		$data = [
-			'status'         => 'show',
-			'name'           => $_kseo['name'] ?? '',
-			'datePublished'  => $this->to_iso8601( $_kseo['datePublished'] ?? '' ),
-			'author'         => $_kseo['author'] ?? '',
-			'author_sameAs'  => $_kseo['author_sameAs'] ?? '',
-			'bookFormat'     => $_kseo['bookFormat'] ?? '',
-			'isbn'           => $_kseo['isbn'] ?? '',
-			'workExample'    => $_kseo['workExample'] ?? '',
-			'url'            => $_kseo['url'] ?? '',
-			'sameAs'         => $_kseo['sameAs'] ?? '',
-			'numberOfPages'  => $_kseo['numberOfPages'] ?? '',
-			'copyrightHolder' => $_kseo['copyrightHolder'] ?? '',
-			'copyrightYear'  => $_kseo['copyrightYear'] ?? '',
-			'description'    => $_kseo['description'] ?? '',
-			'genre'          => $_kseo['genre'] ?? '',
-			'inLanguage'     => $_kseo['inLanguage'] ?? '',
-		];
-
-		$data = array_merge( $data, $this->map_review_fields( $_kseo ) );
-
-		return [ $data ];
-	}
-
-	/**
-	 * Map restaurant schema fields.
-	 *
-	 * @param array $_kseo Source meta data.
-	 *
-	 * @return array Review-schema formatted data.
-	 */
-	private function get_restaurant_schema_field_data_map( $_kseo ) {
-		$image_id = $this->image_url_to_id( $_kseo['image'] ?? '' );
-
-		$data = [
-			'status'        => 'show',
-			'name'          => $_kseo['name'] ?? '',
-			'description'   => $_kseo['description'] ?? '',
-			'image'         => $image_id ? [ $image_id ] : [],
-			'priceRange'    => $_kseo['priceRange'] ?? '',
-			'telephone'     => $_kseo['telephone'] ?? '',
-			'servesCuisine' => $_kseo['servesCuisine'] ?? '',
-		];
-
-		// Map address (wp-seo stores as single text field).
-		if ( ! empty( $_kseo['address'] ) ) {
-			$data['address'] = [
-				0 => [
-					'streetAddress'   => is_string( $_kseo['address'] ) ? $_kseo['address'] : '',
-					'addressLocality' => '',
-					'addressRegion'   => '',
-					'postalCode'      => '',
-					'addressCountry'  => '',
-				],
-			];
-		}
-
-		// Map opening hours (key must be openingHours with dayOfWeek sub-key).
-		if ( ! empty( $_kseo['openingHours'] ) ) {
-			$data['openingHours'] = $this->parse_opening_hours( $_kseo['openingHours'] );
-		}
-
-		// Map menu sections with menu items and nutrition.
-		if ( ! empty( $_kseo['menuName'] ) || ! empty( $_kseo['menu_items'] ) ) {
-			$menu_section = [
-				'name' => $_kseo['menuName'] ?? '',
-				'desc' => $_kseo['menuDescription'] ?? '',
-			];
-
-			// Menu section image.
-			if ( ! empty( $_kseo['menuImage'] ) ) {
-				$menu_img_id = $this->image_url_to_id( $_kseo['menuImage'] );
-				if ( $menu_img_id ) {
-					$menu_section['images'] = [ $menu_img_id ];
-				}
-			}
-
-			// Menu offer availability dates.
-			if ( ! empty( $_kseo['menuOfferAvailabilityStarts'] ) ) {
-				$menu_section['availabilityStarts'] = $_kseo['menuOfferAvailabilityStarts'];
-			}
-			if ( ! empty( $_kseo['menuOfferAvailabilityEnds'] ) ) {
-				$menu_section['availabilityEnds'] = $_kseo['menuOfferAvailabilityEnds'];
-			}
-
-			// Menu items with nutrition.
-			if ( ! empty( $_kseo['menu_items'] ) && is_array( $_kseo['menu_items'] ) ) {
-				$menu_items = [];
-				foreach ( $_kseo['menu_items'] as $mi ) {
-					$item = [
-						'name'          => $mi['name'] ?? '',
-						'desc'          => $mi['description'] ?? '',
-						'price'         => $mi['offers_price'] ?? '',
-						'priceCurrency' => $mi['offers_priceCurrency'] ?? '',
-					];
-
-					// Nutrition fields.
-					$nutrition_map = [
-						'nutrition_calories'              => 'calories',
-						'nutrition_carbohydrateContent'   => 'carbohydrateContent',
-						'nutrition_cholesterolContent'    => 'cholesterolContent',
-						'nutrition_fatContent'            => 'fatContent',
-						'nutrition_fiberContent'          => 'fiberContent',
-						'nutrition_proteinContent'        => 'proteinContent',
-						'nutrition_saturatedFatContent'   => 'saturatedFatContent',
-						'nutrition_servingSize'           => 'servingSize',
-						'nutrition_sodiumContent'         => 'sodiumContent',
-						'nutrition_sugarContent'          => 'sugarContent',
-						'nutrition_transFatContent'       => 'transFatContent',
-						'nutrition_unsaturatedFatContent' => 'unsaturatedFatContent',
-					];
-					foreach ( $nutrition_map as $wp_seo_key => $rtrs_key ) {
-						if ( ! empty( $mi[ $wp_seo_key ] ) ) {
-							$item[ $rtrs_key ] = $mi[ $wp_seo_key ];
-						}
-					}
-
-					$menu_items[] = $item;
-				}
-				$menu_section['menu_items'] = $menu_items;
-			}
-
-			$data['menu_sections'] = [ $menu_section ];
-		}
-
-		return [ $data ];
-	}
-
-	/**
-	 * Map TV series (TVEpisode) schema fields.
-	 *
-	 * @param array $_kseo Source meta data.
-	 *
-	 * @return array Review-schema formatted data.
-	 */
-	private function get_tv_series_schema_field_data_map( $_kseo ) {
-		return [
-			[
-				'status'        => 'show',
-				'name'          => $_kseo['name'] ?? '',
-				'author'        => $_kseo['author'] ?? '',
-				'actor'         => $_kseo['actor'] ?? '',
-				'episodeNumber' => $_kseo['episodeNumber'] ?? '',
-				'seasonNumber'  => $_kseo['seasonNumber'] ?? '',
-				'seriesName'    => $_kseo['seriesName'] ?? '',
-				'seriesURL'     => $_kseo['seriesURL'] ?? '',
-				'startDate'     => $this->to_iso8601( $_kseo['startDate'] ?? '' ),
-				'sameAs'        => $_kseo['sameAs'] ?? '',
-				'url'           => $_kseo['url'] ?? '',
-			],
-		];
-	}
-
-	/**
-	 * Map vacation rental schema fields.
-	 *
-	 * @param array $_kseo Source meta data.
-	 *
-	 * @return array Review-schema formatted data.
-	 */
-	private function get_vacation_rental_schema_field_data_map( $_kseo ) {
-		$data = [
-			'status'                 => 'show',
-			'additionalType'         => $_kseo['additionalType'] ?? '',
-			'name'                   => $_kseo['name'] ?? '',
-			'description'            => $_kseo['description'] ?? '',
-			'priceRange'             => $_kseo['priceRange'] ?? '',
-			'telephone'              => $_kseo['telephone'] ?? '',
-			'identifier'             => $_kseo['identifier'] ?? '',
-			'latitude'               => $_kseo['latitude'] ?? '',
-			'longitude'              => $_kseo['longitude'] ?? '',
-			'containsPlaceType'      => $_kseo['containsPlaceType'] ?? '',
-			'occupancy'              => $_kseo['occupancy'] ?? '',
-			'numberOfBathroomsTotal' => $_kseo['numberOfBathroomsTotal'] ?? '',
-			'numberOfBedrooms'       => $_kseo['numberOfBedrooms'] ?? '',
-			'numberOfRooms'          => $_kseo['numberOfRooms'] ?? '',
-			'floorSizeValue'         => $_kseo['floorSizeValue'] ?? '',
-			'unitCode'               => $_kseo['unitCode'] ?? '',
-			'streetAddress'          => $_kseo['streetAddress'] ?? '',
-			'addressLocality'        => $_kseo['addressLocality'] ?? '',
-			'region'                 => $_kseo['region'] ?? '',
-			'postalCode'             => $_kseo['postalCode'] ?? '',
-			'addressCountry'         => $_kseo['addressCountry'] ?? '',
-		];
-
-		// Map beds group.
-		if ( ! empty( $_kseo['beds'] ) && is_array( $_kseo['beds'] ) ) {
-			$beds = [];
-			foreach ( $_kseo['beds'] as $bed ) {
-				$beds[] = [
-					'numberOfBeds' => $bed['numberOfBeds'] ?? '',
-					'typeOfBed'    => $bed['typeOfBed'] ?? '',
-				];
-			}
-			$data['beds'] = $beds;
-		}
-
-		// Map amenity features group.
-		if ( ! empty( $_kseo['amenityFeature'] ) && is_array( $_kseo['amenityFeature'] ) ) {
-			$amenities = [];
-			foreach ( $_kseo['amenityFeature'] as $amenity ) {
-				$amenities[] = [
-					'feature' => $amenity['feature'] ?? '',
-					'value'   => $amenity['value'] ?? '',
-				];
-			}
-			$data['amenityFeature'] = $amenities;
-		}
-
-		// Map images group.
-		if ( ! empty( $_kseo['images'] ) && is_array( $_kseo['images'] ) ) {
-			$images = [];
-			foreach ( $_kseo['images'] as $img ) {
-				$image_id = $this->image_url_to_id( $img['image'] ?? '' );
-				if ( $image_id ) {
-					$images[] = [
-						'image' => $image_id,
-					];
-				}
-			}
-			if ( ! empty( $images ) ) {
-				$data['images'] = $images;
-			}
-		}
-
-		// Map reviews group.
-		if ( ! empty( $_kseo['reviews'] ) && is_array( $_kseo['reviews'] ) ) {
-			$reviews = [];
-			foreach ( $_kseo['reviews'] as $review ) {
-				$reviews[] = [
-					'author'        => $review['author'] ?? '',
-					'ratingValue'   => $review['ratingValue'] ?? '',
-					'bestRating'    => $review['bestRating'] ?? '',
-					'datePublished' => $this->to_iso8601( $review['datePublished'] ?? '' ),
-				];
-			}
-			$data['reviews'] = $reviews;
-		}
-
-		// Map aggregate rating.
-		if ( ! empty( $_kseo['aggregate_ratingValue'] ) ) {
-			$data['aggregate_ratingValue'] = $_kseo['aggregate_ratingValue'];
-			$data['aggregate_bestRating']  = $_kseo['aggregate_bestRating'] ?? '';
-			$data['aggregate_worstRating'] = $_kseo['aggregate_worstRating'] ?? '';
-			$data['aggregate_ratingCount'] = $_kseo['aggregate_ratingCount'] ?? '';
-		}
-
-		return [ $data ];
-	}
-
-	/**
-	 * Map vehicle listing schema fields.
-	 *
-	 * @param array $_kseo Source meta data.
-	 *
-	 * @return array Review-schema formatted data.
-	 */
-	private function get_vehicle_listing_schema_field_data_map( $_kseo ) {
-		$data = [
-			'status'                 => 'show',
-			'type'                   => $_kseo['type'] ?? '',
-			'name'                   => $_kseo['name'] ?? '',
-			'IdentificationNumber'   => $_kseo['IdentificationNumber'] ?? '',
-			'url'                    => $_kseo['url'] ?? '',
-			'description'            => $_kseo['description'] ?? '',
-			'offers_price'           => $_kseo['offers_price'] ?? '',
-			'priceCurrency'          => $_kseo['priceCurrency'] ?? '',
-			'priceValidUntil'        => $this->to_iso8601( $_kseo['priceValidUntil'] ?? '' ),
-			'availability'           => $_kseo['availability'] ?? '',
-			'itemCondition'          => $_kseo['itemCondition'] ?? '',
-			'brand'                  => $_kseo['brand'] ?? '',
-			'model'                  => $_kseo['model'] ?? '',
-			'vehicleConfiguration'   => $_kseo['vehicleConfiguration'] ?? '',
-			'vehicleModelDate'       => $_kseo['vehicleModelDate'] ?? '',
-			'mileageFromOdometer'    => $_kseo['mileageFromOdometer'] ?? '',
-			'unitCode'               => $_kseo['unitCode'] ?? '',
-			'color'                  => $_kseo['color'] ?? '',
-			'vehicleInteriorColor'   => $_kseo['vehicleInteriorColor'] ?? '',
-			'vehicleInteriorType'    => $_kseo['vehicleInteriorType'] ?? '',
-			'bodyType'               => $_kseo['bodyType'] ?? '',
-			'driveWheelConfiguration' => $_kseo['driveWheelConfiguration'] ?? '',
-			'fuelType'               => $_kseo['fuelType'] ?? '',
-			'vehicleTransmission'    => $_kseo['vehicleTransmission'] ?? '',
-			'numberOfDoors'          => $_kseo['numberOfDoors'] ?? '',
-			'vehicleSeatingCapacity' => $_kseo['vehicleSeatingCapacity'] ?? '',
-			'shippingRate'           => $_kseo['shippingRate'] ?? '',
-			'shippingDestination'    => $_kseo['shippingDestination'] ?? '',
-			'addressRegion'          => $_kseo['addressRegion'] ?? '',
-			'handlingTimeMinimum'    => $_kseo['handlingTimeMinimum'] ?? '',
-			'handlingTimeMaximum'    => $_kseo['handlingTimeMaximum'] ?? '',
-			'transitTimeMinimum'     => $_kseo['transitTimeMinimum'] ?? '',
-			'transitTimeMaximum'     => $_kseo['transitTimeMaximum'] ?? '',
-			'applicableCountry'      => $_kseo['applicableCountry'] ?? '',
-			'merchantReturnDays'     => $_kseo['merchantReturnDays'] ?? '',
-			'reviewRatingValue'      => $_kseo['reviewRatingValue'] ?? '',
-			'reviewBestRating'       => $_kseo['reviewBestRating'] ?? '',
-			'reviewWorstRating'      => $_kseo['reviewWorstRating'] ?? '',
-			'reviewAuthor'           => $_kseo['reviewAuthor'] ?? '',
-			'ratingValue'            => $_kseo['ratingValue'] ?? '',
-			'reviewCount'            => $_kseo['reviewCount'] ?? '',
-		];
-
-		// Map images group.
-		if ( ! empty( $_kseo['images'] ) && is_array( $_kseo['images'] ) ) {
-			$images = [];
-			foreach ( $_kseo['images'] as $img ) {
-				$image_id = $this->image_url_to_id( $img['image'] ?? '' );
-				if ( $image_id ) {
-					$images[] = [
-						'image' => $image_id,
-					];
-				}
-			}
-			if ( ! empty( $images ) ) {
-				$data['images'] = $images;
-			}
-		}
-
-		return [ $data ];
-	}
-
-	/**
 	 * Build meta_key => rtrs_schema_key mapping.
 	 *
 	 * @return array [ 'prefix_article' => 'article', 'prefix_event' => 'event', ... ]
@@ -1792,11 +1236,13 @@ class WpSeoSchema {
 	 * Converts format like "Mo-Sa 11:00-14:30 Mo-Th 17:00-21:30 Fr-Sa 17:00-22:00"
 	 * into array of [ 'day' => 'Monday', 'opens' => '11:00', 'closes' => '14:30' ].
 	 *
+	 * Public: shared with Pro's Restaurant import mapper.
+	 *
 	 * @param string $hours_string Opening hours string.
 	 *
 	 * @return array Structured opening hours.
 	 */
-	private function parse_opening_hours( $hours_string ) {
+	public function parse_opening_hours( $hours_string ) {
 		$day_map  = [
 			'Mo' => 'Monday',
 			'Tu' => 'Tuesday',

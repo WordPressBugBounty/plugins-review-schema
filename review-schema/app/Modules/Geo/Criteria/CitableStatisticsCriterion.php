@@ -97,17 +97,18 @@ class CitableStatisticsCriterion extends AbstractGeoCriterion {
 
 		if ( $count > 0 ) {
 			$shown = array_slice( $stats, 0, 8 );
-			$list  = implode( ', ', array_map( 'esc_html', $shown ) );
+			// Plain text: the report renderers escape at output.
+			$list  = implode( ', ', array_map( 'wp_strip_all_tags', $shown ) );
 			if ( $count > count( $shown ) ) {
 				$list .= sprintf(
-					/* translators: %d: number of additional statistics. */
+					/* translators: %d: number of additional items not listed. */
 					__( ', +%d more', 'review-schema' ),
 					$count - count( $shown )
 				);
 			}
 			$checks[] = $this->check(
 				sprintf(
-					/* translators: %s: comma-separated list of detected statistics. */
+					/* translators: %s: comma-separated list of detected items. */
 					__( 'Detected: %s', 'review-schema' ),
 					$list
 				),

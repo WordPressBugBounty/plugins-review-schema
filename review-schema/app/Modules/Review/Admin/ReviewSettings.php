@@ -343,7 +343,7 @@ class ReviewSettings {
 														</td>
 														<td> 
 															<?php
-															$multi_criteria = isset( $p_meta['multi_criteria'] ) ? unserialize( $p_meta['multi_criteria'][0] ) : null;
+															$multi_criteria = isset( $p_meta['multi_criteria'] ) ? unserialize( $p_meta['multi_criteria'][0], [ 'allowed_classes' => false ] ) : null;
 															$rating_only    = []; // without multi criteria
 															$criteria_count = 1;
 															if ( $criteria && $multi_criteria ) {
@@ -397,37 +397,14 @@ endforeach;
 													</tr>
 													
 													<?php
-													$recommendation = ( isset( $p_meta['recommendation'] ) && $p_meta['recommendation'][0] == '1' );
-													if ( $recommendation && function_exists( 'rtrsp' ) ) {
-														?>
-													<tr>
-														<td class="first"><label for="rtrs-recommendation"><?php esc_html_e( 'Recommendation', 'review-schema' ); ?></label></td>
-														<td>  
-														<fieldset>
-															<span class="rtrs-recommendation">
-																<input 
-																<?php
-																if ( get_comment_meta( $comment->comment_ID, 'rt_recommended', true ) ) {
-																	echo 'checked';}
-																?>
-																type="radio" id="rtrs-rec-happy" name="rt_recommended" value="1"><label for="rtrs-rec-happy"><?php esc_html_e( 'Happy', 'review-schema' ); ?></label>
-																<input 
-																<?php
-																if ( get_comment_meta( $comment->comment_ID, 'rt_recommended', true ) == 0 ) {
-																	echo 'checked';}
-																?>
-																type="radio" id="rtrs-rec-normal" name="rt_recommended" value="-1"><label for="rtrs-rec-normal"><?php esc_html_e( 'Sad', 'review-schema' ); ?></label>
-																<input 
-																<?php
-																if ( get_comment_meta( $comment->comment_ID, 'rt_recommended', true ) == -1 ) {
-																	echo 'checked';}
-																?>
-																type="radio" id="rtrs-rec-sad" name="rt_recommended" value="0"><label for="rtrs-rec-sad"><?php esc_html_e( 'Normal', 'review-schema' ); ?></label> 
-															</span>
-														</fieldset>
-														</td>
-													</tr>
-													<?php } ?>
+													/**
+													 * Admin Edit Review: recommendation field (Pro).
+													 *
+													 * @param array       $p_meta  Review config of the post type.
+													 * @param \WP_Comment $comment Review being edited.
+													 */
+													do_action( 'rtrs_review_edit_admin_recommendation_field', $p_meta, $comment );
+													?>
 													<tr>
 														<td class="first"><label><?php esc_html_e( 'Pros', 'review-schema' ); ?></label></td>
 														<td>  

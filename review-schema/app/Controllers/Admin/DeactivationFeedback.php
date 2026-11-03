@@ -62,6 +62,7 @@ class DeactivationFeedback {
 	 */
 	public static function init() {
 		add_action( 'admin_footer', [ __CLASS__, 'render' ], 99 );
+		add_action( 'admin_enqueue_scripts', [ __CLASS__, 'enqueue_scripts' ] );
 	}
 
 	/**
@@ -80,7 +81,8 @@ class DeactivationFeedback {
 	}
 
 	/**
-	 * Print the dialog markup, styles and scripts on the plugins screen only.
+	 * Print the dialog markup and styles on the plugins screen only (the
+	 * script is enqueued by enqueue_scripts()).
 	 *
 	 * `get_current_screen()` is deliberately not used here: the dialog has to
 	 * render even when the screen object is unavailable or filtered away.
@@ -96,7 +98,6 @@ class DeactivationFeedback {
 
 		self::render_styles();
 		self::render_markup();
-		self::render_scripts();
 	}
 
 	/**
@@ -162,6 +163,10 @@ class DeactivationFeedback {
 						<span class="<?php echo esc_attr( $prefix ); ?>-error"></span>
 					</div>
 				</div>
+
+				<p class="<?php echo esc_attr( $prefix ); ?>-privacy">
+					<?php esc_html_e( '"Submit & Deactivate" sends your selected reason, your message, your site URL and the plugin version to RadiusTheme (shopbuilderwp.com) to help us improve the plugin. "Skip & Deactivate" sends nothing.', 'review-schema' ); ?>
+				</p>
 			</div>
 		</div>
 		<?php
@@ -505,230 +510,41 @@ class DeactivationFeedback {
 	}
 
 	/**
-	 * Encode a value as a quoted JavaScript string literal.
+	 * Enqueue the dialog script on the Plugins screen, with its data and labels.
 	 *
-	 * `esc_js()` is not used here because it HTML-encodes characters such as
-	 * `&`, which jQuery UI would then print verbatim inside button labels.
-	 *
-	 * @param string $value Value to encode.
-	 *
-	 * @return string Quoted, script-safe JavaScript string literal.
-	 */
-	protected static function js_string( $value ) {
-		return wp_json_encode( (string) $value, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
-	}
-
-	/**
-	 * Print the dialog behaviour script.
-	 *
-	 * The deactivate link is matched through the plugin row's `data-plugin`
-	 * attribute rather than the generated `deactivate-{slug}` id, because
-	 * WordPress appends a collision suffix to that id when two plugins share
-	 * a slug. The handler is delegated and row scoped, so no other plugin's
-	 * Deactivate link is ever intercepted — including SchemaEngine AI Pro,
-	 * which owns a separate plugin row.
-	 *
+	 * @param string $hook_suffix Current admin page.
 	 * @return void
 	 */
-	public static function render_scripts() {
-		wp_enqueue_script( 'jquery-ui-dialog' );
+	public static function enqueue_scripts( $hook_suffix ) {
+		if ( 'plugins.php' !== $hook_suffix ) {
+			return;
+		}
 
-		$prefix = self::PREFIX;
-		?>
-		<script id="<?php echo esc_attr( $prefix ); ?>-script">
-			jQuery( function ( $ ) {
-				var prefix       = <?php echo self::js_string( $prefix ); ?>;
-				var pluginFile   = <?php echo self::js_string( plugin_basename( RTRS_PLUGIN_FILE ) ); ?>;
-				var linkSelector = 'tr[data-plugin="' + pluginFile + '"] .deactivate a';
-				var $dialog      = $( '#' + prefix + '-dialog' );
-				var deactivateUrl = '';
-
-				if ( ! $dialog.length ) {
-					return;
-				}
-
-				/**
-				 * Show the loading overlay and lock the footer buttons.
-				 */
-				function showLoader() {
-					if ( ! $dialog.hasClass( 'ui-dialog-content' ) ) {
-						return;
-					}
-					var $widget = $dialog.dialog( 'widget' );
-					if ( ! $widget.find( '.' + prefix + '-loader' ).length ) {
-						$widget.append( '<div class="' + prefix + '-loader"><span class="' + prefix + '-spinner"></span></div>' );
-					}
-					$widget.find( '.ui-dialog-buttonpane button' ).prop( 'disabled', true );
-				}
-
-				/**
-				 * Leave the dialog and let WordPress deactivate the plugin.
-				 */
-				function deactivate() {
-					showLoader();
-					window.location.href = deactivateUrl;
-				}
-
-				/**
-				 * Clear every validation message.
-				 */
-				function clearErrors() {
-					$dialog.find( '.' + prefix + '-error' ).text( '' );
-				}
-
-				/**
-				 * Validate the form and submit the feedback, then deactivate.
-				 */
-				function submitFeedback() {
-					var reasons      = $dialog.find( 'input[type="radio"]:checked' ).val();
-					var feedback     = $( '#' + prefix + '-feedback' ).val();
-					var betterPlugin = $dialog.find( '.' + prefix + '-better-plugin' ).val();
-					var websiteUrl   = <?php echo self::js_string( home_url() ); ?>;
-
-					clearErrors();
-
-					if ( ! reasons ) {
-						$( '#' + prefix + '-form-body' ).children( '.' + prefix + '-error' )
-							.text( <?php echo self::js_string( __( 'Choose the reason', 'review-schema' ) ); ?> );
-						return;
-					}
-
-					if ( 'bug_issue_detected' === reasons && ! feedback ) {
-						$dialog.find( '.' + prefix + '-text-wrapper .' + prefix + '-error' )
-							.text( <?php echo self::js_string( __( 'Please provide more details regarding the issue so we can address it in future updates.', 'review-schema' ) ); ?> );
-						return;
-					}
-
-					// The survey endpoint discards rows with an empty feedback
-					// field, so a plugin name on its own would never reach the
-					// sheet. Promote it to the feedback text instead.
-					if ( ! feedback && 'found_a_better_plugin' === reasons && betterPlugin ) {
-						feedback = 'Switched to: ' + betterPlugin;
-					}
-
-					// Nothing worth sending: deactivate straight away.
-					if ( 'temporary_deactivation' === reasons || ! feedback || ! websiteUrl ) {
-						deactivate();
-						return;
-					}
-
-					showLoader();
-
-					// Feedback is best-effort: if the endpoint is slow or
-					// unreachable, fail fast so the user is not stuck on the
-					// loader. `complete` runs on success, error and timeout,
-					// so deactivation always proceeds.
-					//
-					// The survey API builds the spreadsheet row from the order
-					// the parameters arrive in, so this object's key order maps
-					// to columns A-G and must not be changed.
-					$.ajax( {
-						url: <?php echo self::js_string( self::SURVEY_ENDPOINT ); ?>,
-						method: 'GET',
-						dataType: 'json',
-						timeout: 5000,
-						data: {
-							website: websiteUrl,
-							reasons: reasons ? reasons : '',
-							better_plugin: 'found_a_better_plugin' === reasons ? betterPlugin : '',
-							feedback: feedback,
-							wpplugin: <?php echo self::js_string( self::PLUGIN_KEY ); ?>,
-							version: <?php echo self::js_string( defined( 'RTRS_VERSION' ) ? RTRS_VERSION : '' ); ?>,
-							date: <?php echo self::js_string( gmdate( 'M j, Y' ) ); ?>
-						},
-						complete: function () {
-							$dialog.dialog( 'close' );
-							window.location.href = deactivateUrl;
-						}
-					} );
-				}
-
-				// Open the dialog instead of following the Deactivate link.
-				$( document ).on( 'click', linkSelector, function ( e ) {
-					e.preventDefault();
-
-					deactivateUrl = $( this ).attr( 'href' );
-
-					clearErrors();
-					$dialog.find( '.' + prefix + '-better-plugin' ).hide();
-
-					$dialog.dialog( {
-						modal: true,
-						width: 550,
-						position: { my: 'center', at: 'center', of: window },
-						show: { effect: 'fadeIn', duration: 400 },
-						hide: { effect: 'fadeOut', duration: 100 },
-						open: function () {
-							$( this ).dialog( 'widget' ).addClass( prefix + '-widget' );
-							$( 'body' ).addClass( prefix + '-open' );
-						},
-						close: function () {
-							$( 'body' ).removeClass( prefix + '-open' );
-						},
-						buttons: [
-							{
-								text: <?php echo self::js_string( __( 'Submit & Deactivate', 'review-schema' ) ); ?>,
-								click: submitFeedback
-							},
-							{
-								text: <?php echo self::js_string( __( 'Skip & Deactivate', 'review-schema' ) ); ?>,
-								click: deactivate
-							}
-						]
-					} );
-
-					// Keep the dialog centered on window resize.
-					$( window ).off( 'resize.' + prefix ).on( 'resize.' + prefix, function () {
-						if ( $dialog.dialog( 'instance' ) ) {
-							$dialog.dialog( 'option', 'position', { my: 'center', at: 'center', of: window } );
-						}
-					} );
-				} );
-
-				// Make the whole reason card clickable.
-				$dialog.on( 'click', '.' + prefix + '-input-wrapper', function ( e ) {
-					if ( $( e.target ).is( 'input, label' ) ) {
-						return;
-					}
-					var $radio = $( this ).find( 'input[type="radio"]' );
-					if ( $radio.length && ! $radio.prop( 'checked' ) ) {
-						$radio.prop( 'checked', true ).trigger( 'change' );
-					}
-				} );
-
-				// Reveal the message box under the selected reason.
-				$dialog.on( 'change', 'input[type="radio"]', function () {
-					var $extra   = $dialog.find( '.' + prefix + '-extra' );
-					var $row     = $( this ).closest( '.' + prefix + '-input-wrapper' );
-					var reasons  = $dialog.find( 'input[type="radio"]:checked' ).val();
-
-					// A temporary deactivation needs no message.
-					if ( 'temporary_deactivation' === reasons ) {
-						$extra.stop( true, true ).slideUp( 200 );
-					} else if ( $row.length ) {
-						$extra.hide().insertAfter( $row ).slideDown( 200 );
-					} else {
-						$extra.slideDown( 200 );
-					}
-
-					if ( 'found_a_better_plugin' === reasons ) {
-						$dialog.find( '.' + prefix + '-better-plugin' ).show();
-					} else {
-						$dialog.find( '.' + prefix + '-better-plugin' ).hide();
-					}
-				} );
-
-				// Close the dialog when the overlay is clicked.
-				$( document ).on( 'click', '.ui-widget-overlay.ui-front', function ( e ) {
-					if ( ! $dialog.hasClass( 'ui-dialog-content' ) || ! $( 'body' ).hasClass( prefix + '-open' ) ) {
-						return;
-					}
-					if ( 0 === $( e.target ).closest( $dialog.parent() ).length ) {
-						$dialog.dialog( 'close' );
-					}
-				} );
-			} );
-		</script>
-		<?php
+		wp_enqueue_script(
+			'rtrs-deactivation-feedback',
+			rtrs()->get_assets_uri( 'js/deactivation-feedback.js' ),
+			[ 'jquery', 'jquery-ui-dialog' ],
+			rtrs()->get_assets_version( 'js/deactivation-feedback.js' ),
+			true
+		);
+		wp_localize_script(
+			'rtrs-deactivation-feedback',
+			'rtrsDeactivationFeedback',
+			[
+				'prefix'         => self::PREFIX,
+				'pluginFile'     => plugin_basename( RTRS_PLUGIN_FILE ),
+				'websiteUrl'     => home_url(),
+				'surveyEndpoint' => self::SURVEY_ENDPOINT,
+				'pluginKey'      => self::PLUGIN_KEY,
+				'version'        => defined( 'RTRS_VERSION' ) ? RTRS_VERSION : '',
+				'date'           => gmdate( 'M j, Y' ),
+				'i18n'           => [
+					'chooseReason' => __( 'Choose the reason', 'review-schema' ),
+					'moreDetails'  => __( 'Please provide more details regarding the issue so we can address it in future updates.', 'review-schema' ),
+					'submit'       => __( 'Submit & Deactivate', 'review-schema' ),
+					'skip'         => __( 'Skip & Deactivate', 'review-schema' ),
+				],
+			]
+		);
 	}
 }

@@ -58,7 +58,8 @@ class SchemaRenderer {
 			return;
 		}
 
-		$content_schemas = $this->get_schemas( $post_id );
+		// Password-protected: drop content-derived text at render time only.
+		$content_schemas = SchemaFns::redact_protected_content_schemas( $this->get_schemas( $post_id ), $post_id );
 
 		if ( empty( $content_schemas ) ) {
 			return;
@@ -71,16 +72,31 @@ class SchemaRenderer {
 		$schemas = array_merge( $content_schemas, $global_schemas );
 		$schemas = apply_filters( 'rtrs_ai_schema_before_render', $schemas, $post_id );
 
+		// Last gate for password-protected posts, after every filter has run.
+		$schemas = SchemaFns::omit_protected_content( $schemas, $post_id );
+
 		// Last gate before encoding: Google rejects negative ratings outright, and
 		// AI-generated ratings are not guaranteed to be in range.
 		$schemas = SchemaFns::normalize_rating_values( $schemas );
+
+		// BCP 47 inLanguage for every node, including AI output saved before
+		// the generator normalized it (de-DE, not the WP locale de_DE).
+		$schemas = SchemaFns::normalize_in_language( $schemas );
+
+		// Saved AI schema generated before the author-privacy fix may carry a
+		// login-revealing author archive url / @id. Only values with that exact
+		// generated signature are rewritten, in the output only — the stored
+		// _aise_schema_data and user-edited author values are left alone.
+		$schemas = SchemaFns::sanitize_author_nodes( $schemas );
 
 		$graph = [
 			'@context' => 'https://schema.org',
 			'@graph'   => $schemas,
 		];
 
-		$json = wp_json_encode( $graph, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT );
+		// JSON_HEX_TAG encodes < and > as \u003C / \u003E, so text values
+		// cannot open or close tags (e.g. "<!--<script") inside the script element.
+		$json = wp_json_encode( $graph, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_HEX_TAG );
 
 		if ( $json ) {
 			echo "\n" . '<!-- Generated using SchemaEngine AI (v' . esc_html( RTRS_VERSION ) . ') by RadiusTheme -->' . "\n";
@@ -111,7 +127,7 @@ class SchemaRenderer {
 		$entity_data = AIInit::getEntityData();
 		$site_url    = rtrim( home_url( '/' ), '/' );
 		$permalink   = rtrim( get_permalink( $post_id ), '/' );
-		$language    = get_locale();
+		$language    = SchemaFns::sanitize_bcp47_language( get_locale() );
 		$entity_id   = $entity_data['entity_id'];
 
 		$schema = new Schema();
@@ -123,38 +139,6 @@ class SchemaRenderer {
 				$this->build_webpage_node( $post_id, $permalink, $site_url, $entity_id, $language, $content_schemas ),
 			],
 		);
-
-		// Add MerchantReturnPolicy and OfferShippingDetails as global schemas for Product types.
-		if ( function_exists( 'rtrsp' ) && class_exists( 'Rtrsp\\Helpers\\FnsPro' ) ) {
-			$has_product = false;
-			foreach ( $content_schemas as $cs ) {
-				$type = $cs['@type'] ?? '';
-				if ( in_array( $type, [ 'Product', 'ProductGroup' ], true ) ) {
-					$has_product = true;
-					break;
-				}
-			}
-
-			if ( $has_product ) {
-				$return_policy = \Rtrsp\Helpers\FnsPro::get_merchant_return_policy();
-				if ( ! empty( $return_policy ) ) {
-					$globals[] = $return_policy;
-				}
-
-				$currency = 'USD';
-				if ( function_exists( 'get_woocommerce_currency' ) ) {
-					$currency = get_woocommerce_currency();
-				} elseif ( class_exists( 'FluentCart\Api\CurrencySettings' ) ) {
-					$currency = \FluentCart\Api\CurrencySettings::get( 'currency' ) ?: 'USD';
-				}
-				$shipping_details = \Rtrsp\Helpers\FnsPro::get_offer_shipping_details( $currency );
-				if ( ! empty( $shipping_details ) ) {
-					foreach ( $shipping_details as $sd ) {
-						$globals[] = $sd;
-					}
-				}
-			}
-		}
 
 		return $globals;
 	}
@@ -195,7 +179,10 @@ class SchemaRenderer {
 		];
 
 		$schema_model          = new Schema( $post_id );
-		$node['description'] = $schema_model->get_page_description();
+		$description         = $schema_model->get_page_description();
+		if ( '' !== (string) $description ) {
+			$node['description'] = $description;
+		}
 
 		// Link content schemas as mainEntity.
 		$main_entities = [];

@@ -11,6 +11,7 @@
 namespace Rtrs\Modules\Schema\Hooks;
 
 use Rtrs\AI\AIInit;
+use Rtrs\Helpers\Functions;
 use Rtrs\Modules\Schema\Admin\Meta\FaqPageMeta;
 use Rtrs\Traits\SingletonTrait;
 
@@ -37,12 +38,26 @@ class FaqPageFrontend {
 	 * @return string
 	 */
 	public function shortcode_output( $atts ) {
+		// An explicit post_id may point at any post, so it is checked; without
+		// one the shortcode shows the current post's FAQ exactly as before.
+		$explicit = is_array( $atts ) && isset( $atts['post_id'] ) && '' !== $atts['post_id'];
+
 		$atts = shortcode_atts( [
 			'post_id' => get_the_ID(),
 		], $atts, 'rtrs_faqpage' );
 
 		$post_id = absint( $atts['post_id'] );
 		if ( ! $post_id ) {
+			return '';
+		}
+
+		// Same empty output as "no FAQ", so nothing reveals that the post exists.
+		if ( $explicit && ! $this->is_viewable_source( $post_id ) ) {
+			return '';
+		}
+		// The current post (e.g. the shortcode in a sidebar widget): a locked
+		// password-protected post shows no FAQ until the password is entered.
+		if ( ! $explicit && post_password_required( $post_id ) ) {
 			return '';
 		}
 
@@ -53,6 +68,28 @@ class FaqPageFrontend {
 		}
 
 		return $this->build_faq_html( $faq_data );
+	}
+
+	/**
+	 * Whether the FAQ of another post may be shown here.
+	 *
+	 * A published, publicly viewable post, or one the current user may read
+	 * (read_post covers private posts and drafts they can access). Never a
+	 * password-protected post, whatever the visitor's cookie — the same rule
+	 * as the public schema output (Functions::is_schema_protected()).
+	 *
+	 * @param int $post_id Source post ID.
+	 * @return bool
+	 */
+	private function is_viewable_source( $post_id ) {
+		if ( ! get_post( $post_id ) || Functions::is_schema_protected( $post_id ) ) {
+			return false;
+		}
+		$public = function_exists( 'is_post_publicly_viewable' )
+			? is_post_publicly_viewable( $post_id )
+			: 'publish' === get_post_status( $post_id );
+
+		return $public || current_user_can( 'read_post', $post_id );
 	}
 
 	/**

@@ -78,10 +78,9 @@ class AdminSettings {
 			}
 
 			$sanitized_new_settings = apply_filters( 'rtrs_settings_api_sanitized_fields_' . $option_name, $settings, $this );
-			$sanitized_new_settings = $this->preserve_masked_license_key( $option_name, $sanitized_new_settings );
 			do_action( 'rtrs_admin_settings_before_ddd_' . $option_name, $sanitized_new_settings, $settings, $this );
 			update_option( $option_name, $sanitized_new_settings );
-			// Fire the same hook the legacy save() uses so Pro can activate licences, etc.
+			// Let add-ons react to a saved settings group.
 			$section = str_replace( 'rtrs_', '', $option_name );
 			do_action( 'rtrs_admin_settings_saved', $section, $this );
 		}
@@ -106,11 +105,16 @@ class AdminSettings {
 		$settingsTabs   = json_decode( sanitize_text_field( wp_unslash( $_REQUEST['settingsTabs'] ?? '' ) ), true ) ?: [];
 		$settingSubTabs = json_decode( sanitize_text_field( wp_unslash( $_REQUEST['settingSubTabs'] ?? '' ) ), true ) ?: [];
 		$allFields      = $this->get_all_fields();
+		$registeredSubs = $this->get_subtabs();
 		// Retrieve requested keys or all.
 		$options = [];
 		$prefix  = 'rtrs_';
 		if ( ! empty( $settingsTabs ) && is_array( $settingsTabs ) ) {
 			foreach ( array_keys( $settingsTabs ) as $option_key ) {
+				// Only registered tabs: a request must not read any other rtrs_*_settings option.
+				if ( ! is_string( $option_key ) || ! isset( $this->tabs[ $option_key ] ) ) {
+					continue;
+				}
 				$rootDefaultSettings           = $this->extract_defaults( $allFields[ $option_key ] ?? [] );
 				$root_key                      = $prefix . $option_key;
 				$root_options_name             = $root_key . '_settings';
@@ -118,7 +122,11 @@ class AdminSettings {
 				$options[ $root_options_name ] = wp_parse_args( is_array( $saved_value ) ? $saved_value : [], $rootDefaultSettings );
 				if ( ! empty( $settingSubTabs[ $option_key ] ) && is_array( $settingSubTabs[ $option_key ] ) ) {
 					$sub_settings = array_filter( array_keys( $settingSubTabs[ $option_key ] ) );
+					$known_subs   = isset( $registeredSubs[ $option_key ] ) && is_array( $registeredSubs[ $option_key ] ) ? $registeredSubs[ $option_key ] : [];
 					foreach ( $sub_settings  as $sub_key ) {
+						if ( ! is_string( $sub_key ) || ! array_key_exists( $sub_key, $known_subs ) ) {
+							continue;
+						}
 						$subDefaultSettings           = $this->extract_defaults( $allFields[ $option_key . '/' . $sub_key ] ?? [] );
 						$sub_options_name             = $root_key . '_' . $sub_key . '_settings';
 						$sub_saved_value              = get_option( $sub_options_name, [] );
@@ -257,83 +265,24 @@ class AdminSettings {
 	 * @return array Redacted copy.
 	 */
 	private function redact_secrets( $options ) {
+		/**
+		 * Filter a settings payload bound for the browser.
+		 *
+		 * Add-ons that store a credential in a settings group redact it here.
+		 *
+		 * @since 3.1.4
+		 *
+		 * @param array $options Settings keyed by option name.
+		 */
+		$filtered = apply_filters( 'rtrs_settings_redacted_options', $options );
+		$options  = is_array( $filtered ) ? $filtered : $options;
+
+		// AI credentials last, so no filter can put them back.
 		if ( isset( $options[ \Rtrs\AI\AIInit::OPTION_NAME ] ) && is_array( $options[ \Rtrs\AI\AIInit::OPTION_NAME ] ) ) {
 			$options[ \Rtrs\AI\AIInit::OPTION_NAME ] = \Rtrs\AI\AIInit::redactSettings( $options[ \Rtrs\AI\AIInit::OPTION_NAME ] );
 		}
 
-		// The Pro licence key lives in rtrs_tools_settings and was reaching the
-		// settings page in clear text. It is a paid credential and the server
-		// reads it from the option directly, so the browser never needs its value.
-		// A masked placeholder is sent instead; preserve_masked_license_key()
-		// turns it back into the stored key on save, so an unchanged field does
-		// not wipe the licence.
-		if ( isset( $options['rtrs_tools_settings']['license_key'] )
-			&& is_string( $options['rtrs_tools_settings']['license_key'] )
-			&& '' !== $options['rtrs_tools_settings']['license_key'] ) {
-			$options['rtrs_tools_settings']['license_key'] = self::mask_license_key( $options['rtrs_tools_settings']['license_key'] );
-		}
-
 		return $options;
-	}
-
-	/**
-	 * Build the masked placeholder shown in place of a stored licence key.
-	 *
-	 * Keeps the last four characters so an admin can recognise which key is
-	 * stored, without exposing the credential itself.
-	 *
-	 * @since 1.0.0
-	 *
-	 * @param string $key Stored licence key.
-	 * @return string Masked placeholder.
-	 */
-	private static function mask_license_key( $key ) {
-		$key  = (string) $key;
-		$tail = strlen( $key ) > 4 ? substr( $key, -4 ) : '';
-
-		return str_repeat( '*', 8 ) . $tail;
-	}
-
-	/**
-	 * Restore the stored licence key when the field came back unchanged.
-	 *
-	 * The settings page only ever receives the mask, so a save that did not
-	 * touch the field posts the mask back. Treat that as "unchanged" and keep
-	 * what is stored. An empty value still clears the key, and any other value
-	 * is treated as a genuine replacement.
-	 *
-	 * @since 1.0.0
-	 *
-	 * @param string $option_name Option being written.
-	 * @param mixed  $settings    Sanitized settings about to be stored.
-	 * @return mixed Settings with the licence key resolved.
-	 */
-	private function preserve_masked_license_key( $option_name, $settings ) {
-		if ( 'rtrs_tools_settings' !== $option_name || ! is_array( $settings ) ) {
-			return $settings;
-		}
-
-		if ( ! array_key_exists( 'license_key', $settings ) || ! is_string( $settings['license_key'] ) ) {
-			return $settings;
-		}
-
-		$stored     = get_option( 'rtrs_tools_settings', [] );
-		$stored_key = is_array( $stored ) && isset( $stored['license_key'] ) ? (string) $stored['license_key'] : '';
-
-		if ( '' === $stored_key ) {
-			return $settings;
-		}
-
-		// Treat ANY mask-shaped value as "unchanged", not just the mask of the
-		// key stored right now. A page loaded before the key changed elsewhere
-		// (a second admin, or licence activation in another tab) holds a stale
-		// mask; matching only the current mask would write the literal
-		// "********XXXX" into the option and corrupt the licence.
-		if ( 1 === preg_match( '/^\*{8}/', $settings['license_key'] ) ) {
-			$settings['license_key'] = $stored_key;
-		}
-
-		return $settings;
 	}
 
 	private function get_settings_value() {
@@ -410,30 +359,35 @@ class AdminSettings {
 		// Change this to your actual page slug
 		wp_enqueue_style( 'rtrs-settings' );
 		wp_enqueue_script( 'rtrs-settings' );
-		wp_localize_script(
-			'rtrs-settings',
-			'rtrsParams',
-			[
-				'logoUrl'            => esc_url( rtrs()->get_assets_uri( 'imgs/icon-128x128.gif' ) ),
-				'admin_nonce'        => wp_create_nonce( rtrs()->getNonceId() ),
-				'ajaxurl'            => admin_url( 'admin-ajax.php' ),
-				'adminUrl'           => admin_url(),
-				'version'            => RTRS_VERSION,
-				'settingFields'      => $this->get_all_fields(),
-				'allPostTypes'       => Functions::getPostTypes( false, false ),
-				'settingFieldsValue' => $this->get_settings_value(),
-				'snippetAutoCats'    => Functions::rich_snippet_auto_cats(),
-				'settingTabs'        => $this->tabs,
-				'settingSubTabs'     => $this->get_subtabs(),
-				'hasValidLicence'    => Functions::has_valid_license(),
-				'hasPro'             => function_exists( 'rtrsp' ),
-				'promothumb'         => esc_url( rtrs()->get_assets_uri( 'imgs/Review-Schema_Promo_thumb.webp' ) ),
-				'recommendedPlugins' => $this->get_recommended_plugins(),
-				'pluginInstallNonce' => wp_create_nonce( 'updates' ),
-				'pluginActivateBase' => esc_url( admin_url( 'plugins.php' ) ),
-				'proUpdateNotice'    => ProCompatibilityNotice::get_settings_notice(),
-			]
-		);
+		$params = [
+			'logoUrl'            => esc_url( rtrs()->get_assets_uri( 'imgs/icon-128x128.gif' ) ),
+			'admin_nonce'        => wp_create_nonce( rtrs()->getNonceId() ),
+			'ajaxurl'            => admin_url( 'admin-ajax.php' ),
+			'adminUrl'           => admin_url(),
+			'version'            => RTRS_VERSION,
+			'settingFields'      => $this->get_all_fields(),
+			'allPostTypes'       => Functions::getPostTypes( false, false ),
+			'settingFieldsValue' => $this->get_settings_value(),
+			'snippetAutoCats'    => Functions::rich_snippet_auto_cats(),
+			'settingTabs'        => $this->tabs,
+			'settingSubTabs'     => $this->get_subtabs(),
+			'hasPro'             => function_exists( 'rtrsp' ),
+			'promothumb'         => esc_url( rtrs()->get_assets_uri( 'imgs/Review-Schema_Promo_thumb.webp' ) ),
+			'recommendedPlugins' => $this->get_recommended_plugins(),
+			'pluginInstallNonce' => wp_create_nonce( 'updates' ),
+			'pluginActivateBase' => esc_url( admin_url( 'plugins.php' ) ),
+			'proUpdateNotice'    => ProCompatibilityNotice::get_settings_notice(),
+		];
+		/**
+		 * Filter the data passed to the React settings app.
+		 *
+		 * @since 3.1.4
+		 *
+		 * @param array $params Localized `rtrsParams` data.
+		 */
+		$filtered = apply_filters( 'rtrs_settings_app_params', $params );
+		$params   = is_array( $filtered ) ? $filtered : $params;
+		wp_localize_script( 'rtrs-settings', 'rtrsParams', $params );
 		?>
 		<div class="rtrs-settings">
 			<div id="rtrs-settings-root"></div>
@@ -666,13 +620,6 @@ class AdminSettings {
 				'label'    => esc_html__( 'SEO Report', 'review-schema' ),
 			],
 		];
-		// Licensing tab — only relevant while the pro add-on is active.
-		if ( defined( 'RTRSP_VERSION' ) ) {
-			$tabs['tools'] = [
-				'iconHtml' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg>',
-				'label'    => esc_html__( 'Licensing', 'review-schema' ),
-			];
-		}
 		if ( class_exists( 'KcSeoWPSchema' ) ) {
 			$tabs['migration'] = [
 				'iconHtml' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/><path d="M7.8 7.8L5.6 5.6m12.8 12.8l-2.2-2.2m0-9l2.2-2.2M7.8 16.2l-2.2 2.2"/></svg>',

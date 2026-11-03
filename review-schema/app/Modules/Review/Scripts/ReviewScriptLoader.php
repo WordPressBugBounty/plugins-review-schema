@@ -175,9 +175,8 @@ class ReviewScriptLoader {
 		}
 		self::$wp_localize_scripts['rtrs-app'] = true;
 
-		$pros_cons_limit   = isset( $p_meta['pros_cons_limit'] ) ? esc_attr( $p_meta['pros_cons_limit'][0] ) : 3;
-		$pro_cons_limit    = ( ! function_exists( 'rtrsp' ) ) ? 3 : $pros_cons_limit;
-		$free_version_text = ( ! function_exists( 'rtrsp' ) ) ? esc_html__( ' for free version.', 'review-schema' ) : '';
+		// Review-form pros/cons limit per list (default 3, changed via `rtrs_pros_cons_limit`).
+		$pro_cons_limit = ReviewFns::getProsConsLimit( (int) get_the_ID(), 'review', is_array( $p_meta ) ? $p_meta : null );
 
 		wp_localize_script(
 			'rtrs-app',
@@ -186,24 +185,18 @@ class ReviewScriptLoader {
 				'pro'               => function_exists( 'rtrsp' ),
 				'recaptcha'         => $recaptcha,
 				'recaptcha_sitekey' => $recaptcha_sitekey,
-				'highlight'         => esc_html__( 'Highlight?', 'review-schema' ),
-				'remove_highlight'  => esc_html__( 'Remove Highlight?', 'review-schema' ),
 				'loading'           => esc_html__( 'Loading...', 'review-schema' ),
 				'edit'              => esc_html__( 'Edit', 'review-schema' ),
 				'upload_img'        => esc_html__( 'Upload Image', 'review-schema' ),
-				'upload_video'      => esc_html__( 'Upload Video', 'review-schema' ),
 				'sure_txt'          => esc_html__( 'Are you sure to delete?', 'review-schema' ),
 				'pro_label'         => esc_html__( '[PRO]', 'review-schema' ),
 				'pro_cons_limit'    => $pro_cons_limit,
-				'pros_alt_txt'      => $pro_cons_limit . esc_html__( ' pros field are allowed', 'review-schema' ) . $free_version_text,
-				'cons_alt_txt'      => $pro_cons_limit . esc_html__( ' cons field are allowed', 'review-schema' ) . $free_version_text,
 				'write_txt'         => esc_html__( 'Write here!', 'review-schema' ),
 				'nonce'             => wp_create_nonce( rtrs()->getNonceId() ),
 				'ajaxurl'           => admin_url( 'admin-ajax.php' ),
 				'post_id'           => get_the_ID(),
 				'current_page'      => get_query_var( 'cpage' ) ? get_query_var( 'cpage' ) : 1,
 				'invalid_url_msg'       => esc_html__( 'Please enter a valid image URL.', 'review-schema' ),
-				'invalid_video_url_msg' => esc_html__( 'Please enter a valid video URL.', 'review-schema' ),
 			]
 		);
 	}

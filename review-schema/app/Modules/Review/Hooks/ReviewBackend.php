@@ -138,14 +138,4 @@ class ReviewBackend {
 
 		return $args;
 	}
-	/**
-	 * Undocumented function
-	 *
-	 * @param array $args
-	 * @return array
-	 */
-	public function register_settings_tabs( $tabs ) {
-		$tabs['themes_and_plugins'] = esc_html__( 'Themes And Plugins ( Pro )', 'review-schema' );
-		return $tabs;
-	}
 }

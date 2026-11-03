@@ -4,7 +4,9 @@
  * Plugin Name: SchemaEngine AI – AI Schema Markup, Reviews & Rich Snippets for SEO
  * Plugin URI: https://wordpress.org/plugins/review-schema/
  * Description: AI-Powered schema markup plugin for WordPress. Generate JSON-LD schema and FAQs, validate Rich Results, and audit your structured data.
- * Version: 3.1.3
+ * Version: 3.1.5
+ * Requires at least: 7.0
+ * Requires PHP: 7.4
  * Author: RadiusTheme
  * Author URI: https://radiustheme.com
  * Text Domain: review-schema
@@ -24,7 +26,7 @@ if ( ! defined( 'RTRS_PLUGIN_FILE' ) ) {
 
 // Define VERSION.
 if ( ! defined( 'RTRS_VERSION' ) ) {
-	define( 'RTRS_VERSION', '3.1.3' );
+	define( 'RTRS_VERSION', '3.1.5' );
 }
 
 if ( ! defined( 'RTRS_PATH' ) ) {
@@ -48,13 +50,11 @@ if ( ! defined( 'RTRS_TEMPLATE_DEBUG_MODE' ) ) {
 
 require_once RTRS_PATH . 'vendor/autoload.php';
 
-// Clear AI batch cron on deactivation.
+// Let add-ons (Pro's AI batch) clean up their own state on deactivation.
 register_deactivation_hook(
 	__FILE__,
 	function () {
-		wp_clear_scheduled_hook( 'rtrs_ai_batch_generate' );
-		delete_option( '_rtrs_ai_batch_progress' );
-		delete_option( '_rtrs_ai_batch_done' );
+		do_action( 'rtrs_deactivating' );
 	}
 );
 use Rtrs\Rtrs;

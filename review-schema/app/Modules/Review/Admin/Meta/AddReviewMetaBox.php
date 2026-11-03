@@ -259,6 +259,18 @@ class AddReviewMetaBox {
                     </div>
                 </div>';
 		} else {
+			// An outdated Pro cannot provide the newer Pro features: same modal, update CTA.
+			if ( \Rtrs\Controllers\Admin\ProCompatibilityNotice::is_pro_outdated() ) {
+				$html .= '<div class="rt-document-box rt-alert rtrs-pro-alert">
+                    <div class="rt-box-icon"><i class="dashicons dashicons-lock"></i></div>
+                    <div class="rt-box-content">
+                        <h3 class="rt-box-title">' . esc_html__( 'Pro update required', 'review-schema' ) . '</h3>
+                        <p><span></span>' . esc_html__( 'Update SchemaEngine AI Pro to use this option.', 'review-schema' ) . '</p>
+                        <a href="' . esc_url( admin_url( 'plugins.php#' . \Rtrs\Controllers\Admin\ProCompatibilityNotice::ROW_ID ) ) . '" class="rt-admin-btn">' . esc_html__( 'Update Pro', 'review-schema' ) . '</a>
+                        <a href="#" class="rt-alert-close rtrs-pro-alert-close"><span class="dashicons dashicons-no-alt"></span></a>
+                    </div>
+                </div>';
+			}
 			$ai_settings_url = admin_url( 'admin.php?page=review-schema#/ai' );
 			$html           .= '<div class="rt-document-box rt-alert rtrs-ai-config-alert">
                     <div class="rt-box-icon"><i class="dashicons dashicons-admin-generic"></i></div>

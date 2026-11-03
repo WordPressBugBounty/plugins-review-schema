@@ -387,6 +387,7 @@ class AIInit {
 	private function initComponents() {
 		( new RestApi() )->register_hooks();
 		( new SchemaRenderer() )->register_hooks();
+		( new ArticleBodySync() )->register_hooks();
 	}
 
 	/**
@@ -777,16 +778,21 @@ class AIInit {
 		// Geo coordinates.
 		$geo = [];
 		if ( ! empty( $settings['latitude'] ) || ! empty( $settings['longitude'] ) ) {
-			$geo = [
-				'@type'       => 'GeoCircle',
-				'@id'         => $entity_id . '-geocircle',
-				'geoMidpoint' => [
-					'@type'     => 'GeoCoordinates',
-					'latitude'  => $settings['latitude'] ?? '',
-					'longitude' => $settings['longitude'] ?? '',
-				],
-				'geoRadius'   => ! empty( $settings['radius'] ) ? absint( $settings['radius'] ) : 50,
+			$geo_coordinates = [
+				'@type'     => 'GeoCoordinates',
+				'latitude'  => $settings['latitude'] ?? '',
+				'longitude' => $settings['longitude'] ?? '',
 			];
+			$geo_radius      = Functions::getGeoRadius( $settings['radius'] ?? '' );
+
+			$geo = $geo_radius > 0
+				? [
+					'@type'       => 'GeoCircle',
+					'@id'         => $entity_id . '-geocircle',
+					'geoMidpoint' => $geo_coordinates,
+					'geoRadius'   => $geo_radius,
+				]
+				: $geo_coordinates;
 		}
 
 		// Opening hours.
@@ -942,6 +948,11 @@ class AIInit {
 	}
 
 	/**
+	 * SoftwareApplication and its subtypes (Pro-only AI extraction).
+	 */
+	const SOFTWARE_APPLICATION_TYPES = [ 'SoftwareApplication', 'WebApplication', 'MobileApplication' ];
+
+	/**
 	 * Get pro-only schema type values derived from rich_snippet_cats().
 	 *
 	 * Identifies types whose label contains [Pro] and maps them to
@@ -965,6 +976,11 @@ class AIInit {
 			if ( strpos( $label, '[Pro]' ) !== false ) {
 				$pro[] = $map[ $key ] ?? $key;
 			}
+		}
+
+		// SoftwareApplication subtypes share its Pro-only extraction.
+		if ( in_array( 'SoftwareApplication', $pro, true ) ) {
+			$pro = array_merge( $pro, self::SOFTWARE_APPLICATION_TYPES );
 		}
 
 		return $pro;
@@ -1239,9 +1255,9 @@ class AIInit {
 				'logoUrl'        => rtrs()->get_assets_uri( 'imgs/icon-128x128.gif' ),
 				'validation'     => $initial_validation,
 				'evaluation'     => $initial_evaluation,
-				'seo'            => AiVerifyStore::restore( 'seo', $post_id, SeoAnalyzer::analyze( $post_id ) ),
-				'aeo'            => AiVerifyStore::restore( 'aeo', $post_id, \Rtrs\Modules\Aeo\Analyzers\AeoAnalyzer::analyze( $post_id ) ),
-				'geo'            => AiVerifyStore::restore( 'geo', $post_id, \Rtrs\Modules\Geo\Analyzers\GeoAnalyzer::analyze( $post_id ) ),
+				'seo'            => apply_filters( 'rtrs_ai_verify_restore', SeoAnalyzer::analyze( $post_id ), 'seo', $post_id ),
+				'aeo'            => apply_filters( 'rtrs_ai_verify_restore', \Rtrs\Modules\Aeo\Analyzers\AeoAnalyzer::analyze( $post_id ), 'aeo', $post_id ),
+				'geo'            => apply_filters( 'rtrs_ai_verify_restore', \Rtrs\Modules\Geo\Analyzers\GeoAnalyzer::analyze( $post_id ), 'geo', $post_id ),
 				'schemaTypes'    => array_merge(
 					[
 						[

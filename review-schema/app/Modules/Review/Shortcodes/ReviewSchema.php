@@ -22,6 +22,12 @@ class ReviewSchema {
 		if ( ! $layout ) {
 			$layout = 'one';
 		}
+		// Layouts one, three and four are Pro templates. When none resolves (Pro
+		// inactive), use the free layout instead of printing an empty wrapper.
+		$layout = sanitize_key( $layout );
+		if ( ! Functions::get_template_part( 'affiliate/layout-' . $layout, null, false ) ) {
+			$layout = 'two';
+		}
 
 		$p_meta = [
 			'parent_class'    => '',

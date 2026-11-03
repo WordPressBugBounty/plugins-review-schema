@@ -144,6 +144,216 @@ class ReviewFns {
 	}
 
 	/**
+	 * Highest review rating (stars).
+	 */
+	const RATING_MAX = 5;
+
+	/**
+	 * A submitted rating as an int 1–5, or null when there is no valid rating.
+	 *
+	 * Above 5 becomes 5; zero, negative, empty and non-numeric values are not a
+	 * rating (null). Decimals are rounded to whole stars (the forms offer 1–5).
+	 *
+	 * @since 3.1.4
+	 *
+	 * @param mixed $value Raw value.
+	 * @return int|null
+	 */
+	public static function normalize_rating( $value ) {
+		if ( is_array( $value ) || is_object( $value ) || is_bool( $value ) || ! is_numeric( $value ) ) {
+			return null;
+		}
+		$number = (float) $value;
+		if ( ! is_finite( $number ) || $number <= 0 ) {
+			return null;
+		}
+
+		return (int) max( 1, min( self::RATING_MAX, round( $number ) ) );
+	}
+
+	/**
+	 * A stored rating made safe to read, or null when it is not a rating.
+	 *
+	 * Valid stored values (1–5, including one-decimal criteria averages) are
+	 * returned exactly as stored so existing output does not change; above 5
+	 * reads as 5, between 0 and 1 as 1, and zero / negative / non-numeric as
+	 * no rating.
+	 *
+	 * @since 3.1.4
+	 *
+	 * @param mixed $value Stored value.
+	 * @return mixed|null
+	 */
+	public static function normalize_stored_rating( $value ) {
+		if ( is_array( $value ) || is_object( $value ) || is_bool( $value ) || ! is_numeric( $value ) ) {
+			return null;
+		}
+		$number = (float) $value;
+		if ( ! is_finite( $number ) || $number <= 0 ) {
+			return null;
+		}
+		if ( $number > self::RATING_MAX ) {
+			return is_string( $value ) ? (string) self::RATING_MAX : self::RATING_MAX;
+		}
+		if ( $number < 1 ) {
+			return is_string( $value ) ? '1' : 1;
+		}
+
+		return $value;
+	}
+
+	/**
+	 * Stored multi-criteria ratings made safe to read.
+	 *
+	 * Each criterion goes through normalize_rating(); invalid ones are removed
+	 * while the remaining keys (criterion positions) are kept.
+	 *
+	 * @since 3.1.4
+	 *
+	 * @param mixed $value Stored rt_rating_criteria value.
+	 * @return mixed
+	 */
+	public static function normalize_stored_criteria( $value ) {
+		if ( ! is_array( $value ) ) {
+			return $value;
+		}
+		foreach ( $value as $key => $rating ) {
+			$clean = self::normalize_stored_rating( $rating );
+			if ( null === $clean ) {
+				unset( $value[ $key ] );
+			} else {
+				$value[ $key ] = $clean;
+			}
+		}
+
+		return $value;
+	}
+
+	/**
+	 * Read filter for review rating meta (`get_comment_metadata`).
+	 *
+	 * The single read point for `rating` and `rt_rating_criteria` on review
+	 * comments, so every reader — averages, counts, templates, schema builders,
+	 * AI extractors, shop bridges and the Pro plugin — sees 1–5 only, including
+	 * values stored before ratings were limited.
+	 *
+	 * @since 3.1.4
+	 *
+	 * @param mixed  $value     Short-circuit value (null to read normally).
+	 * @param int    $object_id Comment ID.
+	 * @param string $meta_key  Meta key.
+	 * @param bool   $single    Whether a single value was requested.
+	 * @return mixed
+	 */
+	public static function filter_rating_meta( $value, $object_id, $meta_key, $single ) {
+		static $reading = false;
+		if ( null !== $value || $reading || ! in_array( $meta_key, [ 'rating', 'rt_rating_criteria' ], true ) ) {
+			return $value;
+		}
+		// Guard first: get_comment() and the type filter may run other plugins'
+		// code that reads this meta again.
+		$reading = true;
+		$comment = get_comment( $object_id );
+		/**
+		 * Comment types whose `rating` meta is a 1–5 review rating.
+		 *
+		 * @param string[] $types Comment types.
+		 */
+		$types = (array) apply_filters( 'rtrs_rating_comment_types', [ 'review', 'academy_courses' ] );
+		if ( ! $comment instanceof \WP_Comment || ! in_array( $comment->comment_type, $types, true ) ) {
+			$reading = false;
+			return $value;
+		}
+
+		$raw     = get_metadata_raw( 'comment', $object_id, $meta_key, false );
+		$reading = false;
+		if ( ! is_array( $raw ) || [] === $raw ) {
+			return null;
+		}
+
+		$clean = [];
+		foreach ( $raw as $stored ) {
+			if ( 'rt_rating_criteria' === $meta_key ) {
+				$clean[] = self::normalize_stored_criteria( $stored );
+				continue;
+			}
+			$rating  = self::normalize_stored_rating( $stored );
+			$clean[] = null === $rating ? '' : $rating;
+		}
+
+		return $single ? [ $clean[0] ] : $clean;
+	}
+
+	/**
+	 * Whether a review on this post must have a rating.
+	 *
+	 * The review form always shows the rating for a new top-level review (it is
+	 * pre-selected), so a rating is required by default. Sites that want
+	 * reviews without stars can switch it off per post with this filter; the
+	 * review is then saved without a rating.
+	 *
+	 * @since 3.1.4
+	 *
+	 * @param int $post_id Post ID.
+	 * @return bool
+	 */
+	public static function isRatingRequired( $post_id ) {
+		/**
+		 * Whether a review on this post must carry a rating 1–5.
+		 *
+		 * @param bool $required Default true.
+		 * @param int  $post_id  Post ID.
+		 */
+		return (bool) apply_filters( 'rtrs_review_rating_required', true, (int) $post_id );
+	}
+
+	/**
+	 * Ratings submitted with a review request, normalized.
+	 *
+	 * @since 3.1.4
+	 *
+	 * @param array $request Request data (e.g. $_POST).
+	 * @param int   $post_id Post the review belongs to.
+	 * @return array{submitted:bool, valid:bool, single:int|null, criteria:int[]}
+	 *         submitted: any rating field present; valid: every submitted value is 1–5.
+	 */
+	public static function readSubmittedRatings( array $request, $post_id ) {
+		$result = [
+			'submitted' => false,
+			'valid'     => true,
+			'single'    => null,
+			'criteria'  => [],
+		];
+		if ( isset( $request['rt_rating'] ) ) {
+			$result['submitted'] = true;
+			$result['single']    = self::normalize_rating( wp_unslash( $request['rt_rating'] ) );
+			$result['valid']     = null !== $result['single'];
+			return $result;
+		}
+
+		$p_meta         = Functions::getMetaByPostType( get_post_type( (int) $post_id ) );
+		$multi_criteria = isset( $p_meta['multi_criteria'][0] ) ? unserialize( (string) $p_meta['multi_criteria'][0], [ 'allowed_classes' => false ] ) : null;
+		if ( ! is_array( $multi_criteria ) ) {
+			return $result;
+		}
+		foreach ( $multi_criteria as $label ) {
+			$slug = 'rt_rating_' . md5( (string) $label );
+			if ( ! isset( $request[ $slug ] ) || '' === $request[ $slug ] ) {
+				continue;
+			}
+			$result['submitted'] = true;
+			$rating              = self::normalize_rating( wp_unslash( $request[ $slug ] ) );
+			if ( null === $rating ) {
+				$result['valid'] = false;
+				continue;
+			}
+			$result['criteria'][] = $rating;
+		}
+
+		return $result;
+	}
+
+	/**
 	 * Calculate and return the average rating for a post.
 	 *
 	 * @param int  $id                Post ID.
@@ -155,7 +365,7 @@ class ReviewFns {
 	 */
 	public static function getAvgRatings( $id, $is_frontend_view = false ) {
 		if ( $is_frontend_view ) {
-			$avg_rating = get_post_meta( $id, 'rtrs_avg_rating', true );
+			$avg_rating = self::normalize_stored_rating( get_post_meta( $id, 'rtrs_avg_rating', true ) );
 			if ( ! empty( $avg_rating ) ) {
 				return $avg_rating;
 			}
@@ -248,7 +458,14 @@ class ReviewFns {
 		$comments = get_approved_comments( $id, $args );
 
 		if ( $comments ) {
-			return count( $comments );
+			// Count valid ratings only: a stored 0 or non-numeric value is no rating.
+			$count = 0;
+			foreach ( $comments as $comment ) {
+				if ( '' !== (string) get_comment_meta( $comment->comment_ID, 'rating', true ) ) {
+					$count++;
+				}
+			}
+			return $count ? $count : null;
 		}
 	}
 	/**
@@ -357,9 +574,16 @@ class ReviewFns {
 		}
 
 		$total = 0;
-		$count = count( $comments );
+		$count = 0;
 		foreach ( $comments as $comment ) {
-			$total += (float) get_comment_meta( $comment->comment_ID, 'rating', true );
+			$rating = self::normalize_stored_rating( get_comment_meta( $comment->comment_ID, 'rating', true ) );
+			if ( null !== $rating ) {
+				$total += (float) $rating;
+				$count++;
+			}
+		}
+		if ( ! $count ) {
+			return false;
 		}
 
 		return [
@@ -433,6 +657,53 @@ class ReviewFns {
 		} else {
 			return [];
 		}
+	}
+
+	/**
+	 * Default limit for review-form pros and cons (each list).
+	 */
+	const FREE_PROS_CONS_LIMIT = 3;
+
+	/**
+	 * How many pros (and, separately, cons) may be entered on a review form.
+	 *
+	 * Review forms default to 3, changed through `rtrs_pros_cons_limit`. Other
+	 * lists (affiliate, admin) have no default limit. 0 means no limit.
+	 *
+	 * @since 3.1.4
+	 *
+	 * @param int        $post_id Post the list belongs to (0 when not post-specific).
+	 * @param string     $context review, affiliate or admin.
+	 * @param array|null $p_meta  Review config already resolved by the caller, if any.
+	 * @return int
+	 */
+	public static function getProsConsLimit( $post_id = 0, $context = 'review', $p_meta = null ) {
+		$default = 'review' === $context ? self::FREE_PROS_CONS_LIMIT : 0;
+
+		return max( 0, (int) apply_filters( 'rtrs_pros_cons_limit', $default, absint( $post_id ), (string) $context, $p_meta ) );
+	}
+
+	/**
+	 * Cap a submitted list at a limit, never below what is already stored.
+	 *
+	 * Lists saved earlier with a higher limit stay editable at their length;
+	 * only growing past the limit is refused. 0 means no limit.
+	 *
+	 * @since 3.1.4
+	 *
+	 * @param array $items Submitted items.
+	 * @param int   $limit Limit (0 = none).
+	 * @param int   $keep  Number of items already stored.
+	 * @return array
+	 */
+	public static function clampList( $items, $limit, $keep = 0 ) {
+		$items = is_array( $items ) ? array_values( $items ) : [];
+		$limit = (int) $limit;
+		if ( $limit <= 0 ) {
+			return $items;
+		}
+
+		return array_slice( $items, 0, max( $limit, (int) $keep ) );
 	}
 
 	/**
@@ -610,6 +881,294 @@ class ReviewFns {
 	 */
 	public static function canUploadMedia() {
 		return is_user_logged_in() || self::isGuestUploadEnabled();
+	}
+
+	/**
+	 * Request keys each "Review edit field" option controls.
+	 */
+	const REVIEW_EDIT_FIELD_KEYS = [
+		'rating'         => [ 'rt_rating' ],
+		'desc'           => [ 'comment' ],
+		'title'          => [ 'rt_title' ],
+		'pros_cons'      => [ 'rt_pros', 'rt_cons' ],
+		'image'          => [ 'rt_image_source', 'rt_external_image', 'rt_attachment.imgs' ],
+		'video'          => [ 'rt_video_source', 'rt_external_video', 'rt_attachment.videos' ],
+		'anonymous'      => [ 'rt_anonymous' ],
+		'recommendation' => [ 'rt_recommended' ],
+	];
+
+	/**
+	 * Whether visitors may edit their reviews on the front end.
+	 *
+	 * @since 3.1.4
+	 *
+	 * @return bool
+	 */
+	public static function isReviewEditEnabled() {
+		return 'yes' === rtrs()->get_options( 'rtrs_review_settings', [ 'review_edit', 'yes' ] );
+	}
+
+	/**
+	 * Fields the front-end edit form offers (Review → "Review edit field").
+	 *
+	 * @since 3.1.4
+	 *
+	 * @return string[]
+	 */
+	public static function getReviewEditFields() {
+		$fields = rtrs()->get_options( 'rtrs_review_settings', [ 'review_edit_field', [ 'rating', 'desc' ] ] );
+		return array_values( array_filter( array_map( 'strval', (array) $fields ) ) );
+	}
+
+	/**
+	 * Remove every edit-request value the edit form does not offer.
+	 *
+	 * Runs on the request array before any save code (including the Pro
+	 * `rtrs_review_edit_pro_meta_save` hook) reads it, so a field that is
+	 * switched off cannot be changed by adding it to the request. Ratings are
+	 * also dropped for replies, which have no rating field.
+	 *
+	 * @since 3.1.4
+	 *
+	 * @param array    $request    Request data (e.g. $_POST).
+	 * @param string[] $allowed    Allowed field options.
+	 * @param bool     $is_reply   Whether the edited comment is a reply.
+	 * @return array Filtered request.
+	 */
+	public static function filterReviewEditRequest( array $request, array $allowed, $is_reply = false ) {
+		if ( $is_reply ) {
+			$allowed = array_diff( $allowed, [ 'rating' ] );
+		}
+		foreach ( self::REVIEW_EDIT_FIELD_KEYS as $field => $keys ) {
+			if ( in_array( $field, $allowed, true ) ) {
+				continue;
+			}
+			foreach ( $keys as $key ) {
+				if ( false !== strpos( $key, '.' ) ) {
+					list( $parent, $child ) = explode( '.', $key, 2 );
+					if ( isset( $request[ $parent ] ) && is_array( $request[ $parent ] ) ) {
+						unset( $request[ $parent ][ $child ] );
+					}
+					continue;
+				}
+				unset( $request[ $key ] );
+			}
+			if ( 'rating' === $field ) {
+				// Multi-criteria ratings: rt_rating_<md5 of the criterion label>.
+				foreach ( array_keys( $request ) as $key ) {
+					if ( preg_match( '/^rt_rating_[0-9a-f]{32}$/', (string) $key ) ) {
+						unset( $request[ $key ] );
+					}
+				}
+			}
+		}
+
+		return $request;
+	}
+
+	/**
+	 * Whether WordPress would hold this comment for moderation if it were new.
+	 *
+	 * Mirrors wp_allow_comment(): moderators are trusted; otherwise the
+	 * disallowed list, "comment must be manually approved", "author must have a
+	 * previously approved comment", moderation words and the link limit apply.
+	 *
+	 * @since 3.1.4
+	 *
+	 * @param \WP_Comment $comment    Comment as saved after the edit.
+	 * @param string      $extra_text Other visible review text (title, pros/cons).
+	 * @return bool
+	 */
+	public static function wouldHoldForModeration( $comment, $extra_text = '' ) {
+		if ( ! $comment instanceof \WP_Comment ) {
+			return true;
+		}
+		if ( $comment->user_id && user_can( (int) $comment->user_id, 'moderate_comments' ) ) {
+			return false;
+		}
+		$args = [
+			(string) $comment->comment_author,
+			(string) $comment->comment_author_email,
+			(string) $comment->comment_author_url,
+			trim( (string) $comment->comment_content . "\n" . (string) $extra_text ),
+			(string) $comment->comment_author_IP,
+			(string) $comment->comment_agent,
+		];
+		if ( wp_check_comment_disallowed_list( ...$args ) ) {
+			return true;
+		}
+		$args[] = (string) $comment->comment_type;
+
+		return ! check_comment( ...$args );
+	}
+
+	/**
+	 * External image / video URLs an edit added or changed.
+	 *
+	 * Attachment IDs are Media Library items and are not moderated here; only
+	 * external URLs (http/https strings) count. Used to put changed links
+	 * through the same moderation check as the edited text.
+	 *
+	 * @since 3.1.4
+	 *
+	 * @param mixed $before Stored rt_attachment before the edit.
+	 * @param mixed $after  Stored rt_attachment after the edit.
+	 * @return string[]
+	 */
+	public static function getChangedExternalMediaUrls( $before, $after ) {
+		return array_values( array_diff( self::externalMediaUrls( $after ), self::externalMediaUrls( $before ) ) );
+	}
+
+	/**
+	 * External (http/https) image and video URLs in an rt_attachment value.
+	 *
+	 * @param mixed $data rt_attachment meta value.
+	 * @return string[]
+	 */
+	private static function externalMediaUrls( $data ) {
+		$found = [];
+		foreach ( [ 'imgs', 'videos' ] as $kind ) {
+			$items = is_array( $data ) && isset( $data[ $kind ] ) ? (array) $data[ $kind ] : [];
+			foreach ( $items as $item ) {
+				if ( is_string( $item ) && preg_match( '#^https?://#i', $item ) ) {
+					$found[] = $item;
+				}
+			}
+		}
+
+		return $found;
+	}
+
+	/**
+	 * Review text shown besides the comment body: title and pros/cons.
+	 *
+	 * Checked together with the body when an edited review is re-moderated, so
+	 * moderation words or links cannot be moved into these fields.
+	 *
+	 * @since 3.1.4
+	 *
+	 * @param int $comment_id Comment ID.
+	 * @return string
+	 */
+	public static function getReviewEditableText( $comment_id ) {
+		$parts     = [ (string) get_comment_meta( $comment_id, 'rt_title', true ) ];
+		$pros_cons = get_comment_meta( $comment_id, 'rt_pros_cons', true );
+		foreach ( [ 'pros', 'cons' ] as $key ) {
+			if ( isset( $pros_cons[ $key ] ) && is_array( $pros_cons[ $key ] ) ) {
+				$parts = array_merge( $parts, array_map( 'strval', array_filter( $pros_cons[ $key ], 'is_scalar' ) ) );
+			}
+		}
+
+		return implode( "\n", array_filter( $parts ) );
+	}
+
+	/**
+	 * File extensions review uploads may ever use, per media kind.
+	 *
+	 * The settings can only narrow this list; nothing outside it (documents,
+	 * archives, SVG, HTML) is accepted whatever a filter or option says.
+	 */
+	const REVIEW_UPLOAD_EXTENSIONS = [
+		'image' => [ 'jpg', 'jpeg', 'png', 'gif', 'webp' ],
+		'video' => [ 'mp4', 'm4v', 'mov', 'wmv', 'avi', 'mpg', 'ogv', '3gp', '3g2' ],
+	];
+
+	/**
+	 * Allowed review upload types as an extension => real MIME map.
+	 *
+	 * The media settings store pseudo types such as "video/mov"; only their
+	 * extension part is used and the MIME type comes from WordPress's own map
+	 * (wp_get_mime_types()), so "mov" becomes "video/quicktime".
+	 *
+	 * @since 3.1.4
+	 *
+	 * @param string $kind 'image' or 'video'.
+	 * @return array<string,string> Extension => MIME type, e.g. [ 'png' => 'image/png' ].
+	 */
+	public static function getReviewUploadMimes( $kind ) {
+		$kind      = 'video' === $kind ? 'video' : 'image';
+		$advertised = self::REVIEW_UPLOAD_EXTENSIONS[ $kind ];
+		$setting    = 'video' === $kind
+			? self::getMediaOption( 'video_type', [ 'video/mp4', 'video/mov', 'video/avi' ] )
+			: self::getMediaOption( 'img_type', [ 'image/jpg', 'image/jpeg', 'image/png' ] );
+
+		$wp_mimes = wp_get_mime_types();
+		$mimes    = [];
+		foreach ( (array) $setting as $value ) {
+			$ext = strtolower( (string) substr( strrchr( '/' . $value, '/' ), 1 ) );
+			if ( ! in_array( $ext, $advertised, true ) ) {
+				continue;
+			}
+			foreach ( $wp_mimes as $exts => $mime ) {
+				if ( in_array( $ext, explode( '|', $exts ), true ) && 0 === strpos( $mime, $kind . '/' ) ) {
+					$mimes[ $ext ] = $mime;
+					break;
+				}
+			}
+		}
+
+		return $mimes;
+	}
+
+	/**
+	 * Check an uploaded review file before it is stored.
+	 *
+	 * The browser-sent type is ignored. The extension must be in the allowed map,
+	 * the content must match it (wp_check_filetype_and_ext()), and images must be
+	 * readable as images (wp_getimagesize()). Messages are plain text.
+	 *
+	 * @since 3.1.4
+	 *
+	 * @param array  $file  One $_FILES entry.
+	 * @param string $kind  'image' or 'video'.
+	 * @param array  $mimes Allowed map from getReviewUploadMimes().
+	 * @param int    $max_bytes Maximum size in bytes.
+	 * @return true|\WP_Error
+	 */
+	public static function validateReviewUpload( $file, $kind, array $mimes, $max_bytes ) {
+		$supported = implode( ', ', array_keys( $mimes ) );
+		/* translators: %s: comma separated list of allowed file extensions */
+		$type_error = new \WP_Error( 'rtrs_upload_type', sprintf( __( 'This file type is not allowed. Supported file types: %s', 'review-schema' ), $supported ) );
+
+		if ( ! is_array( $file ) || empty( $file['name'] ) || empty( $file['tmp_name'] ) || ! is_string( $file['name'] ) || ! is_string( $file['tmp_name'] ) ) {
+			return new \WP_Error( 'rtrs_upload_missing', __( 'No file was uploaded.', 'review-schema' ) );
+		}
+		if ( ! empty( $file['error'] ) ) {
+			return new \WP_Error( 'rtrs_upload_failed', __( 'The file could not be uploaded. Please try again.', 'review-schema' ) );
+		}
+		if ( empty( $mimes ) ) {
+			return $type_error;
+		}
+
+		$size = isset( $file['size'] ) ? (int) $file['size'] : 0;
+		if ( $size <= 0 || $size > $max_bytes ) {
+			return new \WP_Error(
+				'rtrs_upload_size',
+				sprintf(
+					/* translators: %s: maximum allowed upload file size */
+					__( 'File is too large. Max. upload file size is %s', 'review-schema' ),
+					Functions::format_bytes( $max_bytes )
+				)
+			);
+		}
+
+		$checked = wp_check_filetype_and_ext( $file['tmp_name'], $file['name'], $mimes );
+		$ext     = isset( $checked['ext'] ) ? strtolower( (string) $checked['ext'] ) : '';
+		$type    = isset( $checked['type'] ) ? (string) $checked['type'] : '';
+		// A content-corrected name (e.g. a GIF named .png) is still refused: the
+		// stored file must be exactly what was advertised.
+		if ( '' === $ext || '' === $type || ! empty( $checked['proper_filename'] ) || ! isset( $mimes[ $ext ] ) || $mimes[ $ext ] !== $type ) {
+			return $type_error;
+		}
+
+		if ( 'image' === $kind ) {
+			$info = wp_getimagesize( $file['tmp_name'] );
+			if ( empty( $info ) || empty( $info['mime'] ) || ! in_array( $info['mime'], $mimes, true ) ) {
+				return new \WP_Error( 'rtrs_upload_image', __( 'The file is not a valid image.', 'review-schema' ) );
+			}
+		}
+
+		return true;
 	}
 
 	/**
@@ -1194,6 +1753,51 @@ class ReviewFns {
 	}
 
 	/**
+	 * Carry over stored media the edit request did not submit.
+	 *
+	 * A front-end edit rewrites the whole `rt_attachment` meta. Media whose
+	 * fields were not part of the request (the field is not editable, or the
+	 * add-on that renders it is inactive) must survive, so the stored entry is
+	 * kept as-is. It was validated when first saved and gains no new binding.
+	 *
+	 * @since 3.1.4
+	 *
+	 * @param array $attachments Validated payload about to be stored.
+	 * @param mixed $stored      Existing `rt_attachment` meta.
+	 * @param array $request     Filtered edit request (e.g. $_POST).
+	 * @return array
+	 */
+	public static function keepUnsubmittedAttachments( $attachments, $stored, array $request ) {
+		$attachments = is_array( $attachments ) ? $attachments : [];
+		if ( ! is_array( $stored ) ) {
+			return $attachments;
+		}
+
+		$media = [
+			'imgs'   => [ 'field' => 'image', 'source' => 'image_source' ],
+			'videos' => [ 'field' => 'video', 'source' => 'video_source' ],
+		];
+
+		foreach ( $media as $key => $spec ) {
+			if ( ! isset( $stored[ $key ] ) || isset( $attachments[ $key ] ) ) {
+				continue;
+			}
+			foreach ( self::REVIEW_EDIT_FIELD_KEYS[ $spec['field'] ] as $request_key ) {
+				list( $parent, $child ) = array_pad( explode( '.', $request_key, 2 ), 2, null );
+				if ( null === $child ? isset( $request[ $parent ] ) : isset( $request[ $parent ][ $child ] ) ) {
+					continue 2;
+				}
+			}
+			$attachments[ $key ] = $stored[ $key ];
+			if ( isset( $stored[ $spec['source'] ] ) ) {
+				$attachments[ $spec['source'] ] = $stored[ $spec['source'] ];
+			}
+		}
+
+		return $attachments;
+	}
+
+	/**
 	 * Bind validated review uploads to the review that owns them.
 	 *
 	 * Must be called only with IDs returned in the `bindable` list of
@@ -1355,14 +1959,14 @@ class ReviewFns {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only display state; no action is taken and the value is allow-listed below.
 		if ( ! empty( $_GET[ self::SUBMITTED_ARG ] ) ) {
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			$state = self::sanitizeRequestKey( $_GET[ self::SUBMITTED_ARG ] );
+			$state = is_scalar( $_GET[ self::SUBMITTED_ARG ] ) ? sanitize_key( wp_unslash( $_GET[ self::SUBMITTED_ARG ] ) ) : '';
 			if ( in_array( $state, $allowed, true ) ) {
 				return $state;
 			}
 		}
 
 		if ( ! empty( $_COOKIE[ self::SUBMITTED_COOKIE ] ) ) {
-			$state = self::sanitizeRequestKey( $_COOKIE[ self::SUBMITTED_COOKIE ] );
+			$state = is_scalar( $_COOKIE[ self::SUBMITTED_COOKIE ] ) ? sanitize_key( wp_unslash( $_COOKIE[ self::SUBMITTED_COOKIE ] ) ) : '';
 			if ( in_array( $state, $allowed, true ) ) {
 				return $state;
 			}
@@ -1826,5 +2430,33 @@ class ReviewFns {
 		}
 
 		return ob_get_clean();
+	}
+
+	/**
+	 * Review list pagination types.
+	 *
+	 * Free offers WordPress page links ("number"); the Pro plugin adds its AJAX
+	 * modes through the `rtrs_pagination_type` filter.
+	 *
+	 * @return array Type key => label.
+	 */
+	public static function pagination_types() {
+		return apply_filters( 'rtrs_pagination_type', [ 'number' => esc_html__( 'Number', 'review-schema' ) ] );
+	}
+
+	/**
+	 * Saved pagination type of a review config, or "number" when that type is
+	 * not available (e.g. a Pro mode saved earlier while Pro is now inactive).
+	 *
+	 * @param array $p_meta Review config post meta.
+	 *
+	 * @return string
+	 */
+	public static function pagination_type( $p_meta ) {
+		$type = isset( $p_meta['pagination_type'][0] ) ? (string) $p_meta['pagination_type'][0] : 'number';
+
+		$types = self::pagination_types();
+
+		return is_array( $types ) && array_key_exists( $type, $types ) ? $type : 'number';
 	}
 }

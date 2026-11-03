@@ -128,7 +128,7 @@ class AnswerConcisenessCriterion extends AbstractAeoCriterion {
 		foreach ( $long_rows as $row ) {
 			$checks[] = $this->check(
 				sprintf(
-					/* translators: 1: paragraph preview, 2: word count. */
+					/* translators: 1: quoted text preview, 2: word count. */
 					__( '"%1$s" — %2$d words (too long)', 'review-schema' ),
 					$row['preview'],
 					$row['words']
@@ -144,7 +144,7 @@ class AnswerConcisenessCriterion extends AbstractAeoCriterion {
 			$names = [];
 			foreach ( array_slice( $long_rows, 0, 5 ) as $row ) {
 				$names[] = sprintf(
-					/* translators: 1: paragraph preview, 2: word count. */
+					/* translators: 1: quoted text preview, 2: word count. */
 					__( '"%1$s" (%2$d words)', 'review-schema' ),
 					$row['preview'],
 					$row['words']
@@ -153,7 +153,7 @@ class AnswerConcisenessCriterion extends AbstractAeoCriterion {
 			$list = implode( '; ', $names );
 			if ( count( $long_rows ) > 5 ) {
 				$list .= sprintf(
-					/* translators: %d: number of additional paragraphs. */
+					/* translators: %d: number of additional items not listed. */
 					__( '; +%d more', 'review-schema' ),
 					count( $long_rows ) - 5
 				);

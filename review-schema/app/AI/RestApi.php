@@ -299,6 +299,23 @@ class RestApi {
 			);
 		}
 
+		// An installed Pro older than the paired version lacks the Product, Course and
+		// SoftwareApplication extraction that moved to Pro: ask for a Pro update.
+		$moved_types = array_merge( AIInit::SOFTWARE_APPLICATION_TYPES, [ 'Product', 'ProductGroup', 'Course' ] );
+		if ( in_array( $classification['primary_type'], $moved_types, true ) && function_exists( 'rtrsp' )
+			&& ( \Rtrs\Controllers\Admin\ProCompatibilityNotice::is_pro_outdated() || ( in_array( $classification['primary_type'], AIInit::SOFTWARE_APPLICATION_TYPES, true ) && ! has_filter( 'rtrs_ai_fill_software_application_schema' ) ) ) ) {
+			return new \WP_Error(
+				'pro_update_required',
+				sprintf(
+					/* translators: 1: schema type, 2: minimum SchemaEngine AI Pro version */
+					__( '%1$s schema generation requires SchemaEngine AI Pro %2$s or later. Please update the Pro plugin.', 'review-schema' ),
+					$classification['primary_type'],
+					\Rtrs\Controllers\Admin\ProCompatibilityNotice::MIN_PRO_VERSION
+				),
+				[ 'status' => 403 ]
+			);
+		}
+
 		// Filter out pro-gated secondary types when free.
 		if ( ! function_exists( 'rtrsp' ) ) {
 			$classification['secondary_types'] = array_values(
@@ -349,7 +366,7 @@ class RestApi {
 			&& ! in_array( 'FAQPage', $classification['secondary_types'], true );
 
 		$schema_extractor = new SchemaExtractor();
-		$extract_options  = [];
+		$extract_options  = [ 'post_id' => $post_id ];
 		$faq_count        = $request->get_param( 'faq_count' );
 		if ( $faq_count ) {
 			$extract_options['faq_count'] = (int) $faq_count;
@@ -635,7 +652,7 @@ class RestApi {
 		}
 
 		return rest_ensure_response(
-			self::persist_content_schemas( $post_id, $schemas, $body['schema_type'] ?? '', $body['schema_types'] ?? [], $body['confidence'] ?? 0 )
+			self::persist_content_schemas( $post_id, $schemas, $body['schema_type'] ?? '', $body['schema_types'] ?? [], $body['confidence'] ?? 0, true )
 		);
 	}
 
@@ -654,9 +671,11 @@ class RestApi {
 	 * @param string       $schema_type  Primary schema type.
 	 * @param array|string $schema_types All schema types.
 	 * @param int|string   $confidence   Classification confidence.
+	 * @param bool         $is_generated True only for the unmodified generated payload;
+	 *                                   false (edits) keeps user-changed article fields untracked.
 	 * @return array Response data.
 	 */
-	public static function persist_content_schemas( $post_id, array $schemas, $schema_type = '', $schema_types = [], $confidence = 0 ) {
+	public static function persist_content_schemas( $post_id, array $schemas, $schema_type = '', $schema_types = [], $confidence = 0, $is_generated = false ) {
 		$post_id = absint( $post_id );
 
 		// Filter out global node types before saving (safety net).
@@ -701,11 +720,23 @@ class RestApi {
 			)
 		);
 
+		// A password-protected post's text never goes into public JSON-LD.
+		if ( ArticleBodySync::is_protected( get_post( $post_id ) ) ) {
+			$content_schemas = ArticleBodySync::omit_protected_body( $content_schemas );
+		}
+
 		// Save content-only schemas as JSON string to post meta.
 		// wp_slash() counteracts the wp_unslash() inside update_post_meta(),
 		// which would otherwise strip JSON escape backslashes (e.g. \" → ") and corrupt the JSON.
 		update_post_meta( $post_id, AIInit::META_KEY, wp_slash( wp_json_encode( $content_schemas, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) ) );
 		wp_cache_delete( "rtrs_ai_schemas_{$post_id}", 'rtrs_ai' );
+
+		// Provenance for articleBody / wordCount refresh on later post updates.
+		if ( $is_generated ) {
+			ArticleBodySync::mark_generated( $post_id, $content_schemas );
+		} else {
+			ArticleBodySync::reconcile_after_edit( $post_id, $content_schemas );
+		}
 
 		// Sync FAQPage data: for Elementor pages append widget only,
 		// for other editors save to dedicated meta for frontend rendering.
@@ -950,6 +981,7 @@ class RestApi {
 		$post_id = $request->get_param( 'post_id' );
 
 		delete_post_meta( $post_id, AIInit::META_KEY );
+		ArticleBodySync::forget( $post_id );
 		delete_post_meta( $post_id, AIInit::TYPE_META_KEY );
 		delete_post_meta( $post_id, AIInit::CONFIDENCE_META_KEY );
 		delete_post_meta( $post_id, '_rtrs_faqpage_data' );

@@ -19,23 +19,19 @@ $rtrs_meta_data = get_post_meta( $rtrs_sc_id );
 
 $rtrs_sc_meta['layout']              = isset( $rtrs_meta_data['layout'][0] ) ? $rtrs_filter->sanitize_field( 'text', $rtrs_meta_data['layout'][0] ) : null;
 $rtrs_sc_meta['width']               = isset( $rtrs_meta_data['width'][0] ) ? $rtrs_filter->sanitize_field( 'text', $rtrs_meta_data['width'][0] ) : null;
-$rtrs_sc_meta['product_title']       = isset( $rtrs_meta_data['product_title'][0] ) ? $rtrs_filter->sanitize_field( 'style', unserialize( $rtrs_meta_data['product_title'][0] ) ) : null;
-$rtrs_sc_meta['product_desc']        = isset( $rtrs_meta_data['product_desc'][0] ) ? $rtrs_filter->sanitize_field( 'style', unserialize( $rtrs_meta_data['product_desc'][0] ) ) : null;
-$rtrs_sc_meta['style_regular_price'] = isset( $rtrs_meta_data['style_regular_price'][0] ) ? $rtrs_filter->sanitize_field( 'style', unserialize( $rtrs_meta_data['style_regular_price'][0] ) ) : null;
-$rtrs_sc_meta['style_offer_price']   = isset( $rtrs_meta_data['style_offer_price'][0] ) ? $rtrs_filter->sanitize_field( 'style', unserialize( $rtrs_meta_data['style_offer_price'][0] ) ) : null;
+$rtrs_sc_meta['product_title']       = isset( $rtrs_meta_data['product_title'][0] ) ? $rtrs_filter->sanitize_field( 'style', unserialize( $rtrs_meta_data['product_title'][0], [ 'allowed_classes' => false ] ) ) : null;
+$rtrs_sc_meta['product_desc']        = isset( $rtrs_meta_data['product_desc'][0] ) ? $rtrs_filter->sanitize_field( 'style', unserialize( $rtrs_meta_data['product_desc'][0], [ 'allowed_classes' => false ] ) ) : null;
+$rtrs_sc_meta['style_regular_price'] = isset( $rtrs_meta_data['style_regular_price'][0] ) ? $rtrs_filter->sanitize_field( 'style', unserialize( $rtrs_meta_data['style_regular_price'][0], [ 'allowed_classes' => false ] ) ) : null;
+$rtrs_sc_meta['style_offer_price']   = isset( $rtrs_meta_data['style_offer_price'][0] ) ? $rtrs_filter->sanitize_field( 'style', unserialize( $rtrs_meta_data['style_offer_price'][0], [ 'allowed_classes' => false ] ) ) : null;
 
 $rtrs_sc_meta['border_color']  = isset( $rtrs_meta_data['border_color'][0] ) ? $rtrs_filter->sanitize_field( 'color', $rtrs_meta_data['border_color'][0] ) : null;
 $rtrs_sc_meta['border_size']   = isset( $rtrs_meta_data['border_size'][0] ) ? $rtrs_filter->sanitize_field( 'text', $rtrs_meta_data['border_size'][0] ) : null;
 $rtrs_sc_meta['border_radius'] = isset( $rtrs_meta_data['border_radius'][0] ) ? $rtrs_filter->sanitize_field( 'text', $rtrs_meta_data['border_radius'][0] ) : null;
 
-$rtrs_sc_meta['circle_fill_color']   = isset( $rtrs_meta_data['circle_fill_color'][0] ) ? $rtrs_filter->sanitize_field( 'color', $rtrs_meta_data['circle_fill_color'][0] ) : null;
-$rtrs_sc_meta['circle_empty_color']  = isset( $rtrs_meta_data['circle_empty_color'][0] ) ? $rtrs_filter->sanitize_field( 'color', $rtrs_meta_data['circle_empty_color'][0] ) : null;
-$rtrs_sc_meta['circle_border_width'] = isset( $rtrs_meta_data['circle_border_width'][0] ) ? $rtrs_filter->sanitize_field( 'text', $rtrs_meta_data['circle_border_width'][0] ) : null;
-
-$rtrs_sc_meta['btn']                    = isset( $rtrs_meta_data['btn'][0] ) ? $rtrs_filter->sanitize_field( 'style', unserialize( $rtrs_meta_data['btn'][0] ) ) : null;
+$rtrs_sc_meta['btn']                    = isset( $rtrs_meta_data['btn'][0] ) ? $rtrs_filter->sanitize_field( 'style', unserialize( $rtrs_meta_data['btn'][0], [ 'allowed_classes' => false ] ) ) : null;
 $rtrs_sc_meta['btn_bg']                 = isset( $rtrs_meta_data['btn_bg'][0] ) ? $rtrs_filter->sanitize_field( 'color', $rtrs_meta_data['btn_bg'][0] ) : null;
 $rtrs_sc_meta['btn_border_color']       = isset( $rtrs_meta_data['btn_border_color'][0] ) ? $rtrs_filter->sanitize_field( 'color', $rtrs_meta_data['btn_border_color'][0] ) : null;
-$rtrs_sc_meta['btn_hover']              = isset( $rtrs_meta_data['btn_hover'][0] ) ? $rtrs_filter->sanitize_field( 'style', unserialize( $rtrs_meta_data['btn_hover'][0] ) ) : null;
+$rtrs_sc_meta['btn_hover']              = isset( $rtrs_meta_data['btn_hover'][0] ) ? $rtrs_filter->sanitize_field( 'style', unserialize( $rtrs_meta_data['btn_hover'][0], [ 'allowed_classes' => false ] ) ) : null;
 $rtrs_sc_meta['btn_hover_bg']           = isset( $rtrs_meta_data['btn_hover_bg'][0] ) ? $rtrs_filter->sanitize_field( 'color', $rtrs_meta_data['btn_hover_bg'][0] ) : null;
 $rtrs_sc_meta['btn_border_hover_color'] = isset( $rtrs_meta_data['btn_border_hover_color'][0] ) ? $rtrs_filter->sanitize_field( 'color', $rtrs_meta_data['btn_border_hover_color'][0] ) : null;
 
@@ -169,23 +165,6 @@ if ( $rtrs_value = $rtrs_sc_meta['border_color'] ) {
 	$rtrs_css .= '}';
 }
 
-// circle
-if ( $rtrs_value = $rtrs_sc_meta['circle_border_width'] ) {
-	$rtrs_css .= ".rtrs-affiliate-sc-{$rtrs_sc_id} .rtrs-summary-2 .rtrs-circle-bar svg circle{";
-	$rtrs_css .= 'stroke-width:' . $rtrs_value . ' !important;';
-	$rtrs_css .= '}';
-}
-if ( $rtrs_value = $rtrs_sc_meta['circle_empty_color'] ) {
-	$rtrs_css .= ".rtrs-affiliate-sc-{$rtrs_sc_id} .rtrs-summary-2 .rtrs-circle-bar svg circle{";
-	$rtrs_css .= 'stroke:' . $rtrs_value . ' !important;';
-	$rtrs_css .= '}';
-}
-if ( $rtrs_value = $rtrs_sc_meta['circle_fill_color'] ) {
-	$rtrs_css .= ".rtrs-affiliate-sc-{$rtrs_sc_id} .rtrs-summary-2 .rtrs-circle-bar svg circle:nth-child(2n){";
-	$rtrs_css .= 'stroke:' . $rtrs_value . ' !important;';
-	$rtrs_css .= '}';
-}
-
 // button
 $rtrs_typo = ( ! empty( $rtrs_sc_meta['btn'] ) ? $rtrs_sc_meta['btn'] : [] );
 if ( ! empty( $rtrs_typo ) ) {
@@ -257,6 +236,7 @@ if ( $rtrs_value = $rtrs_sc_meta['btn_border_hover_color'] ) {
 	$rtrs_css .= '}';
 }
 
+// Pro adds the circle (rating ring) colours and width here.
 $rtrs_css = apply_filters( 'rtrs_affiliate_sc_css', $rtrs_css, $rtrs_meta_data, $rtrs_sc_id, $rtrs_filter );
 
 if ( $rtrs_css ) {

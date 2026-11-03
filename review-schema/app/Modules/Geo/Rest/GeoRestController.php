@@ -12,7 +12,6 @@
 
 namespace Rtrs\Modules\Geo\Rest;
 
-use Rtrs\AI\AiVerifyStore;
 use Rtrs\Modules\Geo\Analyzers\GeoAnalyzer;
 use Rtrs\Modules\Seo\Analysis\AnalysisContext;
 use Rtrs\Traits\SingletonTrait;
@@ -114,7 +113,7 @@ class GeoRestController {
 
 		if ( ! empty( $request['clear'] ) ) {
 			// Remove any saved AI review — revert to the deterministic channel.
-			AiVerifyStore::clear( 'geo', $post_id );
+			do_action( 'rtrs_ai_verify_clear', 'geo', $post_id ); // Pro stores verifications.
 		} elseif ( ! empty( $request['verify'] ) && has_filter( 'rtrs_geo_ai_verify' ) ) {
 			// Optional AI verification (Pro layers a bounded re-score on the hook).
 			$context  = new AnalysisContext( $post_id, isset( $opts['content'] ) ? $opts['content'] : null );
@@ -122,11 +121,11 @@ class GeoRestController {
 			if ( is_wp_error( $verified ) ) {
 				return $verified; // Surface the provider error to the editor.
 			}
-			AiVerifyStore::save( 'geo', $post_id, $channel, $verified );
+			do_action( 'rtrs_ai_verified', 'geo', $post_id, $channel, $verified );
 			$channel = $verified;
 		} else {
 			// Re-apply a saved verification while its signature still matches.
-			$channel = AiVerifyStore::restore( 'geo', $post_id, $channel );
+			$channel = apply_filters( 'rtrs_ai_verify_restore', $channel, 'geo', $post_id );
 		}
 
 		return rest_ensure_response(

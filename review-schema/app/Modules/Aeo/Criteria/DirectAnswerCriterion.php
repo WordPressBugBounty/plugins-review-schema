@@ -261,7 +261,7 @@ class DirectAnswerCriterion extends AbstractAeoCriterion {
 			$list = implode( '; ', $names );
 			if ( count( $failing ) > 5 ) {
 				$list .= sprintf(
-					/* translators: %d: number of additional sections. */
+					/* translators: %d: number of additional items not listed. */
 					__( '; +%d more', 'review-schema' ),
 					count( $failing ) - 5
 				);

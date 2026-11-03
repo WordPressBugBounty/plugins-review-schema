@@ -3,6 +3,7 @@
 namespace Rtrs\Modules\Review\Admin\Meta;
 
 use Rtrs\Helpers\Functions;
+use Rtrs\Modules\Review\Helpers\ReviewFns;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -260,14 +261,8 @@ class MetaOptions {
 				'id'     => 'rtrs-pros_cons',
 				'label'  => esc_html__( 'Allow pros cons?', 'review-schema' ),
 				'option' => esc_html__( 'Enable', 'review-schema' ),
-			],
-			[
-				'name'    => 'pros_cons_limit',
-				'type'    => 'number',
-				'default' => 3,
-				'is_pro'  => true,
-				'label'   => esc_html__( 'Pros cons limit', 'review-schema' ),
-				'desc'    => esc_html__( 'How many field field you want to allow', 'review-schema' ),
+				/* translators: %d: default number of pros (and of cons) per review. */
+				'desc'   => sprintf( esc_html__( 'Default limit: %d', 'review-schema' ), ReviewFns::FREE_PROS_CONS_LIMIT ),
 			],
 			[
 				'type'   => 'switch',
@@ -478,21 +473,35 @@ class MetaOptions {
 		return apply_filters( 'rtrs_review_section_style_fields', $style_fields );
 	}
 
+	/**
+	 * Pagination type options for the review config.
+	 *
+	 * @return array
+	 */
+	/**
+	 * Pagination type options for the review config.
+	 *
+	 * The AJAX modes are provided by Pro. When it does not supply them (inactive
+	 * or outdated), they stay listed as "[Pro]" placeholders so a saved value is
+	 * shown and kept on save; the front end renders "Number" for them.
+	 *
+	 * @return array
+	 */
 	public function pagination_type() {
-		$pro_label = '';
-		if ( ! function_exists( 'rtrsp' ) ) {
-			$pro_label = ' [Pro]'; // don't need to translate
+		$types = ReviewFns::pagination_types();
+		$types = is_array( $types ) ? $types : [];
+		$pro   = [
+			'number-ajax' => esc_html__( 'Number Ajax', 'review-schema' ),
+			'load-more'   => esc_html__( 'Load More', 'review-schema' ),
+			'auto-scroll' => esc_html__( 'Auto Scroll', 'review-schema' ),
+		];
+		foreach ( $pro as $key => $label ) {
+			if ( ! isset( $types[ $key ] ) ) {
+				$types[ $key ] = $label . ' [Pro]'; // Label suffix, not translated (as before 3.1.4).
+			}
 		}
 
-		return apply_filters(
-			'rtrs_pagination_type',
-			[
-				'number'      => esc_html__( 'Number', 'review-schema' ),
-				'number-ajax' => esc_html__( 'Number Ajax', 'review-schema' ) . $pro_label,
-				'load-more'   => esc_html__( 'Load More', 'review-schema' ) . $pro_label,
-				'auto-scroll' => esc_html__( 'Auto Scroll', 'review-schema' ) . $pro_label,
-			]
-		);
+		return $types;
 	}
 
 	public function postType() {

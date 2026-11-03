@@ -77,6 +77,11 @@ class ElementorFaq {
 			return $schema_graph_list;
 		}
 
+		// Password-protected: FAQ text is post content, keep it out of public schema.
+		if ( Functions::is_schema_protected( $post_id ) ) {
+			return $schema_graph_list;
+		}
+
 		if ( ! Functions::is_plugin_active( 'elementor/elementor.php' ) ) {
 			return $schema_graph_list;
 		}
@@ -100,19 +105,15 @@ class ElementorFaq {
 			return $schema_graph_list;
 		}
 
-		$faqs = $this->get_accordion_faqs( $elements );
+		$faqs = self::extract_faqs( $elements );
 		if ( empty( $faqs ) ) {
 			return $schema_graph_list;
 		}
 
 		$main_entity = [];
 		foreach ( $faqs as $faq ) {
-			$question = wp_strip_all_tags( $faq['question'] );
-			$answer   = wp_strip_all_tags( $faq['answer'] );
-
-			if ( empty( $question ) || empty( $answer ) ) {
-				continue;
-			}
+			$question = $faq['question'];
+			$answer   = $faq['answer'];
 
 			$main_entity[] = [
 				'@type'          => 'Question',
@@ -153,15 +154,95 @@ class ElementorFaq {
 	}
 
 	/**
-	 * Recursively extract FAQ pairs from Elementor elements.
+	 * Maximum Elementor template hops followed (Global Widget → template → …).
+	 */
+	const MAX_TEMPLATE_DEPTH = 3;
+
+	/**
+	 * Maximum template look-ups per extraction. Bounds fan-out when a
+	 * template is referenced many times from templates that are themselves
+	 * referenced many times.
+	 */
+	const MAX_TEMPLATE_RESOLUTIONS = 50;
+
+	/**
+	 * Template look-ups left in the current extraction.
+	 *
+	 * @var int
+	 */
+	private static $resolutions_left = self::MAX_TEMPLATE_RESOLUTIONS;
+
+	/**
+	 * Per-request cache of decoded template element trees (false = unusable).
+	 *
+	 * @var array<int, array|false>
+	 */
+	private static $template_cache = [];
+
+	/**
+	 * Valid FAQ pairs from an element tree: plain-text question and answer,
+	 * both non-empty. Shared by the FAQPage output and the AEO question list
+	 * so both count the same items.
 	 *
 	 * @param array $elements Elementor element tree.
-	 * @return array Array of ['question' => ..., 'answer' => ...].
+	 *
+	 * @return array List of [ 'question' => string, 'answer' => string ].
 	 */
-	private function get_accordion_faqs( $elements ) {
+	private static function extract_faqs( $elements ) {
+		self::$resolutions_left = self::MAX_TEMPLATE_RESOLUTIONS;
+		$expanded               = [];
+		$valid    = [];
+
+		foreach ( self::get_accordion_faqs( $elements, [], 0, $expanded ) as $faq ) {
+			$question = wp_strip_all_tags( $faq['question'] );
+			$answer   = Functions::html_to_text( $faq['answer'], true );
+			if ( '' !== $question && '' !== $answer ) {
+				$valid[] = [
+					'question' => $question,
+					'answer'   => $answer,
+				];
+			}
+		}
+
+		return $valid;
+	}
+
+	/**
+	 * Recursively extract FAQ pairs from Elementor elements.
+	 *
+	 * Elements that reference a saved template (Global Widget, Template
+	 * widget, [elementor-template] shortcode) are replaced by that template's
+	 * elements first, so an accordion that is itself a Global Widget is found
+	 * with its real settings. Each template is expanded for FAQ discovery at
+	 * most once per tree ($expanded), so a template placed twice does not
+	 * duplicate its questions.
+	 *
+	 * @param array $elements Elementor element tree.
+	 * @param int[] $visited  Template IDs on the current reference path.
+	 * @param int   $depth    Template hops on the current path.
+	 * @param int[] $expanded Template IDs already expanded for FAQ discovery.
+	 * @return array Array of ['question' => ..., 'answer' => ...] (raw HTML answers).
+	 */
+	private static function get_accordion_faqs( $elements, array $visited, $depth, array &$expanded ) {
 		$faqs = [];
 
 		foreach ( $elements as $element ) {
+			if ( ! is_array( $element ) ) {
+				continue;
+			}
+
+			$template_id = self::get_template_reference( $element );
+			if ( $template_id ) {
+				if ( ! in_array( $template_id, $expanded, true ) ) {
+					$resolved = self::resolve_template_elements( $template_id, $visited, $depth );
+					if ( null !== $resolved ) {
+						$expanded[] = $template_id;
+						$faqs       = array_merge( $faqs, self::get_accordion_faqs( $resolved, array_merge( $visited, [ $template_id ] ), $depth + 1, $expanded ) );
+					}
+				}
+				continue;
+			}
+
 			$widget_type = ! empty( $element['widgetType'] ) ? $element['widgetType'] : '';
 			$settings    = ! empty( $element['settings'] ) ? $element['settings'] : [];
 			$faq_enabled = ! empty( $settings['rtrs_add_faq_schema'] ) && 'yes' === $settings['rtrs_add_faq_schema'];
@@ -170,7 +251,7 @@ class ElementorFaq {
 				$tabs = ! empty( $settings['tabs'] ) ? $settings['tabs'] : [];
 				foreach ( $tabs as $tab ) {
 					$question = ! empty( $tab['tab_title'] ) ? $tab['tab_title'] : '';
-					$answer   = ! empty( $tab['tab_content'] ) ? $tab['tab_content'] : '';
+					$answer   = ! empty( $tab['tab_content'] ) ? self::expand_template_shortcodes( $tab['tab_content'], $visited, $depth ) : '';
 					if ( $question && $answer ) {
 						$faqs[] = [
 							'question' => $question,
@@ -182,7 +263,7 @@ class ElementorFaq {
 				$items = ! empty( $settings['items'] ) ? $settings['items'] : [];
 				foreach ( $items as $index => $item ) {
 					$question = ! empty( $item['item_title'] ) ? $item['item_title'] : '';
-					$answer   = $this->render_nested_content( $element, $index );
+					$answer   = self::render_nested_content( $element, $index, $visited, $depth );
 					if ( $question && $answer ) {
 						$faqs[] = [
 							'question' => $question,
@@ -194,7 +275,7 @@ class ElementorFaq {
 
 			// Recurse into child elements.
 			if ( ! empty( $element['elements'] ) && is_array( $element['elements'] ) ) {
-				$faqs = array_merge( $faqs, $this->get_accordion_faqs( $element['elements'] ) );
+				$faqs = array_merge( $faqs, self::get_accordion_faqs( $element['elements'], $visited, $depth, $expanded ) );
 			}
 		}
 
@@ -206,50 +287,218 @@ class ElementorFaq {
 	 *
 	 * @param array $element The nested-accordion element data.
 	 * @param int   $index   The item index.
+	 * @param int[] $visited Template IDs on the current reference path.
+	 * @param int   $depth   Template hops on the current path.
 	 * @return string Rendered HTML content.
 	 */
-	private function render_nested_content( $element, $index ) {
+	private static function render_nested_content( $element, $index, array $visited = [], $depth = 0 ) {
 		$children = ! empty( $element['elements'] ) ? $element['elements'] : [];
 		if ( ! isset( $children[ $index ] ) ) {
 			return '';
 		}
 
-		$child   = $children[ $index ];
-		$content = '';
+		$child = $children[ $index ];
+		$parts = [];
 
 		if ( ! empty( $child['elements'] ) && is_array( $child['elements'] ) ) {
 			foreach ( $child['elements'] as $inner ) {
-				$content .= $this->render_element_content( $inner );
+				$parts[] = self::render_element_content( $inner, $visited, $depth );
 			}
 		}
 
-		return $content;
+		// Separate independent child widgets so their text never runs together.
+		return implode( ' ', array_filter( $parts, 'strlen' ) );
 	}
 
 	/**
 	 * Recursively render element content to HTML string.
 	 *
 	 * @param array $element Elementor element data.
+	 * @param int[] $visited Template IDs on the current reference path.
+	 * @param int   $depth   Template hops on the current path.
 	 * @return string Rendered content.
 	 */
-	private function render_element_content( $element ) {
-		$content     = '';
+	private static function render_element_content( $element, array $visited = [], $depth = 0 ) {
+		if ( ! is_array( $element ) ) {
+			return '';
+		}
+
+		$template_id = self::get_template_reference( $element );
+		if ( $template_id ) {
+			$resolved = self::resolve_template_elements( $template_id, $visited, $depth );
+			if ( null === $resolved ) {
+				return '';
+			}
+
+			$parts = [];
+			foreach ( $resolved as $inner ) {
+				$parts[] = self::render_element_content( $inner, array_merge( $visited, [ $template_id ] ), $depth + 1 );
+			}
+
+			return implode( ' ', array_filter( $parts, 'strlen' ) );
+		}
+
 		$widget_type = ! empty( $element['widgetType'] ) ? $element['widgetType'] : '';
 		$settings    = ! empty( $element['settings'] ) ? $element['settings'] : [];
+		$parts       = [];
 
 		if ( 'text-editor' === $widget_type && ! empty( $settings['editor'] ) ) {
-			$content .= $settings['editor'];
+			$parts[] = self::expand_template_shortcodes( $settings['editor'], $visited, $depth );
 		} elseif ( 'heading' === $widget_type && ! empty( $settings['title'] ) ) {
-			$content .= '<p>' . $settings['title'] . '</p>';
+			$parts[] = '<p>' . $settings['title'] . '</p>';
 		}
 
 		if ( ! empty( $element['elements'] ) && is_array( $element['elements'] ) ) {
 			foreach ( $element['elements'] as $child ) {
-				$content .= $this->render_element_content( $child );
+				$parts[] = self::render_element_content( $child, $visited, $depth );
 			}
 		}
 
-		return $content;
+		return implode( ' ', array_filter( $parts, 'strlen' ) );
+	}
+
+	/**
+	 * Template ID an element points to, or 0.
+	 *
+	 * Verified Elementor reference formats only:
+	 *  - Elementor Pro Global Widget: element-level `templateID`.
+	 *  - Template widget: `widgetType` "template" with settings.template_id.
+	 *  - Shortcode widget whose shortcode is [elementor-template id="N"].
+	 *
+	 * @param array $element Elementor element data.
+	 *
+	 * @return int
+	 */
+	private static function get_template_reference( array $element ) {
+		if ( ! empty( $element['templateID'] ) && is_scalar( $element['templateID'] ) ) {
+			return absint( $element['templateID'] );
+		}
+
+		$widget_type = $element['widgetType'] ?? '';
+		$settings    = isset( $element['settings'] ) && is_array( $element['settings'] ) ? $element['settings'] : [];
+
+		if ( 'template' === $widget_type && ! empty( $settings['template_id'] ) && is_scalar( $settings['template_id'] ) ) {
+			return absint( $settings['template_id'] );
+		}
+
+		if ( 'shortcode' === $widget_type && ! empty( $settings['shortcode'] ) && is_string( $settings['shortcode'] ) ) {
+			$ids = self::parse_template_shortcode_ids( $settings['shortcode'] );
+			return $ids ? $ids[0] : 0;
+		}
+
+		return 0;
+	}
+
+	/**
+	 * Template IDs referenced by [elementor-template id="N"] shortcodes.
+	 *
+	 * Parsed with WordPress's shortcode regex and attribute parser; the
+	 * shortcode is never executed.
+	 *
+	 * @param string $text Text containing shortcodes.
+	 *
+	 * @return int[]
+	 */
+	private static function parse_template_shortcode_ids( $text ) {
+		if ( false === strpos( (string) $text, '[elementor-template' ) ) {
+			return [];
+		}
+
+		$ids = [];
+		if ( preg_match_all( '/' . get_shortcode_regex( [ 'elementor-template' ] ) . '/', (string) $text, $matches, PREG_SET_ORDER ) ) {
+			foreach ( $matches as $match ) {
+				$atts = shortcode_parse_atts( $match[3] ?? '' );
+				if ( is_array( $atts ) && ! empty( $atts['id'] ) && absint( $atts['id'] ) ) {
+					$ids[] = absint( $atts['id'] );
+				}
+			}
+		}
+
+		return $ids;
+	}
+
+	/**
+	 * Replace [elementor-template id="N"] shortcodes in answer HTML with the
+	 * referenced template's content (parsed, never executed). Unresolvable
+	 * references are removed rather than left as raw shortcode text.
+	 *
+	 * @param string $html    Answer HTML.
+	 * @param int[]  $visited Template IDs on the current reference path.
+	 * @param int    $depth   Template hops on the current path.
+	 *
+	 * @return string
+	 */
+	private static function expand_template_shortcodes( $html, array $visited, $depth ) {
+		$html = (string) $html;
+		if ( false === strpos( $html, '[elementor-template' ) ) {
+			return $html;
+		}
+
+		$expanded = preg_replace_callback(
+			'/' . get_shortcode_regex( [ 'elementor-template' ] ) . '/',
+			function ( $match ) use ( $visited, $depth ) {
+				$ids = self::parse_template_shortcode_ids( $match[0] );
+				if ( ! $ids ) {
+					return ' ';
+				}
+
+				return ' ' . self::render_element_content( [ 'templateID' => $ids[0] ], $visited, $depth ) . ' ';
+			},
+			$html
+		);
+
+		// Regex failure (backtrack / JIT limit): keep the answer text and drop
+		// only the [elementor-template] shortcode markup.
+		if ( null === $expanded ) {
+			$stripped = preg_replace( '/\[\/?elementor-template\b[^\]]*\]/', ' ', $html );
+			return null === $stripped ? $html : $stripped;
+		}
+
+		return $expanded;
+	}
+
+	/**
+	 * Saved element tree of a publicly published Elementor template, or null.
+	 *
+	 * Null when the reference would loop ($visited), exceeds
+	 * MAX_TEMPLATE_DEPTH or the per-extraction MAX_TEMPLATE_RESOLUTIONS
+	 * budget, or the post is missing, not an elementor_library
+	 * post, not published, password-protected, or has no valid
+	 * _elementor_data. Decoded trees are cached per request.
+	 *
+	 * @param int   $template_id Template post ID.
+	 * @param int[] $visited     Template IDs on the current reference path.
+	 * @param int   $depth       Template hops on the current path.
+	 *
+	 * @return array|null
+	 */
+	private static function resolve_template_elements( $template_id, array $visited, $depth ) {
+		$template_id = absint( $template_id );
+		if ( ! $template_id || $depth >= self::MAX_TEMPLATE_DEPTH || in_array( $template_id, $visited, true ) || self::$resolutions_left <= 0 ) {
+			return null;
+		}
+		--self::$resolutions_left;
+
+		if ( ! array_key_exists( $template_id, self::$template_cache ) ) {
+			$elements = false;
+			$template = get_post( $template_id );
+
+			if ( $template instanceof \WP_Post
+				&& 'elementor_library' === $template->post_type
+				&& 'publish' === $template->post_status
+				&& '' === (string) $template->post_password
+			) {
+				$data    = get_post_meta( $template_id, '_elementor_data', true );
+				$decoded = is_string( $data ) ? json_decode( $data, true ) : $data;
+				if ( is_array( $decoded ) && ! empty( $decoded ) ) {
+					$elements = array_values( array_filter( $decoded, 'is_array' ) );
+				}
+			}
+
+			self::$template_cache[ $template_id ] = $elements ? $elements : false;
+		}
+
+		return false === self::$template_cache[ $template_id ] ? null : self::$template_cache[ $template_id ];
 	}
 
 	/**
@@ -489,6 +738,8 @@ class ElementorFaq {
 			return false;
 		}
 
+		self::$resolutions_left = self::MAX_TEMPLATE_RESOLUTIONS;
+
 		return self::has_faq_accordion( $elements );
 	}
 
@@ -498,8 +749,22 @@ class ElementorFaq {
 	 * @param array $elements Elementor element tree.
 	 * @return bool
 	 */
-	private static function has_faq_accordion( $elements ) {
+	private static function has_faq_accordion( $elements, array $visited = [], $depth = 0 ) {
 		foreach ( $elements as $element ) {
+			if ( ! is_array( $element ) ) {
+				continue;
+			}
+
+			// An accordion placed as a Global Widget / template counts too.
+			$template_id = self::get_template_reference( $element );
+			if ( $template_id ) {
+				$resolved = self::resolve_template_elements( $template_id, $visited, $depth );
+				if ( null !== $resolved && self::has_faq_accordion( $resolved, array_merge( $visited, [ $template_id ] ), $depth + 1 ) ) {
+					return true;
+				}
+				continue;
+			}
+
 			$widget_type = $element['widgetType'] ?? '';
 			$settings    = $element['settings'] ?? [];
 
@@ -511,7 +776,7 @@ class ElementorFaq {
 			}
 
 			if ( ! empty( $element['elements'] ) && is_array( $element['elements'] ) ) {
-				if ( self::has_faq_accordion( $element['elements'] ) ) {
+				if ( self::has_faq_accordion( $element['elements'], $visited, $depth ) ) {
 					return true;
 				}
 			}
@@ -523,11 +788,11 @@ class ElementorFaq {
 	/**
 	 * Question titles from every FAQ-schema-enabled accordion on the post.
 	 *
-	 * Mirrors get_accordion_faqs() but is static and title-only (no answer
-	 * rendering), so callers like the AEO FAQ-coverage report get the real Q&A
-	 * count and text instead of a nominal estimate. Only accordions with the
-	 * plugin's "Enable FAQ Schema" toggle on are counted — the same ones that
-	 * emit FAQPage structured data.
+	 * Uses the same extraction as the FAQPage output (extract_faqs()), so
+	 * callers like the AEO FAQ-coverage report count exactly the questions
+	 * that are emitted: accordions with the plugin's "Enable FAQ Schema"
+	 * toggle on, including ones placed via Global Widgets / templates, and
+	 * only items whose answer is non-empty.
 	 *
 	 * @param int $post_id Post ID.
 	 * @return string[] Question titles, in document order.
@@ -547,42 +812,8 @@ class ElementorFaq {
 			return [];
 		}
 
-		return self::collect_faq_questions( $elements );
-	}
-
-	/**
-	 * Recursively collect FAQ question titles from the element tree.
-	 *
-	 * @param array $elements Elementor element tree.
-	 * @return string[]
-	 */
-	private static function collect_faq_questions( $elements ) {
-		$questions = [];
-
-		foreach ( $elements as $element ) {
-			$widget_type = ! empty( $element['widgetType'] ) ? $element['widgetType'] : '';
-			$settings    = ! empty( $element['settings'] ) ? $element['settings'] : [];
-			$faq_enabled = ! empty( $settings['rtrs_add_faq_schema'] ) && 'yes' === $settings['rtrs_add_faq_schema'];
-
-			if ( $faq_enabled && 'accordion' === $widget_type && ! empty( $settings['tabs'] ) ) {
-				foreach ( $settings['tabs'] as $tab ) {
-					if ( ! empty( $tab['tab_title'] ) ) {
-						$questions[] = $tab['tab_title'];
-					}
-				}
-			} elseif ( $faq_enabled && 'nested-accordion' === $widget_type && ! empty( $settings['items'] ) ) {
-				foreach ( $settings['items'] as $item ) {
-					if ( ! empty( $item['item_title'] ) ) {
-						$questions[] = $item['item_title'];
-					}
-				}
-			}
-
-			if ( ! empty( $element['elements'] ) && is_array( $element['elements'] ) ) {
-				$questions = array_merge( $questions, self::collect_faq_questions( $element['elements'] ) );
-			}
-		}
-
-		return $questions;
+		// Same extraction as the FAQPage output: only items with a non-empty
+		// answer count, and template-backed accordions are included.
+		return array_column( self::extract_faqs( $elements ), 'question' );
 	}
 }

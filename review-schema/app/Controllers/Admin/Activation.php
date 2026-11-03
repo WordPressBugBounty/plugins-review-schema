@@ -32,6 +32,14 @@ class Activation {
 			update_option( 'rtrs_plugin_activation_time', $get_activation_time );
 		}
 
+		// Only someone who can open the plugin page (its menu capability) is
+		// sent there, and never from AJAX / cron / CLI. Everyone else keeps
+		// WordPress's normal destination, and the pending redirect stays for
+		// the next administrator.
+		if ( ! current_user_can( 'manage_options' ) || wp_doing_ajax() || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
+			return;
+		}
+
 		if ( ! $prevActivated && ! get_option( 'rtrs_activation_setup_wizard_done' ) ) {
 			update_option( 'rtrs_activation_setup_wizard_done', true );
 			wp_safe_redirect(

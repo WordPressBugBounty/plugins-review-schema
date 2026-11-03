@@ -500,6 +500,7 @@ class AIClient {
 		}
 
 		$response = wp_remote_post(
+			// phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- Bring-your-own-key: the site admin enters the provider key; the WordPress AI Client is not available on the plugin's WP 6.0 minimum.
 			'https://api.openai.com/v1/chat/completions',
 			[
 				'timeout' => $this->timeout,
@@ -526,6 +527,7 @@ class AIClient {
 	 */
 	private function call_anthropic( $system_prompt, $user_prompt ) {
 		$response = wp_remote_post(
+			// phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- Bring-your-own-key: the site admin enters the provider key; the WordPress AI Client is not available on the plugin's WP 6.0 minimum.
 			'https://api.anthropic.com/v1/messages',
 			[
 				'timeout' => $this->timeout,
@@ -709,6 +711,7 @@ class AIClient {
 		// The key goes in a header, never the URL: request URLs surface in
 		// Query Monitor, server access logs and error messages.
 		$url = sprintf(
+			// phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- Bring-your-own-key: the site admin enters the provider key; the WordPress AI Client is not available on the plugin's WP 6.0 minimum.
 			'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent',
 			rawurlencode( $this->model )
 		);
