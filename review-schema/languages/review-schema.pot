@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv3.
 msgid ""
 msgstr ""
-"Project-Id-Version: SchemaEngine AI – AI Schema Markup, Reviews & Rich Snippets for SEO 3.1.5\n"
+"Project-Id-Version: SchemaEngine AI – AI Schema Markup, Reviews & Rich Snippets for SEO 3.1.6\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/review-schema\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-02T12:40:43+00:00\n"
+"POT-Creation-Date: 2026-11-11T06:04:14+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: review-schema\n"
@@ -153,7 +153,8 @@ msgstr ""
 #: app/AI/AIInit.php:1936
 #: app/Controllers/Admin/AdminSettings.php:153
 #: app/Controllers/Admin/AdminSettings.php:154
-#: app/Helpers/Functions.php:2240
+#: app/Controllers/Marketing/BlackFriday.php:160
+#: app/Helpers/Functions.php:2464
 msgid "SchemaEngine AI"
 msgstr ""
 
@@ -746,7 +747,7 @@ msgid "Post not found."
 msgstr ""
 
 #: app/AI/ContentExtractor.php:741
-#: app/Modules/Schema/Models/Schema.php:515
+#: app/Modules/Schema/Models/Schema.php:536
 msgid "Home"
 msgstr ""
 
@@ -1385,6 +1386,42 @@ msgstr ""
 msgid "Installed plugin file could not be located."
 msgstr ""
 
+#: app/Controllers/Marketing/BlackFriday.php:159
+#: app/Controllers/Marketing/Review.php:103
+msgid "Dismiss this notice"
+msgstr ""
+
+#: app/Controllers/Marketing/BlackFriday.php:162
+msgid "SchemaEngine AI Pro Lifetime Deal!!"
+msgstr ""
+
+#. translators: 1: plan name, 2: discount.
+#: app/Controllers/Marketing/BlackFriday.php:168
+#, php-format
+msgid "Don't miss out on our biggest sale of the year! Get your %1$s with %2$s."
+msgstr ""
+
+#: app/Controllers/Marketing/BlackFriday.php:169
+msgid "SchemaEngine AI Pro plan"
+msgstr ""
+
+#: app/Controllers/Marketing/BlackFriday.php:170
+msgid "UP TO 60% OFF"
+msgstr ""
+
+#: app/Controllers/Marketing/BlackFriday.php:175
+msgid "Get the Deal"
+msgstr ""
+
+#: app/Controllers/Marketing/BlackFriday.php:176
+#: app/Modules/Review/Hooks/ReviewFrontend.php:308
+msgid "Dismiss"
+msgstr ""
+
+#: app/Controllers/Marketing/BlackFriday.php:214
+msgid "You are not allowed to do this."
+msgstr ""
+
 #: app/Controllers/Marketing/Review.php:93
 msgid "Enjoying SchemaEngine AI?"
 msgstr ""
@@ -1409,225 +1446,221 @@ msgstr ""
 msgid "😐 No Thanks"
 msgstr ""
 
-#: app/Controllers/Marketing/Review.php:103
-msgid "Dismiss this notice"
-msgstr ""
-
 #. translators: %s: template file name
-#: app/Helpers/Functions.php:272
+#: app/Helpers/Functions.php:280
 #, php-format
 msgid "%s does not exist."
 msgstr ""
 
-#: app/Helpers/Functions.php:779
+#: app/Helpers/Functions.php:787
 msgid "--Select Schema Type--"
 msgstr ""
 
-#: app/Helpers/Functions.php:780
-#: app/Helpers/Functions.php:827
+#: app/Helpers/Functions.php:788
+#: app/Helpers/Functions.php:835
 msgid "Article"
 msgstr ""
 
-#: app/Helpers/Functions.php:781
+#: app/Helpers/Functions.php:789
 msgid "Article - News Article"
 msgstr ""
 
-#: app/Helpers/Functions.php:782
+#: app/Helpers/Functions.php:790
 msgid "Tech Article"
 msgstr ""
 
-#: app/Helpers/Functions.php:783
+#: app/Helpers/Functions.php:791
 msgid "Article - Blog posting"
 msgstr ""
 
-#: app/Helpers/Functions.php:784
-#: app/Helpers/Functions.php:852
+#: app/Helpers/Functions.php:792
+#: app/Helpers/Functions.php:860
 msgid "Book"
 msgstr ""
 
-#: app/Helpers/Functions.php:785
-#: app/Helpers/Functions.php:831
+#: app/Helpers/Functions.php:793
+#: app/Helpers/Functions.php:839
 msgid "Event"
 msgstr ""
 
-#: app/Helpers/Functions.php:786
-#: app/Helpers/Functions.php:842
+#: app/Helpers/Functions.php:794
+#: app/Helpers/Functions.php:850
 #: views/settings/review-settings.php:113
 msgid "Video"
 msgstr ""
 
-#: app/Helpers/Functions.php:787
-#: app/Helpers/Functions.php:839
+#: app/Helpers/Functions.php:795
+#: app/Helpers/Functions.php:847
 #: views/settings/schema-settings.php:102
 msgid "Person"
 msgstr ""
 
-#: app/Helpers/Functions.php:788
-#: app/Helpers/Functions.php:834
+#: app/Helpers/Functions.php:796
+#: app/Helpers/Functions.php:842
 #: app/Modules/Review/Admin/Meta/MetaOptions.php:530
 msgid "Service"
 msgstr ""
 
-#: app/Helpers/Functions.php:789
+#: app/Helpers/Functions.php:797
 msgid "Software Application"
 msgstr ""
 
-#: app/Helpers/Functions.php:790
+#: app/Helpers/Functions.php:798
 msgid "Job Posting"
 msgstr ""
 
-#: app/Helpers/Functions.php:792
-#: app/Helpers/Functions.php:859
+#: app/Helpers/Functions.php:800
+#: app/Helpers/Functions.php:867
 msgid "Restaurant"
 msgstr ""
 
-#: app/Helpers/Functions.php:793
-#: app/Helpers/Functions.php:851
+#: app/Helpers/Functions.php:801
+#: app/Helpers/Functions.php:859
 msgid "Product"
 msgstr ""
 
-#: app/Helpers/Functions.php:809
-#: app/Helpers/Functions.php:854
+#: app/Helpers/Functions.php:817
+#: app/Helpers/Functions.php:862
 msgid "Course"
 msgstr ""
 
-#: app/Helpers/Functions.php:828
+#: app/Helpers/Functions.php:836
 msgid "TechArticle"
 msgstr ""
 
-#: app/Helpers/Functions.php:829
+#: app/Helpers/Functions.php:837
 msgid "NewsArticle"
 msgstr ""
 
-#: app/Helpers/Functions.php:830
+#: app/Helpers/Functions.php:838
 msgid "BlogPosting"
 msgstr ""
 
-#: app/Helpers/Functions.php:832
+#: app/Helpers/Functions.php:840
 msgid "LocalBusiness"
 msgstr ""
 
-#: app/Helpers/Functions.php:833
+#: app/Helpers/Functions.php:841
 msgid "FAQPage"
 msgstr ""
 
-#: app/Helpers/Functions.php:835
+#: app/Helpers/Functions.php:843
 msgid "QAPage - formerly Q&A ( Deprecated ) Use FAQPage Schema"
 msgstr ""
 
-#: app/Helpers/Functions.php:836
+#: app/Helpers/Functions.php:844
 msgid "HowTo"
 msgstr ""
 
-#: app/Helpers/Functions.php:837
+#: app/Helpers/Functions.php:845
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:254
 msgid "About"
 msgstr ""
 
-#: app/Helpers/Functions.php:838
+#: app/Helpers/Functions.php:846
 msgid "Contact"
 msgstr ""
 
-#: app/Helpers/Functions.php:840
+#: app/Helpers/Functions.php:848
 msgid "Movie"
 msgstr ""
 
-#: app/Helpers/Functions.php:841
+#: app/Helpers/Functions.php:849
 msgid "Audio"
 msgstr ""
 
-#: app/Helpers/Functions.php:843
+#: app/Helpers/Functions.php:851
 msgid "Breadcrumb"
 msgstr ""
 
-#: app/Helpers/Functions.php:844
+#: app/Helpers/Functions.php:852
 msgid "Mosque"
 msgstr ""
 
-#: app/Helpers/Functions.php:845
+#: app/Helpers/Functions.php:853
 msgid "Church"
 msgstr ""
 
-#: app/Helpers/Functions.php:846
+#: app/Helpers/Functions.php:854
 msgid "HinduTemple"
 msgstr ""
 
-#: app/Helpers/Functions.php:847
+#: app/Helpers/Functions.php:855
 msgid "BuddhistTemple"
 msgstr ""
 
-#: app/Helpers/Functions.php:848
+#: app/Helpers/Functions.php:856
 msgid "TouristAttraction"
 msgstr ""
 
-#: app/Helpers/Functions.php:849
+#: app/Helpers/Functions.php:857
 msgid "ProfilePage"
 msgstr ""
 
-#: app/Helpers/Functions.php:850
+#: app/Helpers/Functions.php:858
 msgid "MedicalWebPage"
 msgstr ""
 
-#: app/Helpers/Functions.php:853
+#: app/Helpers/Functions.php:861
 msgid "RealEstateListing"
 msgstr ""
 
-#: app/Helpers/Functions.php:855
+#: app/Helpers/Functions.php:863
 msgid "JobPosting"
 msgstr ""
 
-#: app/Helpers/Functions.php:856
+#: app/Helpers/Functions.php:864
 msgid "Recipe"
 msgstr ""
 
-#: app/Helpers/Functions.php:857
+#: app/Helpers/Functions.php:865
 msgid "SoftwareApplication"
 msgstr ""
 
-#: app/Helpers/Functions.php:858
+#: app/Helpers/Functions.php:866
 msgid "Image License (ImageObject)"
 msgstr ""
 
-#: app/Helpers/Functions.php:860
+#: app/Helpers/Functions.php:868
 msgid "SpecialAnnouncement ( Deprecated )"
 msgstr ""
 
-#: app/Helpers/Functions.php:861
+#: app/Helpers/Functions.php:869
 msgid "VacationRental"
 msgstr ""
 
-#: app/Helpers/Functions.php:862
+#: app/Helpers/Functions.php:870
 msgid "Vehicle listing"
 msgstr ""
 
-#: app/Helpers/Functions.php:863
+#: app/Helpers/Functions.php:871
 msgid "TVSeries"
 msgstr ""
 
-#: app/Helpers/Functions.php:864
+#: app/Helpers/Functions.php:872
 msgid "PodcastEpisode"
 msgstr ""
 
-#: app/Helpers/Functions.php:865
+#: app/Helpers/Functions.php:873
 msgid "DiscussionForumPosting"
 msgstr ""
 
-#: app/Helpers/Functions.php:866
+#: app/Helpers/Functions.php:874
 msgid "Dataset ( Deprecated )"
 msgstr ""
 
-#: app/Helpers/Functions.php:867
+#: app/Helpers/Functions.php:875
 msgid "TaxiService"
 msgstr ""
 
-#: app/Helpers/Functions.php:895
-#: app/Helpers/Functions.php:1164
+#: app/Helpers/Functions.php:903
+#: app/Helpers/Functions.php:1185
 #: app/Modules/Review/Admin/Meta/MetaOptions.php:515
 #: views/widgets/review-schema.php:14
 msgid "Select"
 msgstr ""
 
-#: app/Helpers/Functions.php:1054
+#: app/Helpers/Functions.php:1075
 msgid "This function should not be called before rtrs_init."
 msgstr ""
 
@@ -4298,10 +4331,6 @@ msgstr ""
 msgid "Review Submission Failed"
 msgstr ""
 
-#: app/Modules/Review/Hooks/ReviewFrontend.php:308
-msgid "Dismiss"
-msgstr ""
-
 #: app/Modules/Review/Hooks/ReviewFrontend.php:944
 #: views/settings/review-settings.php:78
 msgid "I agree that my review and personal data may be displayed publicly in accordance with the Privacy Policy."
@@ -5836,19 +5865,19 @@ msgid "FAQ"
 msgstr ""
 
 #. translators: %s: search query
-#: app/Modules/Schema/Models/Schema.php:104
-#: app/Modules/Schema/Models/Schema.php:209
+#: app/Modules/Schema/Models/Schema.php:111
+#: app/Modules/Schema/Models/Schema.php:220
 #, php-format
 msgid "Search results for \"%s\""
 msgstr ""
 
 #. translators: %s: search query
-#: app/Modules/Schema/Models/Schema.php:642
+#: app/Modules/Schema/Models/Schema.php:663
 #, php-format
 msgid "Search Results for \"%s\""
 msgstr ""
 
-#: app/Modules/Schema/Models/Schema.php:1498
+#: app/Modules/Schema/Models/Schema.php:1519
 #: views/settings/schema-settings.php:653
 #: views/settings/schema-settings.php:668
 msgid "Services"

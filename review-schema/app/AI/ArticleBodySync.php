@@ -144,28 +144,8 @@ class ArticleBodySync {
 	 * @return string
 	 */
 	public static function truncate( $text, $limit = self::MAX_CHARS ) {
-		$text = (string) $text;
-		if ( mb_strlen( $text, 'UTF-8' ) <= $limit ) {
-			return $text;
-		}
-
-		$cut  = mb_substr( $text, 0, $limit, 'UTF-8' );
-		$next = mb_substr( $text, $limit, 1, 'UTF-8' );
-
-		if ( preg_match( '/^[\s\p{Z}]/u', $next ) ) {
-			return rtrim( $cut );
-		}
-
-		if ( preg_match( '/^(.*)[\s\p{Z}]/su', $cut, $m ) && mb_strlen( $m[1], 'UTF-8' ) >= (int) floor( $limit * 0.8 ) ) {
-			return rtrim( $m[1] );
-		}
-
-		while ( '' !== $cut && ( preg_match( '/^[\p{M}\x{200C}\x{200D}]/u', $next ) || preg_match( '/[\x{200C}\x{200D}]$/u', $cut ) ) ) {
-			$next = mb_substr( $cut, -1, 1, 'UTF-8' );
-			$cut  = mb_substr( $cut, 0, -1, 'UTF-8' );
-		}
-
-		return $cut;
+		// Same output as before the shared helper: word cut only within the final 20%, no punctuation trim.
+		return \Rtrs\Helpers\Functions::schema_trim_text( $text, $limit, 0.8, false );
 	}
 
 	/**

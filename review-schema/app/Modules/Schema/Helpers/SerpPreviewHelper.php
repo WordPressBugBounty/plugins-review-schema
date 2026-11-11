@@ -91,7 +91,7 @@ class SerpPreviewHelper {
 		if ( $post ) {
 			$description = $post->post_excerpt;
 			if ( empty( $description ) ) {
-				$description = wp_trim_words( wp_strip_all_tags( $post->post_content ), 30, '...' );
+				$description = wp_trim_words( \Rtrs\Helpers\Functions::html_to_text( $post->post_content, true ), 30, '...' );
 			}
 		}
 

@@ -17,6 +17,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Functions {
 	/**
+	 * Maximum strip-until-stable passes in schema_plain_text(); deeper nesting
+	 * is finished by one linear pass.
+	 *
+	 * @since 3.1.6
+	 */
+	const STRIP_PASSES = 5;
+
+	/**
 	 * AI sparkle-cluster icon markup.
 	 *
 	 * Single source of truth for the "AI" glyph used across the settings nav,
@@ -1033,12 +1041,25 @@ class Functions {
     }
 
 
-	public static function filter_content($content, $limit = 0) {
-		$content = preg_replace('#\[[^\]]+\]#', '', wp_strip_all_tags($content));
-		$content = self::characterToHTMLEntity($content);
-		if ($limit && strlen($content) > $limit) {
-			$content = mb_substr($content, 0, $limit, 'utf-8');
-			$content = preg_replace('/\W\w+\s*(\W*)$/', '$1', $content);
+	/**
+	 * Convert post content to plain text, optionally shortened on a word boundary.
+	 *
+	 * Shortcodes are removed first, then html_to_text(): entities decoded once,
+	 * block tags and <br> turned into spaces, tags stripped until stable,
+	 * whitespace and no-break spaces collapsed. Nothing is decoded afterwards.
+	 *
+	 * @since 3.1.6 Uses html_to_text() and schema_trim_text().
+	 *
+	 * @param string $content Post content or HTML.
+	 * @param int    $limit   Maximum characters; 0 for no limit.
+	 *
+	 * @return string
+	 */
+	public static function filter_content( $content, $limit = 0 ) {
+		$content = (string) preg_replace( '#\[[^\]]+\]#', '', (string) $content );
+		$content = self::html_to_text( $content, true );
+		if ( $limit ) {
+			$content = self::schema_trim_text( $content, (int) $limit );
 		}
 
 		return $content;
@@ -1410,61 +1431,264 @@ class Functions {
 	/**
 	 * Convert an HTML fragment to readable plain text.
 	 *
-	 * A space is inserted after block-level closing tags and <br> so text in
-	 * adjacent blocks does not run together; inline tags (strong, a, em) are
-	 * left alone so words are never split. Then the fragment goes through
-	 * schema_plain_text(): entities decoded once, tags stripped, whitespace
-	 * collapsed.
+	 * A space is inserted after block-level closing tags, <br> and <hr> so text
+	 * in adjacent blocks does not run together; inline tags (strong, a, em) are
+	 * left alone so words are never split. Spaces are added before
+	 * schema_plain_text() runs: entities decoded once, tags stripped until
+	 * stable, whitespace collapsed. Nothing is decoded afterwards.
 	 *
 	 * @since 3.1.4
+	 * @since 3.1.6 Also spaces after </ul>, </ol>, </table>, </figure>, </hr> and <hr>.
+	 *
+	 * @since 3.1.6 $decode parameter.
 	 *
 	 * @param string $html           HTML fragment.
 	 * @param bool   $normalize_nbsp Also turn decoded no-break spaces into spaces.
+	 * @param bool   $decode         Decode entities first; false for text that was decoded already.
 	 *
 	 * @return string
 	 */
-	public static function html_to_text( $html, $normalize_nbsp = false ) {
+	public static function html_to_text( $html, $normalize_nbsp = false, $decode = true ) {
 		// Keep words in adjacent blocks apart once tags are stripped ("</p><p>").
-		$text = (string) preg_replace( '#<(?:br|/(?:p|div|h[1-6]|li|dt|dd|blockquote|pre|figcaption|td|th|tr|section|article|header|footer|aside))\b[^>]*>#i', '$0 ', (string) $html );
+		$text = (string) preg_replace( '#<(?:br|hr|/(?:p|div|h[1-6]|li|ul|ol|dt|dd|blockquote|pre|figure|figcaption|table|td|th|tr|hr|section|article|header|footer|aside))\b[^>]*>#i', '$0 ', (string) $html );
 
-		return self::schema_plain_text( $text, $normalize_nbsp );
+		return self::schema_plain_text( $text, $normalize_nbsp, $decode );
 	}
 
 	/**
 	 * Convert HTML or entity-encoded text to plain text for schema values.
 	 *
 	 * Order matters: entities are decoded exactly once, then tags are stripped
-	 * (repeatedly, until nothing changes — each pass that changes the text
-	 * makes it shorter, so this always ends — so nested input such as
-	 * "<<b>script>" cannot rebuild a tag). A double-encoded entity (&amp;lt;)
+	 * (repeatedly, until nothing changes, at most STRIP_PASSES times — so nested
+	 * input such as "<<b>script>" cannot rebuild a tag). Deeper nesting is
+	 * finished by strip_nested_tags() in one linear pass, so hostile input
+	 * never costs quadratic time. A double-encoded entity (&amp;lt;)
 	 * stays literal text (&lt;). A lone "<" that does not start a tag ("5 <10")
 	 * is kept as text. The result is text: consumers must still escape it for
 	 * their sink (JSON-LD uses Schema::getJsonEncode()).
 	 *
 	 * @since 3.1.4
 	 *
+	 * @since 3.1.6 Strip passes capped; $decode parameter.
+	 *
 	 * @param string $text           HTML or text.
 	 * @param bool   $normalize_nbsp Also turn no-break spaces into spaces.
+	 * @param bool   $decode         Decode entities first; false for text that was decoded already.
 	 *
 	 * @return string
 	 */
-	public static function schema_plain_text( $text, $normalize_nbsp = false ) {
-		$text = html_entity_decode( (string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+	public static function schema_plain_text( $text, $normalize_nbsp = false, $decode = true ) {
+		$text = (string) $text;
+		if ( $decode ) {
+			$text = html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		}
 
 		// Same as wp_strip_all_tags() for script/style, but only real tags are removed.
 		// Repeat until stable: stripping one tag must not leave a new one behind.
+		$passes = 0;
 		do {
 			$before = $text;
-			$text   = (string) preg_replace( '@<(script|style)\b[^>]*>.*?</\1\s*>@si', '', $text );
+			$text   = self::strip_script_style( $text );
 			$text   = (string) preg_replace( '@<!--.*?(?:-->|$)@s', '', $text );
 			$text   = (string) preg_replace( '@</?[a-zA-Z!?][^>]*(?:>|$)@', '', $text );
-		} while ( $before !== $text );
+		} while ( $before !== $text && ++$passes < self::STRIP_PASSES );
+
+		// Deeper nesting: finish in one linear pass instead of one pass per level.
+		if ( $before !== $text ) {
+			$text = self::strip_nested_tags( $text );
+		}
 
 		if ( $normalize_nbsp ) {
 			$text = str_replace( "\xC2\xA0", ' ', $text );
 		}
 
 		return trim( (string) preg_replace( '/\s+/', ' ', $text ) );
+	}
+
+	/**
+	 * Remove <script> and <style> elements with their content, in linear time.
+	 *
+	 * Same result as preg_replace( '@<(script|style)\b[^>]*>.*?</\1\s*>@si', '', $text ),
+	 * but a forward scan instead of a regex: many unclosed "<script" openings
+	 * no longer cost quadratic time. An opening without a matching close is
+	 * left in place, exactly like the regex (the tag stripper removes it later).
+	 *
+	 * @since 3.1.6
+	 *
+	 * @param string $text Text.
+	 *
+	 * @return string
+	 */
+	public static function strip_script_style( $text ) {
+		$text  = (string) $text;
+		$len   = strlen( $text );
+		$out   = '';
+		$pos   = 0;
+		$cache = [];
+		while ( $pos < $len ) {
+			$next = false;
+			$name = '';
+			foreach ( [ 'script', 'style' ] as $tag ) {
+				if ( isset( $cache[ $tag ] ) && ( false === $cache[ $tag ] || $cache[ $tag ] >= $pos ) ) {
+					$found = $cache[ $tag ];
+				} else {
+					// "<tag" followed by a non-word character (the regex's \b).
+					$found = $pos;
+					while ( false !== ( $found = stripos( $text, '<' . $tag, $found ) ) ) {
+						$after = $found + strlen( $tag ) + 1;
+						if ( $after >= $len || ! preg_match( '/\w/', $text[ $after ] ) ) {
+							break;
+						}
+						$found = $after;
+					}
+					$cache[ $tag ] = $found;
+				}
+				if ( false !== $found && ( false === $next || $found < $next ) ) {
+					$next = $found;
+					$name = $tag;
+				}
+			}
+			if ( false === $next ) {
+				break;
+			}
+			$gt = strpos( $text, '>', $next );
+			if ( false === $gt ) {
+				break; // No ">" left: no later opening can complete either.
+			}
+			// First "</name" + optional whitespace + ">" after the opening tag.
+			$end   = false;
+			$close = $gt + 1;
+			while ( false !== ( $close = stripos( $text, '</' . $name, $close ) ) ) {
+				$k  = $close + strlen( $name ) + 2;
+				$k += strspn( $text, " \t\n\r\x0B\f", $k );
+				if ( $k < $len && '>' === $text[ $k ] ) {
+					$end = $k + 1;
+					break;
+				}
+				++$close;
+			}
+			if ( false === $end ) {
+				// No close for this tag anywhere later: keep the opening, stop looking for this tag.
+				$cache[ $name ] = false;
+				$out           .= substr( $text, $pos, $next + 1 - $pos );
+				$pos            = $next + 1;
+				continue;
+			}
+			$out .= substr( $text, $pos, $next - $pos );
+			$pos  = $end;
+		}
+
+		return $out . substr( $text, $pos );
+	}
+
+	/**
+	 * Remove nested tag-like markup in one linear pass.
+	 *
+	 * A run of "<" followed by a tag character (letter, !, ?, /) opens one
+	 * level per "<"; inside, every further "<" opens and every ">" closes a
+	 * level, and everything is dropped until the depth is back to zero (or to
+	 * the end, like an unclosed tag). A "<" before anything else ("5 <10")
+	 * stays text.
+	 *
+	 * @since 3.1.6
+	 *
+	 * @param string $text Decoded text.
+	 *
+	 * @return string
+	 */
+	private static function strip_nested_tags( $text ) {
+		$out   = '';
+		$len   = strlen( $text );
+		$i     = 0;
+		$depth = 0;
+		while ( $i < $len ) {
+			if ( 0 === $depth ) {
+				$lt = strpos( $text, '<', $i );
+				if ( false === $lt ) {
+					$out .= substr( $text, $i );
+					break;
+				}
+				$out  .= substr( $text, $i, $lt - $i );
+				$run   = strspn( $text, '<', $lt );
+				$after = $lt + $run < $len ? $text[ $lt + $run ] : '';
+				if ( '' !== $after && preg_match( '@[a-zA-Z!?/]@', $after ) ) {
+					$depth = $run;
+				} else {
+					$out .= str_repeat( '<', $run );
+				}
+				$i = $lt + $run;
+				continue;
+			}
+			$j = $i + strcspn( $text, '<>', $i );
+			if ( $j >= $len ) {
+				break;
+			}
+			$depth += '<' === $text[ $j ] ? 1 : -1;
+			$i      = $j + 1;
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Shorten plain text to a character limit on a word boundary, Unicode-safe.
+	 *
+	 * Text within the limit is returned unchanged. Otherwise the text is cut at
+	 * the last whitespace at or before $limit; with no usable whitespace it is
+	 * cut hard at $limit, never separating a combining mark or zero-width
+	 * joiner from the preceding character. Never exceeds $limit; no ellipsis.
+	 *
+	 * @since 3.1.6
+	 *
+	 * @param string $text           Plain text.
+	 * @param int    $limit          Maximum characters.
+	 * @param float  $min_word_ratio Only cut on a word when the kept part is at
+	 *                               least this share of $limit; else cut hard.
+	 * @param bool   $trim_punct     Remove trailing , ; : - – after the cut.
+	 *
+	 * @return string
+	 */
+	public static function schema_trim_text( $text, $limit, $min_word_ratio = 0.0, $trim_punct = true ) {
+		$text  = (string) $text;
+		$limit = max( 0, (int) $limit );
+		if ( mb_strlen( $text, 'UTF-8' ) <= $limit ) {
+			return $text;
+		}
+
+		$cut  = mb_substr( $text, 0, $limit, 'UTF-8' );
+		$next = mb_substr( $text, $limit, 1, 'UTF-8' );
+
+		if ( preg_match( '/^[\s\p{Z}]/u', $next ) ) {
+			return self::schema_trim_tail( $cut, $trim_punct );
+		}
+
+		if ( preg_match( '/^(.*)[\s\p{Z}]/su', $cut, $m ) && mb_strlen( $m[1], 'UTF-8' ) >= (int) floor( $limit * $min_word_ratio ) ) {
+			$word_cut = self::schema_trim_tail( $m[1], $trim_punct );
+			if ( '' !== $word_cut || ! $trim_punct ) {
+				return $word_cut;
+			}
+		}
+
+		while ( '' !== $cut && ( preg_match( '/^[\p{M}\x{200C}\x{200D}]/u', $next ) || preg_match( '/[\x{200C}\x{200D}]$/u', $cut ) ) ) {
+			$next = mb_substr( $cut, -1, 1, 'UTF-8' );
+			$cut  = mb_substr( $cut, 0, -1, 'UTF-8' );
+		}
+
+		return $trim_punct ? self::schema_trim_tail( $cut, true ) : $cut;
+	}
+
+	/**
+	 * Remove trailing whitespace, and optionally trailing , ; : - –, from a cut.
+	 *
+	 * @param string $text       Cut text.
+	 * @param bool   $trim_punct Also remove trailing separators.
+	 *
+	 * @return string
+	 */
+	private static function schema_trim_tail( $text, $trim_punct ) {
+		return $trim_punct
+			? (string) preg_replace( '/[\s\p{Z},;:\-\x{2013}]+$/u', '', $text )
+			: rtrim( $text );
 	}
 
 	/**

@@ -18,6 +18,18 @@ class ReviewSchema {
 			$atts
 		);
 
+		// Only the plugin's own affiliate posts: published, or private for users who may read them.
+		$sc_meta['id'] = absint( $sc_meta['id'] );
+		$affiliate     = $sc_meta['id'] ? get_post( $sc_meta['id'] ) : null;
+		if ( ! $affiliate instanceof \WP_Post || rtrs()->getPostTypeAffiliate() !== $affiliate->post_type ) {
+			return '';
+		}
+		$readable = 'publish' === $affiliate->post_status
+			|| ( 'private' === $affiliate->post_status && current_user_can( 'read_post', $affiliate->ID ) );
+		if ( ! $readable || post_password_required( $affiliate ) ) {
+			return '';
+		}
+
 		$layout = get_post_meta( $sc_meta['id'], 'layout', true );
 		if ( ! $layout ) {
 			$layout = 'one';

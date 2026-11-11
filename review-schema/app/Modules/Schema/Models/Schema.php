@@ -15,6 +15,13 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Schema {
 	/**
+	 * Maximum automatic articleBody length, in characters (same cap as ArticleBodySync).
+	 *
+	 * @since 3.1.6
+	 */
+	const AUTO_ARTICLE_BODY_MAX = 2000;
+
+	/**
 	 * @var $post_id.
 	 */
 	public $post_id = null;
@@ -145,6 +152,8 @@ class Schema {
 			}
 
 			// 3. Fallback to AI-generated content schema description (Article, Product, etc.).
+			// Saved as plain text already: stripped below, but not decoded a second time.
+			$from_ai = false;
 			if ( empty( $desc ) ) {
 				$ai_schemas = get_post_meta( $this->post_id, '_aise_schema_data', true );
 				if ( ! empty( $ai_schemas ) ) {
@@ -152,7 +161,8 @@ class Schema {
 					if ( is_array( $ai_schemas ) ) {
 						foreach ( $ai_schemas as $ai_schema ) {
 							if ( ! empty( $ai_schema['description'] ) && is_string( $ai_schema['description'] ) ) {
-								$desc = $ai_schema['description'];
+								$desc    = $ai_schema['description'];
+								$from_ai = true;
 								break;
 							}
 						}
@@ -175,7 +185,8 @@ class Schema {
 				$desc = strip_shortcodes( $this->render_description_blocks( $post_obj->post_content ) );
 			}
 
-			$desc = Functions::schema_plain_text( $desc );
+			// Block tags and <br> become spaces so sentences do not run together.
+			$desc = Functions::html_to_text( $desc, true, ! $from_ai );
 
 			// 5. Final fallback: post title + site tagline.
 			if ( '' === $desc ) {
@@ -280,13 +291,22 @@ class Schema {
 	/**
 	 * Limit a description to 55 words (~300 chars), no ellipsis when shorter.
 	 *
+	 * Trailing . , ; : - – are removed before the ellipsis, so a cut never
+	 * ends in "...." or ",...".
+	 *
 	 * @param string $desc Plain text.
 	 *
 	 * @return string
 	 */
 	private function trim_description( $desc ) {
 		if ( str_word_count( $desc ) > 55 ) {
-			$desc = wp_trim_words( $desc, 55, '...' );
+			$more = "\x00rtrs-more\x00";
+			$desc = wp_trim_words( $desc, 55, $more );
+			if ( substr( $desc, -strlen( $more ) ) === $more ) {
+				$desc = (string) preg_replace( '/[\s\p{Z}.,;:\-\x{2013}]+$/u', '', substr( $desc, 0, -strlen( $more ) ) ) . '...';
+			}
+			// A wp_trim_words filter may have moved or kept the marker: never output it.
+			$desc = str_replace( [ $more, "\x00" ], '', $desc );
 		}
 
 		return $desc;
@@ -442,7 +462,8 @@ class Schema {
 			$disable_generator = get_post_meta( $post_id, '_rtrs_disable_snippet_generator', true );
 			$custom_snippet    = get_post_meta( $post_id, '_rtrs_custom_rich_snippet', true );
 			if ( $custom_snippet && $disable_generator ) {
-				return apply_filters( 'rtrs_custom_rich_snippet', '', $post_id );
+				// Whatever a filter returns is re-encoded: only JSON-LD data is printed.
+				return $this->reencode_custom_snippet( apply_filters( 'rtrs_custom_rich_snippet', '', $post_id ) );
 			}
 		}
 
@@ -1672,6 +1693,37 @@ class Schema {
 	 */
 	public function post_type_auto_schema_supported( $post_type = null ) {
 		return SchemaFns::getPostTypeAutoSchemaConfig( $post_type );
+	}
+
+	/**
+	 * Re-encode a custom rich snippet through the safe JSON-LD encoder.
+	 *
+	 * Accepts one or more <script type="application/ld+json"> elements or
+	 * bare JSON. Each block is decoded and printed again with getJsonEncode(),
+	 * so a filter can never print raw HTML or close the script element. Blocks
+	 * that are not a JSON object or array are dropped.
+	 *
+	 * @since 3.1.6
+	 *
+	 * @param string $snippet Filter return value.
+	 *
+	 * @return string Script elements, or '' when nothing valid remains.
+	 */
+	public function reencode_custom_snippet( $snippet ) {
+		$snippet = trim( is_string( $snippet ) ? $snippet : '' );
+		if ( '' === $snippet ) {
+			return '';
+		}
+		$blocks = preg_match_all( '#<script\b[^>]*>(.*?)</script\s*>#is', $snippet, $match ) ? $match[1] : [ $snippet ];
+		$html   = '';
+		foreach ( $blocks as $json ) {
+			$data = json_decode( trim( $json ), true );
+			if ( is_array( $data ) && ! empty( $data ) ) {
+				$html .= $this->getJsonEncode( $data );
+			}
+		}
+
+		return $html;
 	}
 
 	/**
@@ -3695,7 +3747,7 @@ class Schema {
 		if ( $protected ) {
 			// Password-protected: no body text in public schema.
 		} elseif ( ! empty( $metaData['articleBody'] ) ) {
-			$blogPosting['articleBody'] = $this->clean_schema_text( Functions::filter_content( $metaData['articleBody'], 500 ) );
+			$blogPosting['articleBody'] = Functions::filter_content( $metaData['articleBody'], 500 );
 		} else {
 			$post_content = get_post_field( 'post_content', $this->post_id );
 			if ( ! empty( $post_content ) ) {
@@ -3797,7 +3849,7 @@ class Schema {
 		if ( $protected ) {
 			// Password-protected: no body text in public schema.
 		} elseif ( ! empty( $metaData['articleBody'] ) ) {
-			$newsArticle['articleBody'] = $this->clean_schema_text( Functions::filter_content( $metaData['articleBody'], 500 ) );
+			$newsArticle['articleBody'] = Functions::filter_content( $metaData['articleBody'], 500 );
 		} else {
 			$post_content = get_post_field( 'post_content', $this->post_id );
 			if ( ! empty( $post_content ) ) {
@@ -4068,8 +4120,12 @@ class Schema {
 	/**
 	 * Get clean plain-text for schema output.
 	 *
-	 * Strips HTML, decodes entities, and normalizes whitespace so JSON-LD
-	 * output never contains &amp;amp; or stray \r\n gaps.
+	 * Removes shortcodes, then Functions::html_to_text(): entities decoded
+	 * once, block tags and <br> turned into spaces, tags stripped until
+	 * stable, no-break spaces and whitespace collapsed. JSON-LD output never
+	 * contains &amp;amp;, joined sentences or stray \r\n gaps.
+	 *
+	 * @since 3.1.6 Uses the shared html_to_text() helper.
 	 *
 	 * @param string $text Raw text (excerpt or content).
 	 * @param int    $max_len Maximum character length.
@@ -4079,11 +4135,9 @@ class Schema {
 	 * Public: shared with the Pro per-page LocalBusiness builder.
 	 */
 	public function clean_schema_text( $text, $max_len = 0 ) {
-		$text = strip_shortcodes( $text );
-		$text = html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-		$text = wp_strip_all_tags( $text );
-		$text = preg_replace( '/\s+/', ' ', $text );
-		$text = trim( $text );
+		$text = strip_shortcodes( (string) $text );
+		// Decode once, space block tags and <br>, strip until stable, collapse whitespace.
+		$text = Functions::html_to_text( $text, true );
 
 		if ( $max_len > 0 ) {
 			$text = mb_substr( $text, 0, $max_len );
@@ -4154,7 +4208,7 @@ class Schema {
 			$article['description'] = $this->clean_schema_text( $post->post_excerpt );
 		} else {
 			if ( $post_content ) {
-				$article['description'] = substr( $post_content, 0, 250 );
+				$article['description'] = Functions::schema_trim_text( $post_content, 250 );
 			}
 		}
 		// Privacy-safe author: no login-revealing archive url, opaque @id.
@@ -4175,7 +4229,7 @@ class Schema {
 		$article['dateModified']  = get_the_modified_date( DATE_W3C, $post_id );
 
 		if ( ! empty( $post->post_content ) ) {
-			$article['articleBody'] = $post_content;
+			$article['articleBody'] = Functions::schema_trim_text( $post_content, self::AUTO_ARTICLE_BODY_MAX, 0.8, false );
 			$article['wordCount']   = str_word_count( $post_content );
 		}
 		$article['publisher']        = [
@@ -4230,11 +4284,11 @@ class Schema {
 
 		$raw_excerpt = ! empty( $post->post_excerpt ) ? $post->post_excerpt : $post_content;
 		if ( $raw_excerpt ) {
-			$techArticle['description'] = $this->clean_schema_text( $raw_excerpt, 250 );
+			$techArticle['description'] = Functions::schema_trim_text( $this->clean_schema_text( $raw_excerpt ), 250 );
 		}
 
 		if ( ! empty( $post->post_content ) ) {
-			$techArticle['articleBody'] = $post_content;
+			$techArticle['articleBody'] = Functions::schema_trim_text( $post_content, self::AUTO_ARTICLE_BODY_MAX, 0.8, false );
 			$techArticle['wordCount']   = str_word_count( $post_content );
 		}
 
@@ -4279,7 +4333,7 @@ class Schema {
 			$newsArticle['description'] = $this->clean_schema_text( $post->post_excerpt );
 		} else {
 			if ( $post_content ) {
-				$newsArticle['description'] = substr( $post_content, 0, 250 );
+				$newsArticle['description'] = Functions::schema_trim_text( $post_content, 250 );
 			}
 		}
 		// Privacy-safe author: no login-revealing archive url, opaque @id.
@@ -4298,7 +4352,7 @@ class Schema {
 		$newsArticle['datePublished'] = get_the_date( DATE_W3C, $post_id );
 		$newsArticle['dateModified']  = get_the_modified_date( DATE_W3C, $post_id );
 		if ( ! empty( $post->post_content ) ) {
-			$newsArticle['articleBody'] = $post_content;
+			$newsArticle['articleBody'] = Functions::schema_trim_text( $post_content, self::AUTO_ARTICLE_BODY_MAX, 0.8, false );
 			$newsArticle['wordCount']   = str_word_count( $post_content );
 		}
 		$newsArticle['publisher']        = [
@@ -4334,10 +4388,10 @@ class Schema {
 		}
 		$post_content = $this->clean_schema_text( $post->post_content );
 		$raw_excerpt = ! empty( $post->post_excerpt )
-			? Functions::schema_plain_text( $post->post_excerpt )
+			? Functions::html_to_text( $post->post_excerpt, true )
 			: ( $post_content ? $post_content : '' );
 		if ( $raw_excerpt ) {
-			$blogPosting['description'] = mb_substr( $raw_excerpt, 0, 250 );
+			$blogPosting['description'] = Functions::schema_trim_text( $raw_excerpt, 250 );
 		}
 		// Privacy-safe author: no login-revealing archive url, opaque @id.
 		if ( ! empty( $author_person = SchemaFns::get_author_person( $post->post_author ) ) ) {
@@ -4355,7 +4409,7 @@ class Schema {
 		$blogPosting['datePublished'] = get_the_date( DATE_W3C, $post_id );
 		$blogPosting['dateModified']  = get_the_modified_date( DATE_W3C, $post_id );
 		if ( ! empty( $post->post_content ) ) {
-			$blogPosting['articleBody'] = $post_content;
+			$blogPosting['articleBody'] = Functions::schema_trim_text( $post_content, self::AUTO_ARTICLE_BODY_MAX, 0.8, false );
 			$blogPosting['wordCount']   = str_word_count( $post_content );
 		}
 		$blogPosting['publisher']        = [
@@ -4503,8 +4557,8 @@ class Schema {
 				'@id'              => $this->get_id_with_hash( $schemaCat . '0' ),
 				'name'             => get_the_title( $post_id ),
 				'description'      => ! empty( $post->post_excerpt )
-					? $this->clean_schema_text( $post->post_excerpt, 250 )
-					: wp_trim_words( wp_strip_all_tags( $post->post_content ), 30 ),
+					? Functions::schema_trim_text( $this->clean_schema_text( $post->post_excerpt ), 250 )
+					: wp_trim_words( Functions::html_to_text( $post->post_content, true ), 30 ),
 				'contentUrl'       => esc_url( $video_url ),
 				'embedUrl'         => esc_url( $video_url ),
 				'uploadDate'       => get_the_date( DATE_W3C, $post_id ),
@@ -4564,9 +4618,9 @@ class Schema {
 		];
 		// Optional: description / content.
 		if ( ! empty( $post->post_excerpt ) ) {
-			$person_schema['description'] = $this->clean_schema_text( $post->post_excerpt, 250 );
+			$person_schema['description'] = Functions::schema_trim_text( $this->clean_schema_text( $post->post_excerpt ), 250 );
 		} elseif ( ! empty( $post->post_content ) ) {
-			$person_schema['description'] = $this->clean_schema_text( $post->post_content, 200 );
+			$person_schema['description'] = Functions::schema_trim_text( $this->clean_schema_text( $post->post_content ), 200 );
 		}
 		// Optional: featured image as profile image.
 		$image_id = get_post_thumbnail_id( $post->ID );
@@ -4613,9 +4667,9 @@ class Schema {
 		];
 		// Optional: description from excerpt or filtered content.
 		if ( ! empty( $post->post_excerpt ) ) {
-			$service_schema['description'] = $this->clean_schema_text( $post->post_excerpt, 250 );
+			$service_schema['description'] = Functions::schema_trim_text( $this->clean_schema_text( $post->post_excerpt ), 250 );
 		} elseif ( ! empty( $post->post_content ) ) {
-			$service_schema['description'] = $this->clean_schema_text( $post->post_content, 200 );
+			$service_schema['description'] = Functions::schema_trim_text( $this->clean_schema_text( $post->post_content ), 200 );
 		}
 		// Optional: featured image.
 		$image_id = get_post_thumbnail_id( $post->ID );

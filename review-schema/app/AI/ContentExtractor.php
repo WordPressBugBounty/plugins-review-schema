@@ -289,12 +289,12 @@ class ContentExtractor {
 	 * @return string Post excerpt.
 	 */
 	private function get_excerpt() {
-		// Decode once, then strip tags (an encoded tag never survives as markup).
+		// Decode once, space block tags and <br>, then strip tags (an encoded tag never survives as markup).
 		if ( $this->post->post_excerpt ) {
-			return Functions::schema_plain_text( $this->post->post_excerpt );
+			return Functions::html_to_text( $this->post->post_excerpt, true );
 		}
 
-		return wp_trim_words( Functions::schema_plain_text( $this->post->post_content ), 55, "\u{2026}" );
+		return wp_trim_words( Functions::html_to_text( $this->post->post_content, true ), 55, "\u{2026}" );
 	}
 
 	/**

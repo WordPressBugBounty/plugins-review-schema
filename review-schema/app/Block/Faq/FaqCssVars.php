@@ -383,11 +383,25 @@ class FaqCssVars {
 		return implode( ' ', $classes );
 	}
 
+	/**
+	 * Accept only a valid CSS colour value.
+	 *
+	 * Hex (#rgb … #rrggbbaa), rgb()/rgba()/hsl()/hsla() with numbers, units,
+	 * commas, slashes and spaces only, a named colour (letters only, e.g.
+	 * "red", "transparent", "currentColor"), or a CSS custom property
+	 * reference such as var(--wp--preset--color--primary) used by block
+	 * colour presets. Nothing that can contain ; { } < > or quotes passes.
+	 *
+	 * @since 3.1.6 Strict patterns; "rgb(1;}body{…)" is rejected.
+	 *
+	 * @param string $color Raw value.
+	 *
+	 * @return string Colour or ''.
+	 */
 	private static function sanitize_color( string $color ): string {
-		// Allow hex, rgb, rgba, hsl, hsla, and CSS variables
-		if ( preg_match( '/^(#[0-9a-fA-F]{3,8}|rgba?\([^)]+\)|hsla?\([^)]+\)|var\([^)]+\))$/', $color ) ) {
-			return $color;
-		}
-		return sanitize_hex_color( $color ) ?: '';
+		$color = trim( $color );
+		$valid = '/^(?:#[0-9a-fA-F]{3,8}|(?:rgba?|hsla?)\(\s*[0-9a-zA-Z.%,\/\s+-]{1,60}\)|[a-zA-Z]{3,30}|var\(\s*--[a-zA-Z0-9_-]{1,100}\s*\))$/';
+
+		return preg_match( $valid, $color ) ? $color : '';
 	}
 }

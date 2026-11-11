@@ -47,6 +47,7 @@ class ComposerStaticInit03759c3ebb78ce941e01f9c891f48ce7
         'Rtrs\\Controllers\\Ajax\\FinishWizard' => __DIR__ . '/../..' . '/app/Controllers/Ajax/FinishWizard.php',
         'Rtrs\\Controllers\\Ajax\\InstallRecommendedPlugin' => __DIR__ . '/../..' . '/app/Controllers/Ajax/InstallRecommendedPlugin.php',
         'Rtrs\\Controllers\\Ajax\\OurPluginsController' => __DIR__ . '/../..' . '/app/Controllers/Ajax/OurPluginsController.php',
+        'Rtrs\\Controllers\\Marketing\\BlackFriday' => __DIR__ . '/../..' . '/app/Controllers/Marketing/BlackFriday.php',
         'Rtrs\\Controllers\\Marketing\\Review' => __DIR__ . '/../..' . '/app/Controllers/Marketing/Review.php',
         'Rtrs\\Controllers\\MigrationV3' => __DIR__ . '/../..' . '/app/Controllers/MigrationV3.php',
         'Rtrs\\Helpers\\ContentIgnore' => __DIR__ . '/../..' . '/app/Helpers/ContentIgnore.php',

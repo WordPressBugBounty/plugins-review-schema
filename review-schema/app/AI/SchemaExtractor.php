@@ -548,7 +548,7 @@ class SchemaExtractor {
 		}
 
 		if ( empty( $schema['description'] ) && ! empty( $primary['excerpt'] ) ) {
-			$schema['description'] = mb_substr( $primary['excerpt'], 0, 160 );
+			$schema['description'] = \Rtrs\Helpers\Functions::schema_trim_text( $primary['excerpt'], 160 );
 		}
 
 		if ( empty( $schema['url'] ) && ! empty( $primary['permalink'] ) ) {

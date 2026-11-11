@@ -32,6 +32,7 @@ return array(
     'Rtrs\\Controllers\\Ajax\\FinishWizard' => $baseDir . '/app/Controllers/Ajax/FinishWizard.php',
     'Rtrs\\Controllers\\Ajax\\InstallRecommendedPlugin' => $baseDir . '/app/Controllers/Ajax/InstallRecommendedPlugin.php',
     'Rtrs\\Controllers\\Ajax\\OurPluginsController' => $baseDir . '/app/Controllers/Ajax/OurPluginsController.php',
+    'Rtrs\\Controllers\\Marketing\\BlackFriday' => $baseDir . '/app/Controllers/Marketing/BlackFriday.php',
     'Rtrs\\Controllers\\Marketing\\Review' => $baseDir . '/app/Controllers/Marketing/Review.php',
     'Rtrs\\Controllers\\MigrationV3' => $baseDir . '/app/Controllers/MigrationV3.php',
     'Rtrs\\Helpers\\ContentIgnore' => $baseDir . '/app/Helpers/ContentIgnore.php',

@@ -5,7 +5,7 @@ Tags: schema, rich snippets, review, structured data, seo
 Requires at least: 7.0
 Requires PHP: 7.4
 Tested up to: 7.1
-Stable tag: 3.1.5
+Stable tag: 3.1.6
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -294,6 +294,16 @@ Please report security bugs found in the source code of the undefined plugin thr
 
 
 == Changelog ==
+
+= 3.1.6 (November 11, 2026) =
+* Security: hardened breadcrumb, custom rich snippet and FAQ block colour output in structured data.
+* Changed: Requires WordPress 7.0 or later.
+* Changed: The [rtrs-affiliate] shortcode shows only published affiliate posts (or private ones the visitor can read).
+* Changed: The automatic articleBody in schema is limited to 2,000 characters and ends on a full word.
+* Changed: The review request notice has a "No thanks" option that hides it permanently.
+* Fixed: Words and sentences no longer run together in schema descriptions and article text taken from post content.
+* Fixed: Saved AI descriptions no longer show double-decoded characters.
+* Updated: Arabic, Spanish and French translations.
 
 = 3.1.4 (October 29, 2026) =
 * Security: fixed an issue in structured data output and hardened review submissions, uploads and admin reports. Thanks to Wordfence.

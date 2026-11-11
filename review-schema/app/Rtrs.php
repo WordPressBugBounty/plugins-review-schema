@@ -11,6 +11,7 @@ use Rtrs\Controllers\Admin\Activation;
 use Rtrs\Controllers\Admin\AdminController;
 use Rtrs\Controllers\Admin\DeactivationFeedback;
 use Rtrs\Controllers\Ajax\AjaxController;
+use Rtrs\Controllers\Marketing\BlackFriday;
 use Rtrs\Controllers\Marketing\Review;
 use Rtrs\Controllers\MigrationV3;
 use Rtrs\Helpers\Functions;
@@ -67,6 +68,7 @@ final class Rtrs {
 
 		if ( is_admin() ) {
 			Review::init();
+			BlackFriday::init();
 			// Registered before any feature/dependency gate so the deactivation
 			// feedback modal stays available even when a gated feature is off.
 			DeactivationFeedback::init();

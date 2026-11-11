@@ -4,7 +4,7 @@
  * Plugin Name: SchemaEngine AI – AI Schema Markup, Reviews & Rich Snippets for SEO
  * Plugin URI: https://wordpress.org/plugins/review-schema/
  * Description: AI-Powered schema markup plugin for WordPress. Generate JSON-LD schema and FAQs, validate Rich Results, and audit your structured data.
- * Version: 3.1.5
+ * Version: 3.1.6
  * Requires at least: 7.0
  * Requires PHP: 7.4
  * Author: RadiusTheme
@@ -26,7 +26,7 @@ if ( ! defined( 'RTRS_PLUGIN_FILE' ) ) {
 
 // Define VERSION.
 if ( ! defined( 'RTRS_VERSION' ) ) {
-	define( 'RTRS_VERSION', '3.1.5' );
+	define( 'RTRS_VERSION', '3.1.6' );
 }
 
 if ( ! defined( 'RTRS_PATH' ) ) {
