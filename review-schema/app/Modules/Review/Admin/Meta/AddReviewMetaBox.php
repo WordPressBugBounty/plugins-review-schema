@@ -276,7 +276,7 @@ class AddReviewMetaBox {
                     <div class="rt-box-icon"><i class="dashicons dashicons-admin-generic"></i></div>
                     <div class="rt-box-content">
                         <h3 class="rt-box-title">' . esc_html__( 'Finish AI setup', 'review-schema' ) . '</h3>
-                        <p>' . esc_html__( 'Enable AI and add your API key in AI Settings to use this feature.', 'review-schema' ) . '</p>
+                        <p>' . esc_html__( 'Turn on “Use AI provider (your API key)” and add your API key in AI Settings to use this feature.', 'review-schema' ) . '</p>
                         <a href="' . esc_url( $ai_settings_url ) . '" class="rt-admin-btn">' . esc_html__( 'Open AI Settings', 'review-schema' ) . '</a>
                         <a href="#" class="rt-alert-close rtrs-ai-config-alert-close"><span class="dashicons dashicons-no-alt"></span></a>
                     </div>
@@ -318,7 +318,7 @@ class AddReviewMetaBox {
 		$post = [
 			'post' => $post,
 		];
-		wp_nonce_field( rtrs()->getNonceId(), rtrs()->getNonceId() );
+		\Rtrs\Controllers\Admin\Meta\AddMetaBox::nonce_field();
 
 		// Auto select tab.
 		$tab = get_post_meta( get_the_ID(), '_rtrs_sc_tab', true );
@@ -367,7 +367,7 @@ class AddReviewMetaBox {
 		$post = [
 			'post' => $post,
 		];
-		wp_nonce_field( rtrs()->getNonceId(), rtrs()->getNonceId() );
+		\Rtrs\Controllers\Admin\Meta\AddMetaBox::nonce_field();
 
 		// auto select tab
 		$tab = get_post_meta( get_the_ID(), '_rtrs_sc_tab', true );

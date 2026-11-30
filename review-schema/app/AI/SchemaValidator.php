@@ -45,11 +45,13 @@ class SchemaValidator {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param array $schemas @graph items array or {"@context":..., "@graph":[...]} wrapper.
+	 * @param array $schemas   @graph items array or {"@context":..., "@graph":[...]} wrapper.
+	 * @param bool  $site_only The site nodes alone (get-site-schema, update-site-schema):
+	 *                         the page-level checks (WebPage, BreadcrumbList) are skipped.
 	 *
 	 * @return array Validation result: valid, errors, warnings, score.
 	 */
-	public function validate( $schemas ) {
+	public function validate( $schemas, $site_only = false ) {
 		$this->errors    = [];
 		$this->warnings  = [];
 		$this->graph_ids = [];
@@ -81,7 +83,7 @@ class SchemaValidator {
 		}
 
 		/** Pass 3 — graph-level structural checks. */
-		$this->validate_graph_structure( $schemas );
+		$this->validate_graph_structure( $schemas, $site_only );
 
 		return $this->build_result();
 	}
@@ -98,11 +100,12 @@ class SchemaValidator {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param array $schemas @graph items array.
+	 * @param array $schemas   @graph items array.
+	 * @param bool  $site_only Skip the page-level checks (WebPage, BreadcrumbList).
 	 *
 	 * @return void
 	 */
-	private function validate_graph_structure( $schemas ) {
+	private function validate_graph_structure( $schemas, $site_only = false ) {
 		$types = array_column( $schemas, '@type' );
 
 		/** Recommended top-level types (WebPage or any subtype like ItemPage, CollectionPage, etc.). */
@@ -114,11 +117,11 @@ class SchemaValidator {
 				break;
 			}
 		}
-		if ( ! $has_webpage ) {
+		if ( ! $has_webpage && ! $site_only ) {
 			$this->warnings[] = __( 'Graph: WebPage (or a subtype like ItemPage) is recommended in every @graph output.', 'review-schema' );
 		}
 
-		if ( ! in_array( 'BreadcrumbList', $types, true ) ) {
+		if ( ! $site_only && ! in_array( 'BreadcrumbList', $types, true ) ) {
 			$this->warnings[] = __( 'Graph: BreadcrumbList is recommended in every @graph output.', 'review-schema' );
 		}
 

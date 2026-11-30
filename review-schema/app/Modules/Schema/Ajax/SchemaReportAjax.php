@@ -13,11 +13,11 @@
 namespace Rtrs\Modules\Schema\Ajax;
 
 use Rtrs\AI\AIInit;
-use Rtrs\AI\RestApi;
 use Rtrs\AI\SchemaRenderer;
-use Rtrs\AI\SchemaValidator;
 use Rtrs\Controllers\Admin\Meta\AddMetaBox;
 use Rtrs\Helpers\Functions;
+use Rtrs\Modules\Schema\Helpers\ReportSnapshot;
+use Rtrs\Modules\Schema\Helpers\SchemaEvaluation;
 use Rtrs\Modules\Schema\Models\Schema;
 use Rtrs\Modules\Seo\Analyzers\SeoAnalyzer;
 use Rtrs\Traits\SingletonTrait;
@@ -40,8 +40,13 @@ class SchemaReportAjax {
 	 * Register AJAX actions.
 	 */
 	private function __construct() {
+		// The report also carries the SEO/AEO/GEO analysis, so it is available
+		// while either module is ON (booted from ModulesInit). Saving schema
+		// fields belongs to the Schema module only.
 		add_action( 'wp_ajax_rtrs_get_schema_report', [ $this, 'get_schema_report' ] );
-		add_action( 'wp_ajax_rtrs_save_and_validate_schema', [ $this, 'save_and_validate' ] );
+		if ( Functions::schema_enabled() ) {
+			add_action( 'wp_ajax_rtrs_save_and_validate_schema', [ $this, 'save_and_validate' ] );
+		}
 	}
 
 	/**
@@ -49,6 +54,7 @@ class SchemaReportAjax {
 	 *
 	 * Accepts the serialized metabox form data, saves it to post meta,
 	 * then generates and validates the schema — providing real-time report.
+	 * With `skip_report` set (block editor, scores in the sidebar) it only saves.
 	 *
 	 * @return void Sends JSON response and dies.
 	 */
@@ -71,9 +77,16 @@ class SchemaReportAjax {
 			wp_send_json_error( [ 'message' => esc_html__( 'Post not found.', 'review-schema' ) ] );
 		}
 
-		// Save the schema meta fields using AddMetaBox's save logic.
-		$metabox = new AddMetaBox();
-		$metabox->save_meta_data( $post_id, $post_obj );
+		// Save the schema meta fields using AddMetaBox's save logic (nonce and
+		// edit_post verified above).
+		// Only the Schema tab is posted: other tabs' fields stay unchanged.
+		( new AddMetaBox() )->save_fields( $post_id, $post_obj, 'schema' );
+
+		// Block editor: the scores live in the sidebar, so the metabox only saves.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
+		if ( ! empty( $_POST['skip_report'] ) ) {
+			wp_send_json_success( [ 'saved' => true ] );
+		}
 
 		// Now generate and validate.
 		$this->get_schema_report();
@@ -102,7 +115,12 @@ class SchemaReportAjax {
 			wp_send_json_error( [ 'message' => esc_html__( 'Permission denied.', 'review-schema' ) ] );
 		}
 
-		$report = self::build_report( $post_id );
+		// D20: the report panel's own request (after the editor loaded) may check the theme's H1 inline (3 s, cached).
+		$report = \Rtrs\Modules\Seo\Analysis\ThemeH1Detector::with_probe(
+			static function () use ( $post_id ) {
+				return self::build_report( $post_id );
+			}
+		);
 
 		if ( is_wp_error( $report ) ) {
 			wp_send_json_error( [ 'message' => $report->get_error_message() ] );
@@ -118,12 +136,22 @@ class SchemaReportAjax {
 	 * surfaces return an identical payload. Callers are responsible for the
 	 * capability check; this method assumes the current user may edit the post.
 	 *
-	 * @param int $post_id The post ID to analyze.
+	 * @param int   $post_id The post ID to analyze.
+	 * @param array $args    {
+	 *     Optional. Report options.
+	 *
+	 *     @type bool $restore_ai_verify Re-apply saved "Verify with AI" results onto the
+	 *                                   SEO/AEO/GEO channels. Default true.
+	 *     @type bool $scores            Score the SEO/AEO/GEO channels. Default: whether
+	 *                                   the editors show them (SEO/AEO/GEO Analysis);
+	 *                                   MCP always scores them.
+	 * }
 	 *
 	 * @return array|\WP_Error Report payload on success, WP_Error on failure.
 	 */
-	public static function build_report( $post_id ) {
-		$post_id = absint( $post_id );
+	public static function build_report( $post_id, $args = [] ) {
+		$post_id           = absint( $post_id );
+		$restore_ai_verify = ! isset( $args['restore_ai_verify'] ) || (bool) $args['restore_ai_verify'];
 
 		if ( ! $post_id ) {
 			return new \WP_Error( 'rtrs_invalid_post', esc_html__( 'Invalid post ID.', 'review-schema' ) );
@@ -149,62 +177,107 @@ class SchemaReportAjax {
 		$evaluation     = null;
 		$detected_types = [];
 
-		// Analyse whatever ACTUALLY renders on the frontend. When the post has
-		// AI-generated schema, the AI renderer emits its graph (content AI schema
-		// + global nodes) and the traditional output is suppressed — so the report
-		// must score that same AI graph, or it would ignore the AI schema. Manual
-		// (non-AI) posts fall back to the traditional Schema model graph.
-		$graph_nodes = self::ai_schema_graph( $post_id );
-		$is_ai_graph = ( null !== $graph_nodes );
-
-		if ( ! $is_ai_graph ) {
-			$schema       = new Schema( $post_id );
-			$rich_snippet = $schema->remove_script_wrappers( $schema->header_schema_data() );
-
-			if ( ! empty( $rich_snippet ) ) {
-				$decoded = json_decode( $rich_snippet, true );
-				if ( JSON_ERROR_NONE === json_last_error() && is_array( $decoded ) ) {
-					$graph_nodes = isset( $decoded['@graph'] ) ? $decoded['@graph'] : $decoded;
-				}
-			}
-		}
+		// Analyse what the page ACTUALLY prints: the shared evaluation renders
+		// the post through the front-end output path (AI, manual or automatic
+		// schema, with every render-time gate) and judges that full printed
+		// graph. Every surface (block sidebar, classic panel, Elementor drawer,
+		// MCP) uses it, so one post gets one score and one set of suggestions.
+		// Module switches: a disabled module's section is reported unavailable
+		// (ModuleSwitch::unavailable_section()) and its code does not run.
+		$schema_on   = \Rtrs\Helpers\Functions::schema_enabled();
+		$analysis_on = isset( $args['scores'] ) ? (bool) $args['scores'] : \Rtrs\Helpers\ModuleSwitch::analysis_enabled();
 
 		wp_reset_postdata();
 
-		if ( ! empty( $graph_nodes ) && is_array( $graph_nodes ) ) {
-			// Extract detected schema types.
-			foreach ( $graph_nodes as $item ) {
-				if ( ! empty( $item['@type'] ) ) {
-					$type = is_array( $item['@type'] ) ? implode( '/', $item['@type'] ) : $item['@type'];
-					if ( ! in_array( $type, $detected_types, true ) ) {
-						$detected_types[] = $type;
-					}
-				}
-			}
-
-			// Run validation.
-			$validator  = new SchemaValidator();
-			$validation = $validator->validate( $graph_nodes );
-
-			// Run pro evaluation if available (use dummy placeholder for free version).
-			// The AI graph uses the AI filter (matches the editor's own validation);
-			// the manual graph uses the manual filter. Both resolve to the same
-			// Pro SchemaEvaluator, so scores stay consistent across surfaces.
-			if ( $is_ai_graph ) {
-				$evaluation = apply_filters( 'rtrs_ai_schema_evaluation', RestApi::get_dummy_evaluation(), $graph_nodes );
-			} else {
-				$evaluation = apply_filters( 'rtrs_manual_schema_evaluation', RestApi::get_dummy_evaluation(), $graph_nodes );
-			}
+		if ( $schema_on ) {
+			$printed        = SchemaEvaluation::for_post( $post_id );
+			$validation     = $printed['validation'];
+			$evaluation     = $printed['evaluation'];
+			$detected_types = $printed['detected_types'];
 		}
 
-		return [
-			'validation'     => $validation,
-			'evaluation'     => $evaluation,
-			'detected_types' => $detected_types,
-			'seo'            => apply_filters( 'rtrs_ai_verify_restore', SeoAnalyzer::analyze( $post_id ), 'seo', $post_id ),
-			'aeo'            => apply_filters( 'rtrs_ai_verify_restore', \Rtrs\Modules\Aeo\Analyzers\AeoAnalyzer::analyze( $post_id ), 'aeo', $post_id ),
-			'geo'            => apply_filters( 'rtrs_ai_verify_restore', \Rtrs\Modules\Geo\Analyzers\GeoAnalyzer::analyze( $post_id ), 'geo', $post_id ),
+		if ( ! $analysis_on ) {
+			$unavailable = \Rtrs\Helpers\ModuleSwitch::unavailable_section( 'seo_analysis' );
+
+			return self::with_snapshot(
+				$post_id,
+				[
+					'validation'     => $validation,
+					'evaluation'     => $evaluation,
+					'detected_types' => $detected_types,
+					'schema'         => $schema_on ? [ 'status' => 'available' ] : \Rtrs\Helpers\ModuleSwitch::unavailable_section( 'schema' ),
+					'output'         => \Rtrs\AI\AiSchemaOutput::editor_data( $post_id ),
+					'seo'            => $unavailable,
+					'aeo'            => $unavailable,
+					'geo'            => $unavailable,
+				]
+			);
+		}
+
+		$channels = [
+			'seo' => SeoAnalyzer::analyze( $post_id ),
+			'aeo' => \Rtrs\Modules\Aeo\Analyzers\AeoAnalyzer::analyze( $post_id ),
+			'geo' => \Rtrs\Modules\Geo\Analyzers\GeoAnalyzer::analyze( $post_id ),
 		];
+
+		foreach ( $channels as $key => $channel ) {
+			// D30: one headline rule — Pro re-applies a fresh saved review; every
+			// channel carries deterministic_score and ai_review.
+			$channels[ $key ] = \Rtrs\AI\AiVerifyStore::restore_channel( $key, $post_id, $channel, [ 'restore' => $restore_ai_verify ] );
+		}
+
+		return self::with_snapshot(
+			$post_id,
+			[
+				'validation'     => $validation,
+				'evaluation'     => $evaluation,
+				'detected_types' => $detected_types,
+				'schema'         => $schema_on ? [ 'status' => 'available' ] : \Rtrs\Helpers\ModuleSwitch::unavailable_section( 'schema' ),
+				'output'         => \Rtrs\AI\AiSchemaOutput::editor_data( $post_id ),
+				'seo'            => $channels['seo'],
+				'aeo'            => $channels['aeo'],
+				'geo'            => $channels['geo'],
+			]
+		);
+	}
+
+	/**
+	 * Store the report's score snapshot for the site-wide report
+	 * (ReportSnapshot: published, eligible posts only; post meta only), then
+	 * return the report unchanged.
+	 *
+	 * @param int   $post_id Post ID.
+	 * @param array $report  Report payload.
+	 * @return array
+	 */
+	private static function with_snapshot( $post_id, array $report ) {
+		ReportSnapshot::store( $post_id, $report );
+
+		return $report;
+	}
+
+	/**
+	 * The traditional (manual / automatic) schema @graph the page prints when the
+	 * saved AI schema is not the live output.
+	 *
+	 * @param int $post_id The post ID.
+	 *
+	 * @return array|null Flat array of @graph nodes, or null when nothing prints.
+	 */
+	public static function traditional_graph( $post_id ) {
+		$schema       = new Schema( $post_id );
+		$rich_snippet = $schema->remove_script_wrappers( $schema->header_schema_data() );
+
+		if ( empty( $rich_snippet ) ) {
+			return null;
+		}
+
+		$decoded = json_decode( $rich_snippet, true );
+		if ( JSON_ERROR_NONE !== json_last_error() || ! is_array( $decoded ) ) {
+			return null;
+		}
+
+		return isset( $decoded['@graph'] ) ? $decoded['@graph'] : $decoded;
 	}
 
 	/**
@@ -214,16 +287,16 @@ class SchemaReportAjax {
 	 * AI-generated schema.
 	 *
 	 * Mirrors the frontend contract in SchemaRenderer / SchemaFrontend: the AI
-	 * graph only renders (and the traditional output is suppressed) when AI is
-	 * enabled AND the post has saved AI content schema. Returns null otherwise so
-	 * the caller falls back to the traditional Schema model graph.
+	 * graph renders (and the traditional output is suppressed) only while the
+	 * saved AI schema is the live output (AiSchemaOutput::is_live()). Returns
+	 * null otherwise so the caller falls back to the traditional Schema model graph.
 	 *
 	 * @param int $post_id The post ID.
 	 *
 	 * @return array|null Flat array of @graph nodes, or null when no AI schema.
 	 */
 	private static function ai_schema_graph( $post_id ) {
-		if ( 'yes' !== AIInit::getSetting( 'ai_enabled', 'no' ) ) {
+		if ( ! \Rtrs\AI\AiSchemaOutput::is_live( $post_id ) ) {
 			return null;
 		}
 

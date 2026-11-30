@@ -25,5 +25,7 @@ class AjaxController {
 		new OurPluginsController();
 		new FinishWizard();
 		new InstallRecommendedPlugin();
+		new McpAdapterInstaller();
+		new McpSetupPrompt();
 	}
 }

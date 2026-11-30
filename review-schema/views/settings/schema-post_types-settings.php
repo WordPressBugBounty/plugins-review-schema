@@ -62,7 +62,7 @@ if ( ! empty( $rtrs_post_types ) ) {
 						. '<li>Download Manager</li>'
 						. '<li>Classified Listing (RTCL)</li>'
 						. '</ul>'
-						. esc_html__( 'Note: Auto schema is applied for supported plugins, but you can override schema settings for any post individually.', 'review-schema' )
+						. esc_html__( 'Note: product schema is output automatically only when Auto-Generate below is enabled for this post type. You can still override the schema of any single product.', 'review-schema' )
 						. '</div>',
 					'depends'      => [
 						'on' => [
@@ -172,14 +172,21 @@ if ( ! empty( $rtrs_post_types ) ) {
 }
 
 $rtrs_options = [
-	'post_types_section' => [
+	'post_types_section'  => [
 		'title'       => esc_html__( 'Post Types Schema', 'review-schema' ),
 		'description' => esc_html__( 'Configure the default schema type for each post type. When Apply Schema Automatically is enabled, schema markup is created from post content and your Site Info settings.', 'review-schema' ),
 		'type'        => 'title',
 	],
-	'post_type_tabs'     => [
+	'post_type_tabs'      => [
 		'type' => 'post_type_tabs',
 		'tabs' => $rtrs_posts_tabs,
+	],
+	'author_archive_urls' => [
+		'title'       => esc_html__( 'Use author archive URLs in schema', 'review-schema' ),
+		'label'       => esc_html__( 'Enable', 'review-schema' ),
+		'type'        => 'checkbox',
+		'default'     => 'yes',
+		'description' => esc_html__( 'Author schema (post authors and registered review authors) links to the author archive page (/author/…), with the author\'s profile website in sameAs; when the archive can\'t be used, to the profile website. On by default. The archive is not used when your SEO plugin turns author archives off, when the author opted out of search results in their profile, or when the author has no published posts. The archive address can contain the author\'s username (it is the same address the archive page already uses). Turn this off to never link to author archives. Anonymous reviews and deleted accounts never get a URL.', 'review-schema' ),
 	],
 ];
 

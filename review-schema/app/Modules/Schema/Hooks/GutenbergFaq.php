@@ -12,6 +12,7 @@
 namespace Rtrs\Modules\Schema\Hooks;
 
 use Rtrs\Helpers\Functions;
+use Rtrs\Modules\Schema\Helpers\FaqSources;
 use Rtrs\Modules\Schema\Helpers\SchemaFns;
 use Rtrs\Traits\SingletonTrait;
 
@@ -33,6 +34,7 @@ class GutenbergFaq {
 	/**
 	 * Initialize hooks.
 	 */
+	// phpcs:ignore PHPCompatibility.FunctionNameRestrictions.ReservedFunctionNames.MethodDoubleUnderscore -- SingletonTrait hook name (called by its constructor), not a PHP magic method; renaming it would break every singleton.
 	private function __instance() {
 		// Traditional schema flow.
 		add_filter( 'rtrs_schema_graph_data', [ $this, 'add_faq_schema' ], 15, 2 );
@@ -51,6 +53,9 @@ class GutenbergFaq {
 	 * @return array Modified schema graph list.
 	 */
 	public function add_faq_schema( $schema_graph_list, $post_id ) {
+		// Reset per graph so a previous post's @id is never linked.
+		$this->faq_schema_id = null;
+
 		if ( ! $post_id ) {
 			return $schema_graph_list;
 		}
@@ -96,27 +101,14 @@ class GutenbergFaq {
 		$faq_id              = trailingslashit( $permalink ) . '#faq';
 		$this->faq_schema_id = $faq_id;
 
-		$faq_node = [
-			'@type'      => 'FAQPage',
-			'@id'        => $faq_id,
-			'url'        => $permalink,
-			'mainEntity' => $main_entity,
+		// FaqPageFilter keeps one FAQPage: the best visible source (the block first).
+		$schema_graph_list[] = [
+			'@type'              => 'FAQPage',
+			'@id'                => $faq_id,
+			'url'                => $permalink,
+			'mainEntity'         => $main_entity,
+			FaqSources::MARKER   => FaqSources::BLOCK,
 		];
-
-		// Replace any existing FAQPage node (block data takes precedence).
-		$replaced = false;
-
-		foreach ( $schema_graph_list as $idx => $schema ) {
-			if ( 'FAQPage' === ( $schema['@type'] ?? '' ) ) {
-				$schema_graph_list[ $idx ] = $faq_node;
-				$replaced                  = true;
-				break;
-			}
-		}
-
-		if ( ! $replaced ) {
-			$schema_graph_list[] = $faq_node;
-		}
 
 		return $schema_graph_list;
 	}
@@ -162,13 +154,14 @@ class GutenbergFaq {
 					// Extract question from the saved HTML (.rtrs-faq-question-text element).
 					$html = $item_block['innerHTML'] ?? '';
 					if ( preg_match( '/class="[^"]*rtrs-faq-question-text[^"]*"[^>]*>(.+?)<\/h[1-6]>/s', $html, $q_match ) ) {
-						$question = wp_strip_all_tags( $q_match[1] );
+						// Entities decoded once, like the Elementor and saved FAQ text (21, item 6).
+						$question = Functions::html_to_text( $q_match[1], true );
 					}
 
 					// Answer content comes from inner blocks.
 					foreach ( $item_block['innerBlocks'] as $inner_block ) {
 						$rendered     = render_block( $inner_block );
-						$answer_text .= wp_strip_all_tags( $rendered ) . ' ';
+						$answer_text .= Functions::html_to_text( $rendered, true ) . ' ';
 					}
 
 					$question    = trim( $question );

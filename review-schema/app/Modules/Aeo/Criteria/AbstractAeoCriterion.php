@@ -30,18 +30,22 @@ abstract class AbstractAeoCriterion implements CriterionInterface {
 	 * @param string $sev    Severity ('high'|'med').
 	 * @param string $title  Short title.
 	 * @param string $body   Detail text.
-	 * @param string $impact Impact label, e.g. '+11 pts'.
+	 * @param int|string $points Points the fix is worth (int; the analyzer caps it and formats "+N pts"), or a non-point label such as "Optional".
 	 * @param string $effort Effort label.
 	 * @return array
 	 */
-	protected function suggestion( $sev, $title, $body = '', $impact = '', $effort = 'Low' ) {
-		return [
+	protected function suggestion( $sev, $title, $body = '', $points = 0, $effort = 'Low' ) {
+		$row = [
 			'sev'    => $sev,
 			'title'  => $title,
 			'body'   => $body,
-			'impact' => $impact,
+			'impact' => is_string( $points ) && ! is_numeric( $points ) ? $points : '',
 			'effort' => $effort,
 		];
+		if ( is_numeric( $points ) ) {
+			$row['points'] = (int) $points;
+		}
+		return $row;
 	}
 
 	/**
@@ -86,7 +90,7 @@ abstract class AbstractAeoCriterion implements CriterionInterface {
 		foreach ( $checks as $check ) {
 			// 'suggestion' rows are advisory only — excluded from issue details so
 			// they never inflate the issue count or drive the score.
-			if ( 'pass' !== $check['status'] && 'suggestion' !== $check['status'] ) {
+			if ( ! in_array( $check['status'], [ 'pass', 'suggestion', 'info' ], true ) ) { // D22: 'info' rows are advisory too.
 				$details[] = $check['label'];
 			}
 		}

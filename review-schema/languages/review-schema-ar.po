@@ -4982,8 +4982,8 @@ msgid "Recaptcha site key"
 msgstr "مفتاح موقع Recaptcha"
 
 #: views/settings/review-settings.php:25
-msgid "How to get <a target='_blank' href='https://schemaengineai.com/docs/docs/ai-settings/faq/how-to-add-google-captcha-v3-api-key/'>Recaptcha site & secret key?</a>"
-msgstr "كيفية الحصول على <a target='_blank' href='https://schemaengineai.com/docs/docs/ai-settings/faq/how-to-add-google-captcha-v3-api-key/'>مفتاح موقع وسر Recaptcha؟</a>"
+msgid "How to get <a target='_blank' rel='noopener noreferrer' href='https://schemaengineai.com/docs/docs/review-settings/#sec-captcha'>Recaptcha site & secret key?</a>"
+msgstr "كيفية الحصول على <a target='_blank' rel='noopener noreferrer' href='https://schemaengineai.com/docs/docs/review-settings/#sec-captcha'>مفتاح موقع وسر Recaptcha؟</a>"
 
 #: views/settings/review-settings.php:37
 msgid "Recaptcha secret key"

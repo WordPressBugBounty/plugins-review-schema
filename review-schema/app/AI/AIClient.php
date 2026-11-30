@@ -369,6 +369,11 @@ class AIClient {
 	 * @return array|\WP_Error Parsed response array or WP_Error on failure.
 	 */
 	public function complete( $system_prompt, $user_prompt ) {
+		// Every provider call goes through here: AI off means no call of any kind.
+		if ( ! AIInit::ai_enabled() ) {
+			return AIInit::ai_disabled_error();
+		}
+
 		if ( empty( $this->api_key ) ) {
 			return new \WP_Error( 'no_api_key', __( 'AI API key is not configured. Add your provider API key in the AI settings.', 'review-schema' ) );
 		}

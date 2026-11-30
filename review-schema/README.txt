@@ -4,8 +4,8 @@ Donate link:
 Tags: schema, rich snippets, review, structured data, seo
 Requires at least: 7.0
 Requires PHP: 7.4
-Tested up to: 7.1
-Stable tag: 3.1.6
+Tested up to: 7.2
+Stable tag: 4.0.0
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -204,6 +204,7 @@ If you like SchemaEngine AI Plugin, then consider checking out our other WordPre
 3. Open **SchemaEngine AI** in the admin sidebar to run the setup wizard. Select which post types to enable, which schema types to map by default, and whether to enable AI mode.
 4. To use AI mode, paste an API key from a supported provider (OpenAI, Anthropic, or Google). Without a key, Manual and Auto modes work fully.
 5. Open any post or page and use the SchemaEngine AI panel to generate, validate, or edit structured data for that page.
+6. To use Claude or another AI app (MCP), open **SchemaEngine AI > MCP Setup**: pick your app, generate a setup prompt and paste it into the app, or copy the manual configuration.
 
 = Uploading in WordPress Dashboard =
 
@@ -231,6 +232,10 @@ If you like SchemaEngine AI Plugin, then consider checking out our other WordPre
 
 SchemaEngine AI is a WordPress schema plugin that generates JSON-LD structured data, drafts FAQ content with AI FAQ generation, validates output against Google rich results requirements, and builds graph relations across your site. It supports Manual, Auto, and AI generation modes with 35+ schema types.
 
+= How do I connect Claude or another AI app (MCP)? =
+
+Install and activate the official MCP Adapter plugin, then open **SchemaEngine AI > MCP Setup**. Pick Claude Code, Claude Desktop, Codex, Cursor or another app, generate a setup prompt and paste it into the app (or copy the manual configuration). **SchemaEngine AI > MCP Docs** explains what you can ask and every tool.
+
 = Does the plugin work without an AI API key? =
 
 Yes. Manual mode and Auto mode run entirely on your own server with no external calls. Only AI Schema and AI FAQ generation require an API key from a supported provider.
@@ -242,6 +247,16 @@ No. Google has stated that structured data is not a direct ranking factor. What 
 = How does AI FAQ generation work? =
 
 You select a page and click Generate FAQs. The plugin sends the page content to the AI provider you have configured, returns suggested questions and answers, and lets you review and edit them. When you save, the plugin writes a valid FAQPage JSON-LD block and renders the matching FAQ block on the front end.
+
+= Where is a saved FAQ shown, and when is it hidden? =
+
+A saved FAQ is shown after the content ("Show saved FAQ on the page", on by default) and on WooCommerce products in their own FAQ tab, unless the page already shows a FAQ (the FAQ block, an accordion with FAQ schema, the [rtrs_faqpage] shortcode or a FAQ section written as headings). Its FAQPage schema prints only while it is shown. Known limits:
+
+* Themes or builders that remove the WooCommerce tabs, and Elementor Pro single-product templates without the tabs widget, hide the FAQ tab. Put the FAQ shortcode in the product description or template instead: the shortcode then takes priority, and no tab is added.
+* Copies of the FAQ block or accordion saved before 4.0.0 have no marker and can come back after the block is deleted. This is accepted, with no migration, so FAQs saved on purpose are never hidden. Remove an unwanted copy in the editor's saved-FAQ panel.
+* FAQs hidden by CSS or by Elementor responsive settings are not detected.
+* The FAQ-section detector knows English titles (FAQ, FAQs, Frequently Asked Questions) by default; developers can add other languages with the rtrs_faq_section_titles filter.
+* FAQs grouped by topic (an FAQ heading, then topic sub-headings, then the question headings) are not detected, so save-faq may add a second FAQ on such pages. Convert the section to the SchemaEngine FAQ block in the editor instead.
 
 = What are graph relations and why do they matter? =
 
@@ -295,6 +310,50 @@ Please report security bugs found in the source code of the undefined plugin thr
 
 == Changelog ==
 
+= 4.0.0 (November 30, 2026) =
+* Added: MCP support for AI assistants such as Claude, through the WordPress Abilities API and the official MCP Adapter: the tools work through the MCP Adapter's default server or the SchemaEngine AI server (only SchemaEngine AI tools), with the same permissions and confirmations.
+* Added: MCP schema tools: generate schema with your AI client, then save, read, update or delete it. A preview comes first and nothing changes without your confirmation.
+* Added: MCP FAQ tools: generate an FAQ and add or replace it in the Gutenberg FAQ block or an Elementor accordion, with a preview, your confirmation and undo.
+* Added: MCP save-faq can now update an existing SchemaEngine FAQ block on a page that also has an FAQ written as headings, as long as no question repeats one of those headings.
+* Added: MCP reports: a report for one post (structured data, SEO, AEO and GEO scores with fix suggestions, and on Elementor pages, up front, what Elementor needs and whether Elementor's own MCP tools can make the change; SEO, AEO and GEO read the same headings, sentences and word count, and a FAQ question asked twice counts once), a site-wide report and post search.
+* Added: MCP review tools: list, view, approve, reply to and trash reviews, and approve replies (for users who can moderate comments).
+* Added: MCP can read the site-wide schema settings (changing them needs SchemaEngine AI Pro).
+* Added: "Render AI-generated Schema" setting (on by default). Turn it off to stop printing saved AI schema without deleting it. MCP can read it, turn it on or off when you ask (administrators; preview, confirmation, change log), and tells you when saved schema isn't displayed.
+* Added: Every MCP tool that works on one post needs the post's title and URL, so the approval card shows which post it is; a mismatch changes nothing.
+* Added: MCP Docs page for every tool, and a new MCP Setup page (with a notice to install, activate or update the MCP Adapter when it isn't ready) that connects Claude Code, Claude Desktop, Codex, Cursor or another app with a ready setup prompt (or the manual configuration, with copy-ready commands for the Authorization value and a helper that checks your application password with the site before it creates the value) and remembers each connection without its password, so you can see the setup again or regenerate it; turn AI access on or off.
+* Changed: FAQ: at most one FAQPage per page, only for an FAQ visitors can see; the FAQ text reads the same from the FAQ block, Elementor and the saved FAQ; FAQ answers no longer count in articleBody or wordCount.
+* Changed: Saved FAQs on WooCommerce products now show in their own FAQ tab, so the FAQ and its FAQPage schema match what visitors see. If the FAQ shortcode is already in the product description, no extra tab is added.
+* Changed: When a page already has an FAQ section written as headings, the saved FAQ is no longer shown automatically, and its FAQPage schema isn't printed (one FAQ per page).
+* Changed: Schema output: "@context", "@type" and "@id" come first in every node, and with "Render AI-generated Schema" off your manual or automatic schema keeps printing.
+* Changed: Authors: saved AI schema gets the post's author when the AI left it out, and an email address or login is never printed as a name (posts, reviews and author archives).
+* Changed: Automatic descriptions use your meta description, then the excerpt, then the content cut at the end of a sentence (or after the last whole word, with "…").
+* Changed: Elementor and Divi pages use the text visitors see for articleBody and wordCount; Elementor pages saved before this version are updated in the background.
+* Changed: Password-protected posts print no schema by default (developers can choose basic or full output with the rtrs_protected_post_schema_mode filter); saved schema prints again when the password is removed.
+* Changed: Lodging businesses (Hotel, Campground and others) output petsAllowed: false unless "Pets Allowed" is on.
+* Changed: SEO, AEO and GEO analysis counts words in any language and no longer joins text from different blocks; some scores change slightly and saved AI reviews are marked out of date once.
+* Changed: Hosted video uploads for reviews moved to SchemaEngine AI Pro; saved video reviews and external video links keep displaying without Pro.
+* Changed: Rating criteria have no limit.
+* Changed: Use SchemaEngine AI Pro 3.0.0 with this version; with an older Pro, an admin notice names the features that are unavailable until it is updated.
+* Fixed: wordCount counts words with umlauts, ß and other non-English letters, treats punctuation between words as a separator, and never drops to 0.
+* Fixed: Text from nested lists and from different blocks no longer runs together in descriptions, articleBody and FAQ answers.
+* Fixed: The SEO report flags an SEO plugin that prints no title or description (Rank Math not set up, SEOPress titles off) and measures protected and private posts without the "Protected:" / "Private:" prefix.
+* Fixed: Emptying the SEO plugin's description box keeps SchemaEngine AI's description on the page.
+* Fixed: The title's "number or power word" check and the all-caps tip read the post's own title, not the site name.
+* Fixed: Saved AI reviews show again with Pro: a review stays valid until the saved content or the analysis changes (a background check such as the theme H1 no longer drops it), the editor, MCP and the site-wide report show the same score, and an out-of-date review stays visible as "AI review from {date}, content changed since." until you run Review with AI again.
+* Fixed: Review with AI reviews the saved post with your SEO plugin's title and description, and asks you to save unsaved changes first; embeds, forms and SVG in the content no longer make a review look out of date.
+* Fixed: A refused settings save shows the refusal message instead of "Updated successfully".
+* Fixed: Analysing an Elementor page no longer breaks later REST requests, and heading analysis stays fast on very large or broken HTML; the editor no longer waits on the theme H1 check (it runs in the background, and a site that can't reach its own page shows the H1 check as unknown instead of slowing every load).
+* Fixed: The MCP find-post tool returns an empty result instead of an error on a site where no post type is supported.
+* Fixed: With SchemaEngine AI Pro, product pages no longer go blank when products use "Apply Schema Automatically" and a WooCommerce shipping zone covers a continent; an error while building schema now skips only that schema and never breaks the page.
+* Fixed: saving a post in the block editor no longer deletes its saved FAQ (since 3.0.5). If you use the block editor, please check that your saved FAQs are still in place.
+* Fixed: with All in One SEO 5, the focus keyword is read from the field AIOSEO uses.
+* Fixed: with All in One SEO 5, the editor sidebar shows and applies the focus keyword AIOSEO uses.
+* Improved: the author in schema now includes a link to the author's page on your site, with their Website in sameAs (or the Website when the archive can't be used: turned off, the author opted out, or no published posts). Fixes Google's 'Missing field url' notice.
+* New: MCP save-faq can move an FAQ written as headings into the SchemaEngine FAQ block in one step (block editor; preview, confirm and undo).
+* Security: Review image uploads need a publicly viewable review target with image reviews on, and every file is checked by its real content, type and size.
+* Security: The text of password-protected posts never goes into schema, MCP results or AI requests.
+* Security: Hardened escaping in the editor reports and the review form; structured data can never close its script tag.
+
 = 3.1.6 (November 11, 2026) =
 * Security: hardened breadcrumb, custom rich snippet and FAQ block colour output in structured data.
 * Changed: Requires WordPress 7.0 or later.
@@ -305,55 +364,13 @@ Please report security bugs found in the source code of the undefined plugin thr
 * Fixed: Saved AI descriptions no longer show double-decoded characters.
 * Updated: Arabic, Spanish and French translations.
 
-= 3.1.4 (October 29, 2026) =
-* Security: fixed an issue in structured data output and hardened review submissions, uploads and admin reports. Thanks to Wordfence.
-* Changed: Password-protected posts no longer show their content, prices or ratings in structured data.
-* Changed: Review uploads accept only the supported image and video types.
-* Changed: Review ratings are limited to 1–5 stars.
-* Changed: The FAQ shortcode shows FAQs only from public posts (or posts the visitor can read).
-
-= 3.1.3 (October 17, 2026) =
-* Fixed: The [rtrs-review-form] shortcode and the Elementor Review Form widget showed nothing when "Hide Review Form?" was enabled.
-* Changed: "Hide Review Summary?", "Hide Review List?" and "Hide Review Form?" now only hide the automatic review section. The [rtrs-review-summary], [rtrs-review-list] and [rtrs-review-form] shortcodes always display, while the existing review rules (one review per user, WooCommerce verified buyers) still apply.
-
-= 3.1.2 (October 13, 2026) =
-* Added: Latest AI models — GPT-6 Astra, GPT-6.1 Sol and newer GPT-6/5.x models; Claude Opus, Sonnet and Haiku 5.5 and Fable 5.1; Gemini 3.8 and 3.6 Flash.
-* Changed: AI model lists show the recommended model first and label older models; legacy, preview and deprecated models are removed. Saved selections are kept.
-* Changed: New default AI models — Gemini 3.8 Flash and Claude Haiku 5.5. The OpenAI default (GPT-4.1) is now also used when no model is saved.
-* Changed: Retiring AI models switch to the provider's replacement on their shutdown date (filter: rtrs_ai_model_shutdowns).
-* Changed: On Elementor-built pages, AI tools are used in the Elementor editor; the WordPress editor shows an "Open in Elementor" notice.
-* Improved: Gemini 3 models use Google's recommended temperature.
-* Fixed: "Failed to fetch schema report" on Elementor pages.
-* Fixed: Review notices now show above the review form.
-* Fixed: A damaged AI model setting no longer causes an error.
-
-= 3.1.1 (September 24, 2026) =
-* Added: Cross-page review display — show an existing post's reviews anywhere with [rtrs-review-list post_id="123"] and [rtrs-review-summary post_id="123"]. The average-rating stars and count shortcodes already accepted post_id.
-* Added: "Review Source Post ID" control on the Elementor Review List and Review Summary widgets. Leave it empty to use the current post.
-* Improved: Reviews stay owned by their original post — nothing is moved or copied, and the source post's own review settings and layout are used instead of the host page's.
-* Improved: Sorting, star filtering and pagination on a cross-page review list act on the selected source post.
-* Security: A post_id may only point at a publicly viewable post. Draft, pending, private, trashed and password-protected posts never expose their reviews, and the average-rating shortcodes now enforce the same rule.
-* Note: Omitting post_id keeps the existing behaviour exactly — the current post is used. The review form is unchanged and always submits to the page it is placed on.
-
-= 3.1.0 (September 16, 2026) =
-* Added: SEO Report — an in-editor 0–100 SEO score with a pass/warn checklist for Title & Meta, Heading Hierarchy and Internal Links.
-* Added: "LocalBusiness (Location)" rich snippet type — give each location page its own LocalBusiness markup (address, geo, phone, opening hours), so multi-location sites can mark up every branch separately.
-* Added: "Allow Guest Uploads" media setting — let non-logged-in visitors attach images to their review (disabled by default; respects the configured file types and size limits).
-* Removed: One-time "Review Schema is now SchemaEngine AI" rebrand admin notice.
-
-= 3.0.4 (June 22, 2026) =
-* Fixed: AI generation failing with "The response is not a valid JSON response."
-* Fixed: Errors now show the actual reason instead of a generic message.
-* Added: Truncation detection with a clear "Increase Max Tokens" message.
-* Added: "Open AI Settings" link on error messages.
-* Improved: Safer AI JSON parsing using balanced-brace matching.
-* Improved: FAQ output capped to the configured count.
-* Improved: Bounded, configurable AI request timeout.
-* Requires WordPress 7.0 or later.
 
 [See changelog for all versions.](https://raw.githubusercontent.com/radiustheme/changelog/refs/heads/main/review-schema.txt)
 
 == Upgrade Notice ==
+
+= 4.0.0 =
+Major release: MCP support for AI assistants, cleaner and more private schema output, and security fixes. Saved FAQs now show on the page and password-protected posts print no schema by default.
 
 = 3.1.4 =
 Security release. Please update.

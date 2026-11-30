@@ -11,6 +11,7 @@ use Rtrs\Controllers\Admin\Activation;
 use Rtrs\Controllers\Admin\AdminController;
 use Rtrs\Controllers\Admin\DeactivationFeedback;
 use Rtrs\Controllers\Ajax\AjaxController;
+use Rtrs\Abilities\AbilitiesInit;
 use Rtrs\Controllers\Marketing\BlackFriday;
 use Rtrs\Controllers\Marketing\Review;
 use Rtrs\Controllers\MigrationV3;
@@ -64,9 +65,16 @@ final class Rtrs {
 		$this->maybe_auto_enable_review();
 		new AdminController();
 		new AjaxController();
+		new AbilitiesInit();
+		// Decided before MigrationV3 creates the options on a fresh install.
+		\Rtrs\AI\AiOutputSwitchNotice::detect();
 		new MigrationV3();
 
 		if ( is_admin() ) {
+			\Rtrs\AI\AiOutputSwitchNotice::init();
+			\Rtrs\Controllers\Admin\FaqDisplayNotice::init();
+			// D24.1: the MCP Adapter notice can't be dismissed any more; its old user meta goes once.
+			\Rtrs\Controllers\Admin\McpAdapterNotice::cleanup_legacy();
 			Review::init();
 			BlackFriday::init();
 			// Registered before any feature/dependency gate so the deactivation
@@ -83,7 +91,16 @@ final class Rtrs {
 	 * @return void
 	 */
 	private function maybe_auto_enable_review() {
-		$general_options = get_option( 'rtrs_general_settings', [] );
+		$general_options = get_option( 'rtrs_general_settings', null );
+
+		// Option not created yet: start from the same defaults Functions::schema_enabled()
+		// and MigrationV3 use, so enabling reviews here never leaves Schema off.
+		if ( ! is_array( $general_options ) ) {
+			$general_options = [
+				'review_enabled' => '',
+				'schema_enabled' => 'yes',
+			];
+		}
 
 		if ( ! empty( $general_options['review_enabled'] ) ) {
 			return;

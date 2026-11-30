@@ -127,7 +127,7 @@ class CitableStatisticsCriterion extends AbstractGeoCriterion {
 					$count,
 					$target
 				),
-				__( '+20 pts', 'review-schema' ),
+				20,
 				'Med'
 			);
 		}

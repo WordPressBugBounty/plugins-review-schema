@@ -13,6 +13,7 @@
 
 namespace Rtrs\Modules\Seo\Rest;
 
+use Rtrs\AI\AiVerifyStore;
 use Rtrs\Modules\Seo\Analysis\AnalysisContext;
 use Rtrs\Modules\Seo\Analysis\Grade;
 use Rtrs\Modules\Seo\Analysis\SeoSuggestions;
@@ -87,6 +88,12 @@ class SeoRestController {
 						'required'          => false,
 						'sanitize_callback' => 'sanitize_textarea_field',
 					],
+					// `meta` came from SchemaEngine AI's own field: blank means cleared.
+					'meta_own' => [
+						'required'          => false,
+						'default'           => false,
+						'sanitize_callback' => 'rest_sanitize_boolean',
+					],
 					'content' => [
 						'required'          => false,
 						'sanitize_callback' => 'wp_kses_post',
@@ -113,7 +120,10 @@ class SeoRestController {
 	 * Returns the full SEO channel plus the Title & Meta dimension. When `title`
 	 * and/or `meta` are supplied, those live (unsaved) values are scored instead
 	 * of the saved ones and the whole channel is recomputed — this powers the
-	 * editor's "re-analyze on change" with no save and no reload. When `ai=true`
+	 * editor's "re-analyze on change" with no save and no reload. A blank `meta`
+	 * falls back to the saved SchemaEngine AI / AIOSEO / SEOPress description
+	 * unless `meta_own=true` (the value was read from SchemaEngine AI's own
+	 * field, so blank means the user cleared it). When `ai=true`
 	 * and a key is configured, the Title & Meta dimension is refined within a
 	 * bounded range.
 	 *
@@ -135,13 +145,33 @@ class SeoRestController {
 			}
 		}
 
+		// AI off: no provider call. "Review with AI" is refused; the implicit
+		// Title & Meta refine is skipped (the deterministic report is returned).
+		if ( $wants_ai_call && ! \Rtrs\AI\AIInit::ai_enabled() ) {
+			if ( rest_sanitize_boolean( $request['verify'] ) && ! rest_sanitize_boolean( $request['clear'] ) ) {
+				return \Rtrs\AI\AIInit::ai_disabled_error();
+			}
+			$want_ai = false;
+		}
+
+		// Review with AI always analyses the saved post (D30): its basis is the
+		// saved content, title, meta and keyword, so live overrides are ignored.
+		$want_verify = rest_sanitize_boolean( $request['verify'] );
+		$want_clear  = rest_sanitize_boolean( $request['clear'] );
+		$saved_only  = $want_verify && ! $want_clear;
+
 		// Live overrides — render any Yoast/Rank Math template tokens first so
 		// the measured length matches what actually renders.
 		$opts = [];
-		if ( $request->has_param( 'title' ) || $request->has_param( 'meta' ) ) {
+		if ( ! $saved_only && ( $request->has_param( 'title' ) || $request->has_param( 'meta' ) ) ) {
 			$title = $request->has_param( 'title' )
 				? SeoMeta::render_template( (string) $request['title'], $post_id )
 				: SeoMeta::resolve_title( $post_id )['value'];
+			// No SEO plugin: the live title is the post title, and the page prints
+			// WordPress's document title built from it (as the saved report scores).
+			if ( $request->has_param( 'title' ) && '' === SeoMeta::active_seo_plugin() ) {
+				$title = SeoMeta::document_title( $post_id, (string) $request['title'] );
+			}
 			$meta  = $request->has_param( 'meta' )
 				? SeoMeta::render_template( (string) $request['meta'], $post_id )
 				: SeoMeta::resolve_description( $post_id )['value'];
@@ -159,9 +189,13 @@ class SeoRestController {
 					$title = $resolved_title['value'];
 				}
 			}
-			if ( '' === trim( $meta ) ) {
+			// A reader that cannot see SchemaEngine AI's own description posts it
+			// blank, so a blank value falls back to it too when SchemaEngine AI owns
+			// the description (source `plugin`). A reader that did read the field
+			// sends `meta_own`: its blank is a real "cleared" and is scored as such.
+			if ( '' === trim( $meta ) && ! $request['meta_own'] ) {
 				$resolved_meta = SeoMeta::resolve_description( $post_id );
-				if ( in_array( $resolved_meta['source'], $dom_backed, true ) ) {
+				if ( in_array( $resolved_meta['source'], array_merge( $dom_backed, [ 'plugin' ] ), true ) ) {
 					$meta = $resolved_meta['value'];
 				}
 			}
@@ -170,10 +204,20 @@ class SeoRestController {
 				'title' => $title,
 				'meta'  => $meta,
 			];
+
+			// A description managed outside SchemaEngine AI is not scored from the
+			// editor's live value either (the saved report would not score it).
+			$saved_meta = SeoMeta::resolve_description( $post_id );
+			if ( 'external' === $saved_meta['source'] ) {
+				$opts['title_meta']['meta_source'] = 'external';
+				$opts['title_meta']['meta_owner']  = isset( $saved_meta['name'] ) ? (string) $saved_meta['name'] : '';
+				$opts['title_meta']['meta_reason'] = isset( $saved_meta['reason'] ) ? (string) $saved_meta['reason'] : '';
+			}
 		}
 
 		// Live (unsaved) content for the content-based checks (headings, links).
-		$content_override = $request->has_param( 'content' ) ? (string) $request['content'] : null;
+		// The saved content sent back unchanged is no override (D30: one headline).
+		$content_override = ! $saved_only && $request->has_param( 'content' ) ? AnalysisContext::live_override( $post_id, (string) $request['content'] ) : null;
 		if ( null !== $content_override ) {
 			$opts['content'] = $content_override;
 		}
@@ -181,7 +225,13 @@ class SeoRestController {
 		$channel = SeoAnalyzer::analyze( $post_id, $opts );
 
 		$title_meta = isset( $opts['title_meta'] )
-			? TitleMetaAnalyzer::analyze_strings( $opts['title_meta']['title'], $opts['title_meta']['meta'] )
+			? TitleMetaAnalyzer::analyze_strings(
+				$opts['title_meta']['title'],
+				$opts['title_meta']['meta'],
+				isset( $opts['title_meta']['meta_source'] ) ? $opts['title_meta']['meta_source'] : 'live',
+				isset( $opts['title_meta']['meta_owner'] ) ? $opts['title_meta']['meta_owner'] : '',
+				isset( $opts['title_meta']['meta_reason'] ) ? $opts['title_meta']['meta_reason'] : ''
+			)
 			: TitleMetaAnalyzer::analyze( $post_id );
 
 		// AI is a Pro feature: free defines the seam (`rtrs_seo_ai_refine`) and ships
@@ -197,22 +247,26 @@ class SeoRestController {
 		}
 
 		// Optional channel-level AI verification (Pro layers a bounded re-score).
-		$want_verify = rest_sanitize_boolean( $request['verify'] );
-		$want_clear  = rest_sanitize_boolean( $request['clear'] );
+		// Live content changes the channel's content fingerprint; live title / meta
+		// do not (the fingerprint reads the saved ones), so only content counts.
+		$live = null !== $content_override;
 		if ( $want_clear ) {
 			// Remove any saved AI review — revert to the deterministic channel.
-			do_action( 'rtrs_ai_verify_clear', 'seo', $post_id ); // Pro stores verifications.
+			$channel = AiVerifyStore::after_clear( 'seo', $post_id, $channel, $live );
 		} elseif ( $want_verify && has_filter( 'rtrs_seo_ai_verify' ) ) {
-			$verify_context = new AnalysisContext( $post_id, $content_override );
+			$verify_context = new AnalysisContext( $post_id );
 			$verified       = apply_filters( 'rtrs_seo_ai_verify', $channel, $post_id, $verify_context );
 			if ( is_wp_error( $verified ) ) {
 				return $verified; // Surface the provider error to the editor.
 			}
-			do_action( 'rtrs_ai_verified', 'seo', $post_id, $channel, $verified );
-			$channel = $verified;
+			// Stored (Pro), then read back through the one headline rule.
+			$channel = AiVerifyStore::after_review( 'seo', $post_id, $channel, $verified );
 		} elseif ( ! $want_ai ) {
-			// Re-apply a saved verification while its signature still matches.
-			$channel = apply_filters( 'rtrs_ai_verify_restore', $channel, 'seo', $post_id );
+			// The saved review: fresh (applied), stale (kept, deterministic headline) or none.
+			$channel = AiVerifyStore::restore_channel( 'seo', $post_id, $channel, [ 'live' => $live ] );
+		} else {
+			// Refine with AI scores live values: no saved review is applied.
+			$channel = AiVerifyStore::restore_channel( 'seo', $post_id, $channel, [ 'restore' => false ] );
 		}
 
 		return rest_ensure_response(
@@ -255,8 +309,8 @@ class SeoRestController {
 			$suggestion = [
 				'sev'    => isset( $issue['severity'] ) && 'critical' === $issue['severity'] ? 'high' : 'med',
 				'title'  => $message,
-				'body'   => '',
-				'impact' => 0 !== $points ? sprintf( '+%d pts', abs( $points ) ) : '',
+				'body'   => SeoSuggestions::body( 'title_meta' ),
+				'impact' => SeoSuggestions::impact( $points, isset( $analysis['score'] ) ? (int) $analysis['score'] : 0 ),
 				'effort' => isset( $issue['effort'] ) ? ucfirst( $issue['effort'] ) : 'Low',
 			];
 			if ( isset( $issue['apply'] ) ) {
@@ -271,7 +325,7 @@ class SeoRestController {
 				continue;
 			}
 			$channel['criteria'][ $i ]['value']     = $score;
-			$channel['criteria'][ $i ]['status']    = $score >= 65 ? 'ok' : 'warn';
+			$channel['criteria'][ $i ]['status']    = Grade::criterion_status( $score, isset( $analysis['checks'] ) ? $analysis['checks'] : [] );
 			$channel['criteria'][ $i ]['issues']    = count( $details );
 			$channel['criteria'][ $i ]['details']   = $details;
 			$channel['criteria'][ $i ]['checks']    = isset( $analysis['checks'] ) ? $analysis['checks'] : [];

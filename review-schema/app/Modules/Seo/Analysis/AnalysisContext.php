@@ -12,6 +12,8 @@
 
 namespace Rtrs\Modules\Seo\Analysis;
 
+use Rtrs\Helpers\ElementorContent;
+use Rtrs\Modules\Schema\Helpers\FaqSources;
 use Rtrs\Modules\Seo\Helpers\SeoMeta;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -57,6 +59,20 @@ class AnalysisContext {
 	 * @var array[]|null
 	 */
 	private $headings;
+
+	/**
+	 * Cached answer_sections() (D22).
+	 *
+	 * @var array[]|null
+	 */
+	private $answer_sections;
+
+	/**
+	 * Cached sentences() (D22).
+	 *
+	 * @var string[]|null
+	 */
+	private $sentences;
 
 	/**
 	 * Cached FAQ question/answer pairs.
@@ -107,6 +123,14 @@ class AnalysisContext {
 	 * @var string|null
 	 */
 	private $content_override;
+
+	/**
+	 * The live content the FAQ sources are read from (the override of a
+	 * non-builder post), set by content(); null = the saved content.
+	 *
+	 * @var string|null
+	 */
+	private $faq_live;
 
 	/**
 	 * Constructor.
@@ -188,17 +212,35 @@ class AnalysisContext {
 		}
 
 		$raw = do_blocks( $raw );
+		// Builder tags first: strip_shortcodes() drops a registered enclosing
+		// shortcode's inner text, and leaves an unregistered one as literal text.
+		$raw = self::strip_builder_shortcodes( $raw );
 		$raw = strip_shortcodes( $raw );
 
 		// Metabox FAQ (_rtrs_faqpage_data) is stored outside post_content and
-		// output only via the [rtrs_faqpage] shortcode / FAQPage schema, so it
-		// never appears in the analyzed body. Append it as FAQ-block markup so the
-		// AEO FAQ / Direct-Answer detectors credit it too.
-		$raw = $this->append_faq_meta( $raw );
+		// shown by the [rtrs_faqpage] shortcode, the WooCommerce FAQ tab or the
+		// automatic display, so it never appears in the analyzed body. Append it
+		// as FAQ-block markup — only while it is shown on the page (a hidden FAQ
+		// is not content: "Show your FAQ on the page").
+		$this->faq_live = null !== $this->content_override && null === $builder ? (string) $this->content_override : null;
+		$raw            = $this->append_faq_meta( $raw, $this->faq_live );
 
 		$this->content = $raw;
 
 		return $this->content;
+	}
+
+	/**
+	 * The live editor content the post's FAQ sources are read from
+	 * (FaqSources::locate()): the override of a non-builder post; null for
+	 * the saved content (no override, or a builder post).
+	 *
+	 * @return string|null
+	 */
+	public function faq_live_content() {
+		$this->content();
+
+		return $this->faq_live;
 	}
 
 	/**
@@ -207,86 +249,17 @@ class AnalysisContext {
 	 * Elementor stores its layout in the `_elementor_data` meta, leaving
 	 * `post_content` empty or stale. Rendering the builder output lets the
 	 * heading / link / word-count criteria analyze what actually reaches the
-	 * front end. Returns null when Elementor is inactive, the post is not
-	 * built with Elementor, or the renderer is unavailable — callers then fall
-	 * back to post_content.
-	 *
-	 * The render is wrapped in an output buffer: Elementor's renderer RETURNS
-	 * its markup but does not contain every side effect of producing it, and
-	 * this method is reached from JSON endpoints where stray output corrupts
-	 * the response. See the inline note on the buffer below.
+	 * front end. Shared with ArticleBodySync::get_plain_text() through
+	 * ElementorContent::render() (output buffer, global post and REST server
+	 * handling documented there).
 	 *
 	 * @return string|null
 	 */
 	private function elementor_content() {
-		if ( ! $this->post
-			|| ! \Rtrs\Modules\Schema\Hooks\ElementorFaq::is_elementor_post( $this->post_id )
-		) {
-			return null;
-		}
-
-		if ( ! class_exists( '\Elementor\Plugin' ) || ! isset( \Elementor\Plugin::$instance->frontend ) ) {
-			return null;
-		}
-
-		// Elementor's get_builder_content_for_display() has an anti-recursion
-		// guard that returns an empty string when get_the_ID() equals the post
-		// being rendered (frontend.php: "Avoid recursion"). The SEO report sets
-		// the global post to the analyzed post before this runs, so that guard
-		// trips and the builder HTML comes back empty — making every content
-		// check (first paragraph, headings, links, subheadings) false-fire.
-		// Neutralize the global post around the render so the guard is skipped,
-		// then restore it so nothing downstream inherits the change.
-		$previous_post = isset( $GLOBALS['post'] ) ? $GLOBALS['post'] : null;
-		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Temporary; restored in finally.
-		$GLOBALS['post'] = null;
-
-		// Contain Elementor's incidental direct output.
-		//
-		// get_builder_content_for_display() RETURNS its markup, but producing
-		// that markup also prints. Elementor\Frontend::get_builder_content()
-		// calls `$css_file->enqueue()` three lines BEFORE opening its own
-		// ob_start(), and Core\Files\CSS\Base::enqueue() falls back to
-		// `printf( '<style id="elementor-post-{ID}">…</style>' )` whenever its
-		// inline dependency ('elementor-frontend') is not registered — which is
-		// the case on every admin-ajax.php and REST request, because that handle
-		// is only registered on wp_enqueue_scripts.
-		//
-		// The echoed CSS therefore lands on the raw output stream, outside the
-		// returned value. On an HTML page load it is invisible; on the JSON
-		// endpoints that reach this code (the Schema Report metabox via
-		// admin-ajax, and rtrs-ai/v1/report via REST) it prefixes the body and
-		// the client's JSON.parse() fails with HTTP 200 still reported.
-		//
-		// Buffering here rather than at the response layer keeps the guarantee
-		// at the single point that provokes the output: every analyzer channel
-		// (SEO/AEO/GEO) and every surface routes through this method. The
-		// buffer is discarded, never parsed — the analyzed content is the
-		// RETURN value, which is unaffected.
-		//
-		// Nothing legitimate is lost: anything printed here was never part of
-		// the markup we asked for.
-		$buffer_level = ob_get_level();
-		ob_start();
-
-		try {
-			$html = \Elementor\Plugin::$instance->frontend->get_builder_content_for_display( $this->post_id, false );
-		} finally {
-			// Unwind only the buffers opened above, so a renderer that leaves
-			// one of its own open cannot make us swallow WordPress's output
-			// later in the request — and an ob_end_clean() refusal (a buffer
-			// flagged non-deletable) breaks the loop instead of spinning.
-			while ( ob_get_level() > $buffer_level ) {
-				if ( ! ob_end_clean() ) {
-					break;
-				}
-			}
-
-			// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restoring the original global.
-			$GLOBALS['post'] = $previous_post;
-		}
-
-		return '' !== trim( (string) $html ) ? $html : null;
+		// D22: visitor text mode, the same render as ArticleBodySync::get_plain_text()
+		// (no logged-in user, no review widgets, no element cache), so every channel
+		// and every call reads the same text whoever asks.
+		return $this->post ? ElementorContent::render( $this->post_id, true ) : null;
 	}
 
 	/**
@@ -295,13 +268,18 @@ class AnalysisContext {
 	 * Uses the same `rtrs-faq-question-text` heading class the AEO criteria look
 	 * for, so both FAQ / Q&A Structure and Direct Answer Blocks detect metabox
 	 * FAQ. No-op when the content already carries FAQ-block markup (an rtrs/faq
-	 * block was in the body — avoid double-counting) or no metabox FAQ is saved.
+	 * block was in the body — avoid double-counting), no metabox FAQ is saved,
+	 * or the saved FAQ is not shown on the page (FaqSources::meta_visible()).
 	 *
-	 * @param string $html Analyzed content so far.
+	 * @param string      $html Analyzed content so far.
+	 * @param string|null $live Live editor content (shortcode / block detection), null = saved.
 	 * @return string
 	 */
-	private function append_faq_meta( $html ) {
+	private function append_faq_meta( $html, $live = null ) {
 		if ( ! $this->post_id || false !== stripos( $html, 'rtrs-faq-question-text' ) ) {
+			return $html;
+		}
+		if ( class_exists( FaqSources::class ) && ! FaqSources::meta_visible( $this->post_id, $live ) ) {
 			return $html;
 		}
 
@@ -327,6 +305,43 @@ class AnalysisContext {
 	}
 
 	/**
+	 * Remove page-builder shortcode tags, keeping the text they enclose.
+	 *
+	 * Divi (et_pb_*), WPBakery (vc_*) and Avada (fusion_*) store their layout as
+	 * shortcodes in post_content. In REST / admin / MCP requests those tags are
+	 * often not registered, so strip_shortcodes() cannot see them. Only the
+	 * opening and closing tags are removed, by tag-name prefix, registered or
+	 * not; the content between them is analyzed as normal text.
+	 *
+	 * @param string $html Post content.
+	 * @return string
+	 */
+	public static function strip_builder_shortcodes( $html ) {
+		$html = (string) $html;
+		if ( false === strpos( $html, '[' ) ) {
+			return $html;
+		}
+
+		/**
+		 * Filter the page-builder shortcode tag prefixes removed before analysis.
+		 *
+		 * @param string[] $prefixes Tag-name prefixes, e.g. 'et_pb_'.
+		 */
+		$prefixes = (array) apply_filters( 'rtrs_analysis_builder_shortcodes', [ 'et_pb_', 'vc_', 'fusion_' ] );
+		$prefixes = array_filter( array_map( 'strval', $prefixes ), static fn( $p ) => '' !== $p && (bool) preg_match( '/^[A-Za-z0-9_-]+$/', $p ) );
+		if ( empty( $prefixes ) ) {
+			return $html;
+		}
+
+		$names = implode( '|', array_map( static fn( $p ) => preg_quote( $p, '/' ), $prefixes ) );
+
+		// [tag attr="…"], [tag/] and [/tag]; quoted attribute values may contain "]".
+		$stripped = preg_replace( '/\[\/?(?:' . $names . ')[A-Za-z0-9_-]*(?:"[^"]*"|\'[^\']*\'|[^\]"\'])*\]/', ' ', $html );
+
+		return null === $stripped ? $html : $stripped;
+	}
+
+	/**
 	 * Remove CSS from rendered content so it is never scored as prose.
 	 *
 	 * do_blocks() and some block plugins (e.g. gtnbrg / core layout containers)
@@ -348,7 +363,59 @@ class AnalysisContext {
 	}
 
 	/**
+	 * The editor's live content as an analysis override, or null when it is
+	 * the saved content (D30): wp_kses_post() on the REST content parameter
+	 * removes iframes, forms and SVG, so unchanged content would otherwise
+	 * score differently from the saved post every other surface analyses.
+	 *
+	 * @param int         $post_id Post ID.
+	 * @param string|null $content Live content (already wp_kses_post()), or null.
+	 * @return string|null
+	 */
+	public static function live_override( $post_id, $content ) {
+		if ( ! is_string( $content ) ) {
+			return null;
+		}
+		$post = get_post( (int) $post_id );
+		if ( $post instanceof \WP_Post && in_array( $content, [ (string) $post->post_content, wp_kses_post( $post->post_content ) ], true ) ) {
+			return null;
+		}
+
+		return $content;
+	}
+
+	/**
+	 * Fingerprint of everything the analysis reads: content, SEO title, meta
+	 * description and focus keyword. A saved AI review applies only while this
+	 * is unchanged (the basis, see AiVerifyStore::basis()).
+	 *
+	 * Blocks such as core/search number their IDs per request (wp_unique_id(),
+	 * e.g. wp-block-search__input-2), so the trailing "-N" of each id, for and
+	 * aria-labelledby / aria-describedby / aria-controls value is normalised
+	 * before hashing: the same content gives the same fingerprint in any
+	 * request.
+	 *
+	 * @return string
+	 */
+	public function fingerprint() {
+		$content = preg_replace_callback(
+			'/\b(id|for|aria-labelledby|aria-describedby|aria-controls)\s*=\s*(["\'])([^"\']*)\2/i',
+			static function ( $m ) {
+				return $m[1] . '=' . $m[2] . preg_replace( '/-\d+(?=\s|$)/', '-N', $m[3] ) . $m[2];
+			},
+			(string) $this->content()
+		);
+
+		return md5( (string) wp_json_encode( [ null === $content ? (string) $this->content() : $content, $this->meta_title(), $this->meta_description(), $this->focus_keyword() ] ) );
+	}
+
+	/**
 	 * Plain-text body (tags stripped, whitespace collapsed).
+	 *
+	 * Block-aware (Functions::html_to_text()): headings, paragraphs and list
+	 * items are separated by a space, so their text is never glued together
+	 * ("Activate.You can"). Entities are left as they are (no decode), so only
+	 * the spacing differs from a plain tag strip.
 	 *
 	 * @return string
 	 */
@@ -357,7 +424,7 @@ class AnalysisContext {
 			return $this->plain_text;
 		}
 
-		$text             = wp_strip_all_tags( self::strip_css( $this->content() ) );
+		$text             = \Rtrs\Helpers\Functions::html_to_text( self::strip_css( $this->content() ), false, false );
 		$this->plain_text = trim( preg_replace( '/\s+/', ' ', (string) $text ) );
 
 		return $this->plain_text;
@@ -369,7 +436,7 @@ class AnalysisContext {
 	 * @return int
 	 */
 	public function word_count() {
-		return str_word_count( $this->plain_text() );
+		return \Rtrs\Helpers\Functions::count_words( $this->plain_text() );
 	}
 
 	/**
@@ -415,14 +482,16 @@ class AnalysisContext {
 			return $this->article_text;
 		}
 
-		$text               = wp_strip_all_tags( $this->article_html() );
+		// Block-aware like plain_text(): list items, paragraphs and <br> lines are never glued.
+		$text               = \Rtrs\Helpers\Functions::html_to_text( $this->article_html(), false, false );
 		$this->article_text = trim( preg_replace( '/\s+/', ' ', (string) $text ) );
 
 		return $this->article_text;
 	}
 
 	/**
-	 * Word count of the main-article text.
+	 * Word count of the main-article text (the keyword-density denominator),
+	 * Unicode-aware via the shared KeywordMatcher::word_count().
 	 *
 	 * @return int
 	 */
@@ -431,7 +500,7 @@ class AnalysisContext {
 			return $this->article_word_count;
 		}
 
-		$this->article_word_count = str_word_count( $this->article_text() );
+		$this->article_word_count = \Rtrs\Modules\Seo\Helpers\KeywordMatcher::word_count( $this->article_text() );
 
 		return $this->article_word_count;
 	}
@@ -449,7 +518,7 @@ class AnalysisContext {
 		$paragraphs = [];
 		if ( preg_match_all( '/<p\b[^>]*>(.*?)<\/p>/is', $this->article_html(), $matches ) ) {
 			foreach ( $matches[1] as $raw ) {
-				$text = trim( preg_replace( '/\s+/', ' ', (string) wp_strip_all_tags( $raw ) ) );
+				$text = trim( preg_replace( '/\s+/', ' ', (string) \Rtrs\Helpers\Functions::html_to_text( $raw, false, false ) ) );
 				if ( '' !== $text ) {
 					$paragraphs[] = $text;
 				}
@@ -480,19 +549,166 @@ class AnalysisContext {
 		}
 
 		$headings = [];
-		if ( preg_match_all( '/<h([1-6])\b[^>]*>(.*?)<\/h\1>/is', $this->content(), $matches, PREG_SET_ORDER ) ) {
-			foreach ( $matches as $match ) {
-				$headings[] = [
-					'level'  => (int) $match[1],
-					'text'   => trim( wp_strip_all_tags( $match[2] ) ),
-					'is_faq' => false !== stripos( $match[0], 'rtrs-faq-question-text' ),
-				];
-			}
+		foreach ( self::heading_matches( $this->content() ) as $match ) {
+			$text       = trim( wp_strip_all_tags( $match[2] ) );
+			$headings[] = [
+				'level'    => (int) $match[1],
+				'text'     => $text,
+				'is_faq'   => false !== stripos( $match[0], 'rtrs-faq-question-text' ),
+				// D22: an empty heading (no visible text, e.g. an empty Elementor heading widget) is
+				// only an empty heading: never the page's H1 nor an H2 section.
+				'is_empty' => '' === trim( str_replace( "\xC2\xA0", ' ', html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) ),
+			];
 		}
 
 		$this->headings = $headings;
 
 		return $headings;
+	}
+
+	/**
+	 * The section headings every channel agrees on (D22, one outline per
+	 * analysis run): the H2-H6 sections of content() (AeoContent::sections())
+	 * that have text and do not introduce a FAQ block or Q&A list. SEO Heading
+	 * Hierarchy (H2 subheadings present), AEO Direct Answer Blocks and Featured
+	 * Snippet Fit (question-style heading) read this one list.
+	 *
+	 * @return array[] AeoContent::sections() entries.
+	 */
+	public function answer_sections() {
+		if ( null !== $this->answer_sections ) {
+			return $this->answer_sections;
+		}
+		$this->answer_sections = array_values(
+			array_filter(
+				\Rtrs\Modules\Aeo\Helpers\AeoContent::sections( $this->content() ),
+				static function ( $section ) {
+					return '' !== trim( (string) $section['heading'] ) && empty( $section['faq_container'] );
+				}
+			)
+		);
+
+		return $this->answer_sections;
+	}
+
+	/**
+	 * Body sentences (D22), one definition for every criterion that counts
+	 * sentences (GEO Statement Density, AEO Voice Phrasing length, Answer
+	 * Conciseness passive voice): from article_html() (no headings, tables,
+	 * code or captions), accordion titles (<summary>) and definition terms
+	 * (<dt>) left out, a sentence never runs across a paragraph, list item or
+	 * cell, and a fragment without end punctuation under 4 words (a list label)
+	 * is not a sentence.
+	 *
+	 * @return string[]
+	 */
+	public function sentences() {
+		if ( null !== $this->sentences ) {
+			return $this->sentences;
+		}
+		$html = self::without_elements( $this->article_html(), [ 'summary', 'dt' ] );
+		$out  = [];
+		foreach ( (array) preg_split( '#</(?:p|li|dd|td|th|blockquote|div|section|article|details)\s*>|<br\s*/?>#i', $html ) as $block ) {
+			foreach ( \Rtrs\Modules\Aeo\Helpers\AeoContent::sentences( wp_strip_all_tags( (string) $block ) ) as $sentence ) {
+				if ( preg_match( '/[.!?…]["”’)\]]*$/u', $sentence ) || \Rtrs\Helpers\Functions::count_words( $sentence ) >= 4 ) {
+					$out[] = $sentence;
+				}
+			}
+		}
+		$this->sentences = $out;
+
+		return $out;
+	}
+
+	/**
+	 * HTML with every <tag>…</tag> of the given names removed, found by plain
+	 * string search in one forward pass (linear on any markup: an element that
+	 * never closes ends the removal of that name, the rest is kept).
+	 *
+	 * @param string   $html HTML.
+	 * @param string[] $tags Lower-case tag names.
+	 * @return string
+	 */
+	private static function without_elements( $html, array $tags ) {
+		$html = (string) $html;
+		foreach ( $tags as $tag ) {
+			$out  = '';
+			$from = 0;
+			while ( false !== ( $open = stripos( $html, '<' . $tag, $from ) ) ) {
+				$next = substr( $html, $open + strlen( $tag ) + 1, 1 );
+				if ( '' !== $next && ! in_array( $next, [ '>', ' ', "\t", "\n", "\r", '/' ], true ) ) {
+					$out .= substr( $html, $from, $open + 1 - $from );
+					$from = $open + 1;
+					continue;
+				}
+				$close = stripos( $html, '</' . $tag . '>', $open );
+				if ( false === $close ) {
+					break;
+				}
+				$out .= substr( $html, $from, $open - $from ) . ' ';
+				$from = $close + strlen( $tag ) + 3;
+			}
+			$html = $out . substr( $html, $from );
+		}
+
+		return $html;
+	}
+
+	/**
+	 * The headings of an HTML string in document order: the same matches as
+	 * preg_match_all( '/<h([1-6])\b[^>]*>(.*?)<\/h\1>/is' ) — an opening tag
+	 * pairs with the next closing tag of its level, the scan resumes after
+	 * it, an opening without one is skipped — found in linear time (the lazy
+	 * regex took seconds on many unclosed headings).
+	 *
+	 * @param string $html HTML.
+	 * @return array[] [ 0 => whole element, 1 => level, 2 => inner HTML ].
+	 */
+	public static function heading_matches( $html ) {
+		$html = (string) $html;
+		if ( false === stripos( $html, '<h' ) ) {
+			return [];
+		}
+		preg_match_all( '#<h([1-6])\b#i', $html, $opens, PREG_OFFSET_CAPTURE );
+		preg_match_all( '#</h([1-6])>#i', $html, $closes, PREG_OFFSET_CAPTURE );
+		preg_match_all( '#>#', $html, $gts, PREG_OFFSET_CAPTURE );
+		$by_level = [];
+		foreach ( $closes[1] as $i => $level ) {
+			$by_level[ (int) $level[0] ][] = (int) $closes[0][ $i ][1];
+		}
+		$gt_pos = array_column( $gts[0], 1 );
+		$gt_i   = 0;
+		$ptr    = array_fill( 1, 6, 0 );
+		$from   = 0;
+		$out    = [];
+		foreach ( $opens[0] as $i => $open ) {
+			$start = (int) $open[1];
+			if ( $start < $from ) {
+				continue;
+			}
+			// End of the opening tag: the next '>' after it.
+			while ( isset( $gt_pos[ $gt_i ] ) && $gt_pos[ $gt_i ] < $start ) {
+				++$gt_i;
+			}
+			if ( ! isset( $gt_pos[ $gt_i ] ) ) {
+				break;
+			}
+			$tag_end = $gt_pos[ $gt_i ];
+			$level   = (int) $opens[1][ $i ][0];
+			$list    = isset( $by_level[ $level ] ) ? $by_level[ $level ] : [];
+			while ( isset( $list[ $ptr[ $level ] ] ) && $list[ $ptr[ $level ] ] <= $tag_end ) {
+				++$ptr[ $level ];
+			}
+			if ( ! isset( $list[ $ptr[ $level ] ] ) ) {
+				continue; // No closing tag of this level after it.
+			}
+			$close = $list[ $ptr[ $level ] ];
+			$end   = $close + 5;
+			$out[] = [ substr( $html, $start, $end - $start ), (string) $level, substr( $html, $tag_end + 1, $close - $tag_end - 1 ) ];
+			$from  = $end;
+		}
+
+		return $out;
 	}
 
 	/**

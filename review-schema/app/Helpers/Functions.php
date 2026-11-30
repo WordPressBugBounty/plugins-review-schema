@@ -81,6 +81,49 @@ class Functions {
 		);
 		return 'yes' === ( $general_options['schema_enabled'] ?? '' );
 	}
+	/**
+	 * Whether the block editor opens the SchemaEngine AI sidebar on load.
+	 *
+	 * Default ON: also when the General settings were saved before the option
+	 * existed (key not stored).
+	 *
+	 * @return bool
+	 */
+	public static function sidebar_auto_open() {
+		$general_options = get_option( 'rtrs_general_settings', [] );
+		$general_options = is_array( $general_options ) ? $general_options : [];
+
+		return 'yes' === ( $general_options['ai_sidebar_auto_open'] ?? 'yes' );
+	}
+
+	/**
+	 * Whether the SEO Metadata Management module (meta description output, sync) is ON.
+	 *
+	 * @return bool
+	 */
+	public static function seo_features_enabled() {
+		return ModuleSwitch::features_enabled();
+	}
+
+	/**
+	 * Whether the SEO/AEO/GEO Analysis module is ON.
+	 *
+	 * @return bool
+	 */
+	public static function seo_analysis_enabled() {
+		return ModuleSwitch::analysis_enabled();
+	}
+
+	/**
+	 * Forget the per-request "reviews enabled for this post type" answers
+	 * (a long-lived MCP process must see configuration changes).
+	 *
+	 * @return void
+	 */
+	public static function flush_review_type_cache() {
+		self::$enable_post_type = [];
+	}
+
 	/*
 	* Review Enabled
 	*/
@@ -627,61 +670,23 @@ class Functions {
 
 		return $multi_criteria;
 	} 
-	 
+
 	/**
-	 *  Default settings schema
+	 * Deprecated: the implementation has moved to SchemaEngine AI Pro.
 	 *
-	 * @package SchemaEngine AI
+	 * Retained only so SchemaEngine AI Pro versions older than 3.0.0-rc-1,
+	 * which still call it, do not fatal. Does nothing and returns nothing.
 	 *
-	 * @since 1.0
+	 * @deprecated 4.0.0 Use FnsPro::default_setting_schema() in SchemaEngine AI Pro.
+	 *
+	 * @return void
 	 */
-	private static $default_setting_schema = null;
 	public static function default_setting_schema() {
-		if (self::$default_setting_schema != null) {
-			return self::$default_setting_schema;
-		}
+		_deprecated_function( __METHOD__, '4.0.0', 'FnsPro::default_setting_schema() in SchemaEngine AI Pro' );
 
-		$new_default   = [];
-		$post_type     = Functions::getPostTypes(false, false);
-		foreach (array_keys($post_type) as $value) {
-			switch ($value) {
-				case 'post':
-					$new_default[] = [
-						'post_type'   => $value,
-						'schema_type' => 'blog_posting',
-					];
-					break;
-
-				case 'page':
-					$new_default[] = [
-						'post_type'   => $value,
-						'schema_type' => 'article',
-					];
-					break;
-
-				case 'product':
-				case 'download':
-				case 'fluent-products':
-				case 'sc_product':
-				case 'wpdmpro':
-					$new_default[] = [
-						'post_type'   => $value,
-						'schema_type' => 'product',
-					];
-					break;
-
-				default:
-					$new_default[] = [
-						'post_type'   => $value,
-						'schema_type' => 'article',
-					];
-
-					break;
-			}
-		}
-		 
-		return self::$default_setting_schema = $new_default;
+		// Intentionally empty for backward compatibility with older extension.
 	}
+	 
 
 	/**
 	 *  String to slug convert.
@@ -998,21 +1003,6 @@ class Functions {
         return $result;
     }
 
-	/**
-	 * Deprecated stub: the "verified buyer" check moved to SchemaEngine AI Pro.
-	 *
-	 * Only an older Pro calls this; it gets "not verified" instead of a fatal.
-	 *
-	 * @deprecated 3.1.4 Use the Pro plugin's ReviewHookFilter.
-	 *
-	 * @param \WP_Comment|null $comment Unused.
-	 *
-	 * @return bool Always false.
-	 */
-	public static function purchased_user( $comment = null ) {
-		return false;
-	}
-
     /**
      * Returns cleaned sameAs values as array or string.
      *
@@ -1098,6 +1088,23 @@ class Functions {
 
 		//RETURN FORMATED STRING
 		return $str;
+	}
+
+	/**
+	 * Deprecated: the implementation has moved to SchemaEngine AI Pro.
+	 *
+	 * Retained only so SchemaEngine AI Pro versions older than 3.0.0-rc-1,
+	 * which still call it, do not fatal. Does nothing and returns nothing.
+	 *
+	 * @deprecated 4.0.0 Use ReviewFnsPro::purchased_user() in SchemaEngine AI Pro.
+	 *
+	 * @param mixed $comment Unused.
+	 * @return void
+	 */
+	public static function purchased_user( $comment = null ) {
+		_deprecated_function( __METHOD__, '4.0.0', 'ReviewFnsPro::purchased_user() in SchemaEngine AI Pro' );
+
+		// Intentionally empty for backward compatibility with older extension.
 	}
 
 	/**
@@ -1441,6 +1448,7 @@ class Functions {
 	 * @since 3.1.6 Also spaces after </ul>, </ol>, </table>, </figure>, </hr> and <hr>.
 	 *
 	 * @since 3.1.6 $decode parameter.
+	 * @since 3.1.7 Also spaces before <ul>, <ol>, <li> and <p> (nested lists).
 	 *
 	 * @param string $html           HTML fragment.
 	 * @param bool   $normalize_nbsp Also turn decoded no-break spaces into spaces.
@@ -1451,6 +1459,9 @@ class Functions {
 	public static function html_to_text( $html, $normalize_nbsp = false, $decode = true ) {
 		// Keep words in adjacent blocks apart once tags are stripped ("</p><p>").
 		$text = (string) preg_replace( '#<(?:br|hr|/(?:p|div|h[1-6]|li|ul|ol|dt|dd|blockquote|pre|figure|figcaption|table|td|th|tr|hr|section|article|header|footer|aside))\b[^>]*>#i', '$0 ', (string) $html );
+		// A list or paragraph can open right after text ("<li>Parent<ul><li>Child").
+		// Not after "<" or "</": "<<p>script>" must still collapse to a tag and be stripped.
+		$text = (string) preg_replace( '#(?<!<|</)<(?:ul|ol|li|p)\b#i', ' $0', $text );
 
 		return self::schema_plain_text( $text, $normalize_nbsp, $decode );
 	}
@@ -1525,6 +1536,10 @@ class Functions {
 		$out   = '';
 		$pos   = 0;
 		$cache = [];
+		// ASCII-lowercased copy (same byte offsets) searched with strpos():
+		// stripos() before PHP 8.2 lowercases the whole haystack on every call,
+		// which made this scan quadratic on PHP 7.4 (21, item 10).
+		$lower = strtr( $text, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz' );
 		while ( $pos < $len ) {
 			$next = false;
 			$name = '';
@@ -1534,7 +1549,7 @@ class Functions {
 				} else {
 					// "<tag" followed by a non-word character (the regex's \b).
 					$found = $pos;
-					while ( false !== ( $found = stripos( $text, '<' . $tag, $found ) ) ) {
+					while ( false !== ( $found = strpos( $lower, '<' . $tag, $found ) ) ) {
 						$after = $found + strlen( $tag ) + 1;
 						if ( $after >= $len || ! preg_match( '/\w/', $text[ $after ] ) ) {
 							break;
@@ -1558,7 +1573,7 @@ class Functions {
 			// First "</name" + optional whitespace + ">" after the opening tag.
 			$end   = false;
 			$close = $gt + 1;
-			while ( false !== ( $close = stripos( $text, '</' . $name, $close ) ) ) {
+			while ( false !== ( $close = strpos( $lower, '</' . $name, $close ) ) ) {
 				$k  = $close + strlen( $name ) + 2;
 				$k += strspn( $text, " \t\n\r\x0B\f", $k );
 				if ( $k < $len && '>' === $text[ $k ] ) {
@@ -1631,6 +1646,89 @@ class Functions {
 	}
 
 	/**
+	 * Count words in plain text, Unicode-aware (schema wordCount).
+	 *
+	 * A word starts with a letter or number and runs on through letters,
+	 * numbers and combining marks (umlauts, ß and Bengali marks stay inside
+	 * their word). Hyphens (-, U+2010, U+2011), apostrophes (', ’), the soft
+	 * hyphen and zero-width (non-)joiners keep a word whole; . , : between two
+	 * digits keep a number whole (3.14, 1,000, 10:30). Any other punctuation
+	 * or dash separates words, with or without spaces ("Hello,world",
+	 * "Hello—world" = 2); punctuation alone is no word. Scripts written
+	 * without spaces (e.g. CJK) count one word per unbroken run. Invalid UTF-8
+	 * bytes are replaced with U+FFFD first (scrub_utf8()), which separates
+	 * words like punctuation, so text with a stray byte never counts 0.
+	 * str_word_count() only knows ASCII letters, so "Stellplätze" would count
+	 * as two words.
+	 *
+	 * Possessive quantifiers keep PCRE from stacking a backtrack point per
+	 * joined part. If PCRE still hits a resource limit (one unbroken joined
+	 * run of hundreds of thousands of characters), valid text falls back to
+	 * counting whitespace-separated tokens holding a letter or number, so it
+	 * never counts 0.
+	 *
+	 * @since 4.0.0
+	 *
+	 * @param string $text Plain text.
+	 *
+	 * @return int
+	 */
+	public static function count_words( $text ) {
+		$text = (string) $text;
+		if ( '' !== $text && 1 !== preg_match( '//u', $text ) ) {
+			$text = self::scrub_utf8( $text );
+		}
+		$count = preg_match_all( '/[\p{L}\p{N}][\p{L}\p{N}\p{M}\x{200C}\x{200D}\x{00AD}]*+(?:(?:[\'\x{2019}\x{2010}\x{2011}-]|(?<=\p{N})[.,:](?=\p{N}))[\p{L}\p{N}\p{M}\x{200C}\x{200D}\x{00AD}]++)*+/u', $text );
+		if ( false !== $count ) {
+			return (int) $count;
+		}
+
+		// A PCRE limit (the text is valid UTF-8 here): count by whitespace.
+		if ( 1 !== preg_match( '//u', $text ) ) {
+			return 0; // Not reached: scrub_utf8() returns valid UTF-8 or ''.
+		}
+		$tokens = preg_split( '/[\s\p{Z}]+/u', $text, -1, PREG_SPLIT_NO_EMPTY );
+		$count  = 0;
+		foreach ( is_array( $tokens ) ? $tokens : [] as $token ) {
+			if ( preg_match( '/[\p{L}\p{N}]/u', $token ) ) {
+				++$count;
+			}
+		}
+
+		return $count;
+	}
+
+	/**
+	 * Replace invalid UTF-8 byte sequences with U+FFFD (the result is valid
+	 * UTF-8, or '' when neither mbstring nor WordPress can clean it).
+	 *
+	 * @since 4.0.0
+	 *
+	 * @param string $text Text that is not valid UTF-8.
+	 *
+	 * @return string
+	 */
+	private static function scrub_utf8( $text ) {
+		if ( function_exists( 'mb_convert_encoding' ) && function_exists( 'mb_substitute_character' ) ) {
+			$previous = mb_substitute_character();
+			mb_substitute_character( 0xFFFD );
+			$clean = mb_convert_encoding( $text, 'UTF-8', 'UTF-8' );
+			mb_substitute_character( $previous );
+			if ( is_string( $clean ) && 1 === preg_match( '//u', $clean ) ) {
+				return $clean;
+			}
+		}
+		if ( function_exists( 'wp_check_invalid_utf8' ) ) {
+			$clean = (string) wp_check_invalid_utf8( $text, true );
+			if ( 1 === preg_match( '//u', $clean ) ) {
+				return $clean;
+			}
+		}
+
+		return '';
+	}
+
+	/**
 	 * Shorten plain text to a character limit on a word boundary, Unicode-safe.
 	 *
 	 * Text within the limit is returned unchanged. Otherwise the text is cut at
@@ -1678,6 +1776,34 @@ class Functions {
 	}
 
 	/**
+	 * Cut a description to at most $limit characters (19.3, finding #7): at
+	 * the last sentence end within the limit, else at the last whole word with
+	 * "…". Never mid-word, never mid-sentence without "…". Shorter text is
+	 * returned as is.
+	 *
+	 * @param string $text  Plain text.
+	 * @param int    $limit Most characters.
+	 * @return string
+	 */
+	public static function schema_sentence_cut( $text, $limit ) {
+		$text  = trim( (string) $text );
+		$limit = max( 1, (int) $limit );
+		if ( mb_strlen( $text, 'UTF-8' ) <= $limit ) {
+			return $text;
+		}
+		$cut = mb_substr( $text, 0, $limit, 'UTF-8' );
+		// The last sentence end that is followed by a space (or ends the cut),
+		// when it keeps at least 40% of the limit.
+		if ( preg_match( '/^(.*[.!?\x{2026}]["\x{201D}\x{2019})]?)(?=[\s\p{Z}]|$)/su', $cut, $m ) && mb_strlen( $m[1], 'UTF-8' ) >= (int) floor( $limit * 0.4 ) ) {
+			return trim( $m[1] );
+		}
+		$word = self::schema_trim_text( $text, $limit - 1, 0.0, true );
+		$word = (string) preg_replace( '/[\s\p{Z}.,;:\-\x{2013}]+$/u', '', $word );
+
+		return '' !== $word ? $word . "\u{2026}" : '';
+	}
+
+	/**
 	 * Remove trailing whitespace, and optionally trailing , ; : - –, from a cut.
 	 *
 	 * @param string $text       Cut text.
@@ -1694,11 +1820,16 @@ class Functions {
 	/**
 	 * Whether a post's content must stay out of public schema.
 	 *
-	 * True whenever the post has a password, whatever the current visitor's
+	 * True when the post has a password (whatever the current visitor's
 	 * password cookie: schema is read by crawlers and can be cached, so it
-	 * never depends on post_password_required().
+	 * never depends on post_password_required()) and its output mode
+	 * (ProtectedPost::mode(), the one decision: none by default, basic or
+	 * full through the `rtrs_protected_post_schema_mode` filter) is not full.
+	 * Data that leaves the site or is stored (AI provider input, cron, saved
+	 * articleBody) uses ProtectedPost::is_protected(), whatever the mode.
 	 *
 	 * @since 3.1.4
+	 * @since 4.0.0 Follows ProtectedPost::mode() (full mode: false).
 	 *
 	 * @param \WP_Post|object|int|null $post Post object or ID.
 	 *
@@ -1709,7 +1840,10 @@ class Functions {
 			$post = get_post( $post );
 		}
 
-		return is_object( $post ) && isset( $post->post_password ) && '' !== (string) $post->post_password;
+		// The mode of this very object (no second lookup by ID); without the
+		// helper (partial load) the password alone decides.
+		return is_object( $post ) && isset( $post->post_password ) && '' !== (string) $post->post_password
+			&& ( ! class_exists( ProtectedPost::class ) || ProtectedPost::MODE_FULL !== ProtectedPost::filtered_mode( $post ) );
 	}
 
 	/**
@@ -1761,13 +1895,17 @@ class Functions {
 	 * are returned unchanged. The cached post object is never modified.
 	 *
 	 * @since 3.1.4
+	 * @since 4.0.0 $always: AI extraction passes true (any password, whatever the output mode).
 	 *
-	 * @param \WP_Post|null $post Post.
+	 * @param \WP_Post|null $post   Post.
+	 * @param bool          $always Treat every post with a password as protected
+	 *                              (data leaving the site), not only per the output mode.
 	 *
 	 * @return \WP_Post|null
 	 */
-	public static function schema_safe_post( $post ) {
-		if ( ! $post instanceof \WP_Post || ! self::is_schema_protected( $post ) ) {
+	public static function schema_safe_post( $post, $always = false ) {
+		$protected = $always ? ProtectedPost::is_protected( $post ) : self::is_schema_protected( $post );
+		if ( ! $post instanceof \WP_Post || ! $protected ) {
 			return $post;
 		}
 

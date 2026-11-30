@@ -86,7 +86,7 @@ class SourceAuthorityCriterion extends AbstractGeoCriterion {
 					'high',
 					__( 'Cite external sources', 'review-schema' ),
 					__( 'This page has no outbound citations. Reference 2-3 reputable sources for your key claims and link to them. Engines treat well-sourced content as more trustworthy and quote it more often.', 'review-schema' ),
-					__( '+15 pts', 'review-schema' ),
+					15,
 					'Low'
 				);
 			} elseif ( $external < self::TARGET_LINKS ) {
@@ -94,7 +94,7 @@ class SourceAuthorityCriterion extends AbstractGeoCriterion {
 					'med',
 					__( 'Add another reputable citation', 'review-schema' ),
 					__( 'Back a second key claim with an outbound link to a credible source to strengthen the page\'s authority signal.', 'review-schema' ),
-					__( '+8 pts', 'review-schema' ),
+					8,
 					'Low'
 				);
 			}

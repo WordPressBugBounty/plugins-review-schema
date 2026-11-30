@@ -3,8 +3,13 @@
 namespace Rtrs\Modules\Schema\Models;
 
 use Rtrs\Helpers\Functions;
+use Rtrs\Helpers\JsonPrecision;
+use Rtrs\Helpers\ProtectedPost;
+use Rtrs\Helpers\SchemaGuard;
 use Rtrs\Modules\Review\Helpers\ReviewFns;
 use Rtrs\Modules\Schema\Helpers\SchemaFns;
+use Rtrs\Modules\Schema\Helpers\SchemaKeyOrder;
+use Rtrs\Modules\Seo\Helpers\SeoMeta;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -25,6 +30,16 @@ class Schema {
 	 * @var $post_id.
 	 */
 	public $post_id = null;
+
+	/**
+	 * Instance whose header_schema_data() is applying rtrs_schema_graph_data.
+	 * Every instance hooks schema_filtered() in its constructor; only this one
+	 * adds its nodes, so a second Schema object in the same request (report,
+	 * MCP, AI global nodes) never duplicates the site and content nodes.
+	 *
+	 * @var Schema|null
+	 */
+	private static $graph_owner = null;
 
 	/**
 	 * Initialize hooks.
@@ -59,6 +74,10 @@ class Schema {
 	 * @return array|mixed
 	 */
 	public function schema_filtered( $schema_graph_list ) {
+		if ( null !== self::$graph_owner && $this !== self::$graph_owner ) {
+			return $schema_graph_list;
+		}
+
 		return array_merge(
 			$schema_graph_list,
 			$this->site_schema(),
@@ -100,7 +119,8 @@ class Schema {
 			return post_type_archive_title( '', false );
 		}
 		if ( is_author() ) {
-			return get_the_author_meta( 'display_name', get_query_var( 'author' ) );
+			// The privacy-safe name (D14: never a login or an email address; 21, item 13).
+			return SchemaFns::get_author_schema_name( (int) get_query_var( 'author' ) );
 		}
 		if ( is_date() ) {
 			return get_the_archive_title();
@@ -139,8 +159,8 @@ class Schema {
 			$post_obj  = get_post( $this->post_id );
 			$protected = Functions::is_schema_protected( $post_obj );
 
-			// 1. Prefer SEO plugin meta descriptions if present.
-			$desc = Functions::get_seo_meta_description( $this->post_id );
+			// 1. The meta description that prints (ours or the SEO plugin's; 19.3).
+			$desc = self::meta_description( $this->post_id );
 
 			if ( $protected ) {
 				return self::strip_emoji( $this->trim_description( Functions::schema_plain_text( $desc ) ) );
@@ -151,7 +171,8 @@ class Schema {
 				$desc = $post_obj->post_excerpt;
 			}
 
-			// 3. Fallback to AI-generated content schema description (Article, Product, etc.).
+			// 3. Fallback to the saved AI content schema description (Article, Product,
+			// etc.) whenever the post has one, live or not (as in 3.1.3).
 			// Saved as plain text already: stripped below, but not decoded a second time.
 			$from_ai = false;
 			if ( empty( $desc ) ) {
@@ -289,27 +310,17 @@ class Schema {
 	}
 
 	/**
-	 * Limit a description to 55 words (~300 chars), no ellipsis when shorter.
-	 *
-	 * Trailing . , ; : - – are removed before the ellipsis, so a cut never
-	 * ends in "...." or ",...".
+	 * Limit a description to about 300 characters: at the last sentence end,
+	 * else the last whole word with "…" (no ellipsis when shorter).
 	 *
 	 * @param string $desc Plain text.
 	 *
 	 * @return string
 	 */
 	private function trim_description( $desc ) {
-		if ( str_word_count( $desc ) > 55 ) {
-			$more = "\x00rtrs-more\x00";
-			$desc = wp_trim_words( $desc, 55, $more );
-			if ( substr( $desc, -strlen( $more ) ) === $more ) {
-				$desc = (string) preg_replace( '/[\s\p{Z}.,;:\-\x{2013}]+$/u', '', substr( $desc, 0, -strlen( $more ) ) ) . '...';
-			}
-			// A wp_trim_words filter may have moved or kept the marker: never output it.
-			$desc = str_replace( [ $more, "\x00" ], '', $desc );
-		}
-
-		return $desc;
+		// 19.3, finding #7: at the last sentence end within ~300 characters, else
+		// the last whole word with "…" — never mid-sentence without "…".
+		return Functions::schema_sentence_cut( $desc, 300 );
 	}
 
 	/**
@@ -451,14 +462,24 @@ class Schema {
 
 	/**
 	 * Schema Return.
-	 * return string
+	 *
+	 * @param bool $public_output Front-end output: a password-protected post
+	 *                            prints per ProtectedPost::mode(). Editor
+	 *                            previews and reports pass false (full graph).
+	 *
+	 * @return string
 	 */
-	public function header_schema_data() {
+	public function header_schema_data( $public_output = false ) {
 		// Bail if no valid post ID (archives, search, 404, etc).
 		$post_id             = $this->post_id;
+		$protected_mode      = $public_output && $post_id ? ProtectedPost::mode( $post_id ) : ProtectedPost::MODE_FULL;
+		if ( ProtectedPost::MODE_NONE === $protected_mode ) {
+			return '';
+		}
 		$apply_custom_schema = apply_filters( 'rtrs_custom_rich_snippet_enabled', ( wp_doing_ajax() || is_singular() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ), $post_id );
-		// The custom snippet is supplied by Pro on `rtrs_custom_rich_snippet`.
-		if ( $post_id && has_filter( 'rtrs_custom_rich_snippet' ) && $apply_custom_schema ) {
+		// The custom snippet is supplied by Pro on `rtrs_custom_rich_snippet`. It is
+		// raw JSON: in basic (protected) mode the generated graph prints instead.
+		if ( $post_id && has_filter( 'rtrs_custom_rich_snippet' ) && $apply_custom_schema && ProtectedPost::MODE_FULL === $protected_mode ) {
 			$disable_generator = get_post_meta( $post_id, '_rtrs_disable_snippet_generator', true );
 			$custom_snippet    = get_post_meta( $post_id, '_rtrs_custom_rich_snippet', true );
 			if ( $custom_snippet && $disable_generator ) {
@@ -472,15 +493,25 @@ class Schema {
 		];
 		$schema_graph_list   = [];
 		$schema_graph_list[] = $this->generate_breadcrumb_schema( $post_id );
-		$schema_graph_list   = apply_filters( 'rtrs_schema_graph_data', $schema_graph_list, $post_id );
-		// Last gate for password-protected posts, after every filter has run.
-		$schema_graph_list = SchemaFns::omit_protected_content( $schema_graph_list, $post_id );
+		$previous_owner      = self::$graph_owner;
+		self::$graph_owner   = $this;
+		try {
+			$schema_graph_list = apply_filters( 'rtrs_schema_graph_data', $schema_graph_list, $post_id );
+		} finally {
+			self::$graph_owner = $previous_owner;
+		}
 		if ( ! empty( $schema_graph_list ) ) {
 			// Last gate before encoding: Google rejects negative ratings outright,
 			// so drop them here rather than trusting every builder and data source.
 			$schemaData['@graph'] = SchemaFns::normalize_rating_values( $schema_graph_list );
 			// BCP 47 inLanguage (de-DE, not the WP locale de_DE).
 			$schemaData['@graph'] = SchemaFns::normalize_in_language( $schemaData['@graph'] );
+			if ( ProtectedPost::MODE_FULL !== $protected_mode ) {
+				$schemaData['@graph'] = ProtectedPost::filter_graph( $schemaData['@graph'], $post_id );
+				if ( empty( $schemaData['@graph'] ) ) {
+					return '';
+				}
+			}
 
 			return $this->getJsonEncode( $schemaData );
 		}
@@ -593,7 +624,8 @@ class Schema {
 		 * 4b. Author archive
 		 */
 		if ( ! $is_rest && is_author() ) {
-			$author_name = get_the_author();
+			// The privacy-safe name (D14; 21, item 13); none → no breadcrumb item.
+			$author_name = SchemaFns::get_author_schema_name( (int) get_queried_object_id() );
 			$author_url  = get_author_posts_url( get_queried_object_id() );
 			if ( $author_name && $author_url ) {
 				$items[] = [
@@ -1024,7 +1056,19 @@ class Schema {
 	 * @return string
 	 */
 	public function get_site_schema_id() {
-		$site_category = $this->get_site_schema_category();
+		return self::site_entity_id();
+	}
+
+	/**
+	 * @id of the site entity node, without an instance (the constructor hooks
+	 * schema_filtered() into the graph filter, so callers inside that filter
+	 * must not instantiate this class).
+	 *
+	 * @return string
+	 */
+	public static function site_entity_id() {
+		$metaData      = get_option( 'rtrs_schema_settings' );
+		$site_category = ! empty( $metaData['site_category'] ) ? ( new Functions() )->sanitizeOutPut( $metaData['site_category'] ) : 'localBusiness';
 
 		return home_url( '#' . strtolower( $site_category ) );
 	}
@@ -1370,12 +1414,10 @@ class Schema {
 				$local_business['numberOfRooms'] = absint( $metaData['numberOfRooms'] );
 			}
 			// Checkbox settings store 'yes' / 'no' — 'no' is truthy, so never
-			// test these with empty(). 'no' is an explicit "pets not allowed";
-			// an unset / empty value is unknown and stays omitted.
-			$rtrs_pets_allowed = $metaData['petsAllowed'] ?? '';
-			if ( 'yes' === $rtrs_pets_allowed || 'no' === $rtrs_pets_allowed ) {
-				$local_business['petsAllowed'] = 'yes' === $rtrs_pets_allowed;
-			}
+			// test these with empty(). The switch defaults to OFF, so anything
+			// but 'yes' / true (unset, null, '', 'no', false) is boolean false.
+			$rtrs_pets_allowed             = $metaData['petsAllowed'] ?? '';
+			$local_business['petsAllowed'] = 'yes' === $rtrs_pets_allowed || true === $rtrs_pets_allowed;
 			$rtrs_amenities = $this->split_schema_list( $metaData['amenityFeature'] ?? '' );
 			if ( $rtrs_amenities ) {
 				$amenity_nodes = [];
@@ -1537,8 +1579,11 @@ class Schema {
 	 */
 	public function corporate_contacts_types() {
 		$corporate_contacts = rtrs()->get_options( 'rtrs_schema_corporate_contacts_settings' );
+		$corporate_contacts = is_array( $corporate_contacts ) ? $corporate_contacts : [];
 
-		$contact_type = isset( $corporate_contacts['type'] ) ? esc_attr( $corporate_contacts['type'] ) : '';
+		$contact_type = isset( $corporate_contacts['type'] ) && is_string( $corporate_contacts['type'] ) ? esc_attr( $corporate_contacts['type'] ) : '';
+		// Without a contact type there is no ContactPoint (the raw option is never printed).
+		$contact = [];
 		if ( $contact_type ) {
 			// Remove dashes and replace it with a space.
 			$contact_type = str_replace( '_', ' ', $contact_type );
@@ -1558,16 +1603,41 @@ class Schema {
 			if ( ! empty( $corporate_contacts['contactOption'] ) ) {
 				$contact['contactOption'] = esc_html( $corporate_contacts['contactOption'] );
 			}
-			if ( ! empty( $corporate_contacts['areaServed'] ) ) {
-				$contact['areaServed'] = $corporate_contacts['areaServed'];
+			$area_served = self::contact_list_values( $corporate_contacts['areaServed'] ?? [], Functions::getCountryList() );
+			if ( $area_served ) {
+				$contact['areaServed'] = $area_served;
 			}
-			if ( ! empty( $corporate_contacts['availableLanguage'] ) ) {
-				$contact['availableLanguage'] = $corporate_contacts['availableLanguage'];
+			$languages = self::contact_list_values( $corporate_contacts['availableLanguage'] ?? [], Functions::getLanguageList() );
+			if ( $languages ) {
+				$contact['availableLanguage'] = $languages;
 			}
-			$corporate_contacts = $contact;
 		}
 
-		return $corporate_contacts;
+		return $contact;
+	}
+
+	/**
+	 * Values of a corporate-contact multiselect that are keys of its option
+	 * list (country codes / language names), as plain text.
+	 *
+	 * @param mixed $values  Stored value (list, or a single string from older data).
+	 * @param array $allowed The field's options (key => label).
+	 * @return string[]
+	 */
+	private static function contact_list_values( $values, $allowed ) {
+		$allowed = is_array( $allowed ) ? $allowed : [];
+		$out     = [];
+		foreach ( is_array( $values ) ? $values : [ $values ] as $value ) {
+			if ( ! is_scalar( $value ) ) {
+				continue;
+			}
+			$value = (string) $value;
+			if ( '' !== $value && array_key_exists( $value, $allowed ) ) {
+				$out[] = wp_strip_all_tags( $value );
+			}
+		}
+
+		return array_values( array_unique( $out ) );
 	}
 
 	/**
@@ -1662,8 +1732,21 @@ class Schema {
 				}
 
 				if ( $schema_type && is_string( $schema_type ) ) {
-					$all_schema_id[]     = strtolower( $schema_type ) . '0';
-					$generatedAutoSchema = $this->autoSchemaOutput( $schema_type, $post_id );
+					// D28: an error in the build (ours, Pro's or a filter's) skips this
+					// schema only; the rest of the graph and the page still render.
+					$generatedAutoSchema = SchemaGuard::run(
+						function () use ( $schema_type, $post_id ) {
+							return $this->autoSchemaOutput( $schema_type, $post_id );
+						},
+						null,
+						'automatic ' . $schema_type . ' schema',
+						$post_id
+					);
+					if ( ! is_array( $generatedAutoSchema ) ) {
+						$generatedAutoSchema = [];
+					} else {
+						$all_schema_id[] = strtolower( $schema_type ) . '0';
+					}
 					foreach ( $generatedAutoSchema as $auto_generated ) {
 						$schema_graph_list[] = $auto_generated;
 					}
@@ -1740,7 +1823,13 @@ class Schema {
 	public function getJsonEncode( $data = [] ) {
 		$html = '';
 		if ( ! empty( $data ) && is_array( $data ) ) {
-			$json  = (string) wp_json_encode( $data, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG );
+			// D15: "@id" right after "@type" in every node (output only).
+			$data = SchemaKeyOrder::apply( $data );
+			// JSON_HEX_TAG: "<" and ">" become \u003C / \u003E, so no value can close
+			// the script element ("</script>") or open an HTML comment ("<!--").
+			// Quotes, apostrophes and "&" are inert inside <script>, so the other
+			// JSON_HEX_* flags are not needed; the output stays valid JSON-LD.
+			$json  = (string) JsonPrecision::encode( $data, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG );
 			$html .= '<script type="application/ld+json">' . str_replace( '</', '<\/', $json ) . '</script>';
 		}
 
@@ -1802,7 +1891,12 @@ class Schema {
 					break;
 
 				case 'faq':
-					$output[] = $this->build_faq_faqpage_schema( $metaData, $helper, $schema_key_id );
+					// Marked with its row: FaqPageFilter prints it only while its questions are on the page.
+					$faq_node = $this->build_faq_faqpage_schema( $metaData, $helper, $schema_key_id );
+					if ( is_array( $faq_node ) && isset( $metaData['schema_id'] ) && is_scalar( $metaData['schema_id'] ) ) {
+						$faq_node[ \Rtrs\Modules\Schema\Helpers\FaqSources::MARKER ] = \Rtrs\Modules\Schema\Helpers\FaqSources::SCHEMA_TAB . ':' . $metaData['schema_id'];
+					}
+					$output[] = $faq_node;
 					break;
 
 				case 'question_answer':
@@ -2730,7 +2824,7 @@ class Schema {
 			}
 		}
 		if ( ! empty( $techarticle['articleBody'] ) ) {
-			$techarticle['wordCount'] = str_word_count( wp_strip_all_tags( $techarticle['articleBody'] ) );
+			$techarticle['wordCount'] = Functions::count_words( $techarticle['articleBody'] );
 		}
 		if ( ! empty( $metaData['keywords'] ) ) {
 			$techarticle['keywords'] = $helper->sanitizeOutPut( $metaData['keywords'] );
@@ -3755,7 +3849,7 @@ class Schema {
 			}
 		}
 		if ( ! empty( $blogPosting['articleBody'] ) ) {
-			$blogPosting['wordCount'] = str_word_count( wp_strip_all_tags( $blogPosting['articleBody'] ) );
+			$blogPosting['wordCount'] = Functions::count_words( $blogPosting['articleBody'] );
 		}
 		$blogPosting_video = $this->build_embedded_video_schema( $metaData, $helper, $blogPosting['@id'], 'blogpostingvideo-' . $schema_key_id );
 		if ( ! empty( $blogPosting_video ) ) {
@@ -3857,7 +3951,7 @@ class Schema {
 			}
 		}
 		if ( ! empty( $newsArticle['articleBody'] ) ) {
-			$newsArticle['wordCount'] = str_word_count( wp_strip_all_tags( $newsArticle['articleBody'] ) );
+			$newsArticle['wordCount'] = Functions::count_words( $newsArticle['articleBody'] );
 		}
 		$newsArticle_video = $this->build_embedded_video_schema( $metaData, $helper, $newsArticle['@id'], 'newsarticlevideo-' . $schema_key_id );
 		if ( ! empty( $newsArticle_video ) ) {
@@ -3961,7 +4055,7 @@ class Schema {
 			}
 		}
 		if ( ! empty( $article['articleBody'] ) ) {
-			$article['wordCount'] = str_word_count( wp_strip_all_tags( $article['articleBody'] ) );
+			$article['wordCount'] = Functions::count_words( $article['articleBody'] );
 		}
 		$article_video = $this->build_embedded_video_schema( $metaData, $helper, $article['@id'], 'articlevideo-' . $schema_key_id );
 		if ( ! empty( $article_video ) ) {
@@ -4134,6 +4228,56 @@ class Schema {
 	 *
 	 * Public: shared with the Pro per-page LocalBusiness builder.
 	 */
+	/**
+	 * The post's meta description that prints: SchemaEngine AI's own or the
+	 * active SEO plugin's (SeoMeta::resolve_description()), else an SEO
+	 * plugin's stored value. Raw text; '' when none.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string
+	 */
+	public static function meta_description( $post_id ) {
+		$meta = '';
+		if ( class_exists( SeoMeta::class ) ) {
+			$resolved = SeoMeta::resolve_description( (int) $post_id );
+			$meta     = is_array( $resolved ) && isset( $resolved['value'] ) && is_string( $resolved['value'] ) ? $resolved['value'] : '';
+		}
+
+		return '' !== trim( $meta ) ? $meta : Functions::get_seo_meta_description( (int) $post_id );
+	}
+
+	/**
+	 * The automatic (template) schema description of a post (19.3, finding #7):
+	 * the meta description that prints, else the excerpt, else the content cut
+	 * at the last sentence end within the limit (or the last whole word with
+	 * "…"; Functions::schema_sentence_cut()). Plain text; '' when none.
+	 *
+	 * @param \WP_Post $post  Post (already the schema-safe copy for protected posts).
+	 * @param int      $limit Most characters for a description cut from the content.
+	 * @return string
+	 */
+	public function auto_description( $post, $limit = 250 ) {
+		if ( ! $post instanceof \WP_Post ) {
+			return '';
+		}
+		$meta = Functions::schema_plain_text( self::meta_description( $post->ID ) );
+		if ( '' !== trim( $meta ) ) {
+			return $meta;
+		}
+		if ( ! empty( $post->post_excerpt ) ) {
+			return $this->clean_schema_text( $post->post_excerpt );
+		}
+
+		return Functions::schema_sentence_cut( $this->clean_schema_text( $post->post_content ), $limit );
+	}
+
+	/**
+	 * Clean text for schema output.
+	 *
+	 * @param string $text    Text.
+	 * @param int    $max_len Most characters (0: no limit).
+	 * @return string
+	 */
 	public function clean_schema_text( $text, $max_len = 0 ) {
 		$text = strip_shortcodes( (string) $text );
 		// Decode once, space block tags and <br>, strip until stable, collapse whitespace.
@@ -4204,12 +4348,9 @@ class Schema {
 			$article['headline'] = $helper->sanitizeOutPut( $post->post_title );
 		}
 		$post_content = $this->clean_schema_text( $post->post_content );
-		if ( ! empty( $post->post_excerpt ) ) {
-			$article['description'] = $this->clean_schema_text( $post->post_excerpt );
-		} else {
-			if ( $post_content ) {
-				$article['description'] = Functions::schema_trim_text( $post_content, 250 );
-			}
+		$description  = $this->auto_description( $post );
+		if ( '' !== $description ) {
+			$article['description'] = $description;
 		}
 		// Privacy-safe author: no login-revealing archive url, opaque @id.
 		if ( ! empty( $author_person = SchemaFns::get_author_person( $post->post_author ) ) ) {
@@ -4228,9 +4369,11 @@ class Schema {
 		$article['datePublished'] = get_the_date( DATE_W3C, $post_id );
 		$article['dateModified']  = get_the_modified_date( DATE_W3C, $post_id );
 
-		if ( ! empty( $post->post_content ) ) {
-			$article['articleBody'] = Functions::schema_trim_text( $post_content, self::AUTO_ARTICLE_BODY_MAX, 0.8, false );
-			$article['wordCount']   = str_word_count( $post_content );
+		// 19.3, finding #8: one rule with the AI schema — the article body without the FAQ.
+		$body = \Rtrs\AI\ArticleBodySync::body_text( $post );
+		if ( '' !== $body ) {
+			$article['articleBody'] = \Rtrs\AI\ArticleBodySync::truncate( $body );
+			$article['wordCount']   = Functions::count_words( $body );
 		}
 		$article['publisher']        = [
 			'@id' => $site_schema_id,
@@ -4282,14 +4425,16 @@ class Schema {
 		$techArticle['datePublished'] = get_the_date( DATE_W3C, $post_id );
 		$techArticle['dateModified']  = get_the_modified_date( DATE_W3C, $post_id );
 
-		$raw_excerpt = ! empty( $post->post_excerpt ) ? $post->post_excerpt : $post_content;
-		if ( $raw_excerpt ) {
-			$techArticle['description'] = Functions::schema_trim_text( $this->clean_schema_text( $raw_excerpt ), 250 );
+		$description = $this->auto_description( $post );
+		if ( '' !== $description ) {
+			$techArticle['description'] = $description;
 		}
 
-		if ( ! empty( $post->post_content ) ) {
-			$techArticle['articleBody'] = Functions::schema_trim_text( $post_content, self::AUTO_ARTICLE_BODY_MAX, 0.8, false );
-			$techArticle['wordCount']   = str_word_count( $post_content );
+		// 19.3, finding #8: one rule with the AI schema — the article body without the FAQ.
+		$body = \Rtrs\AI\ArticleBodySync::body_text( $post );
+		if ( '' !== $body ) {
+			$techArticle['articleBody'] = \Rtrs\AI\ArticleBodySync::truncate( $body );
+			$techArticle['wordCount']   = Functions::count_words( $body );
 		}
 
 		// TechArticle-specific: extract tags as keywords.
@@ -4329,12 +4474,9 @@ class Schema {
 			$newsArticle['headline'] = $helper->sanitizeOutPut( $post->post_title );
 		}
 		$post_content = $this->clean_schema_text( $post->post_content );
-		if ( ! empty( $post->post_excerpt ) ) {
-			$newsArticle['description'] = $this->clean_schema_text( $post->post_excerpt );
-		} else {
-			if ( $post_content ) {
-				$newsArticle['description'] = Functions::schema_trim_text( $post_content, 250 );
-			}
+		$description = $this->auto_description( $post );
+		if ( '' !== $description ) {
+			$newsArticle['description'] = $description;
 		}
 		// Privacy-safe author: no login-revealing archive url, opaque @id.
 		if ( ! empty( $author_person = SchemaFns::get_author_person( $post->post_author ) ) ) {
@@ -4351,9 +4493,11 @@ class Schema {
 		}
 		$newsArticle['datePublished'] = get_the_date( DATE_W3C, $post_id );
 		$newsArticle['dateModified']  = get_the_modified_date( DATE_W3C, $post_id );
-		if ( ! empty( $post->post_content ) ) {
-			$newsArticle['articleBody'] = Functions::schema_trim_text( $post_content, self::AUTO_ARTICLE_BODY_MAX, 0.8, false );
-			$newsArticle['wordCount']   = str_word_count( $post_content );
+		// 19.3, finding #8: one rule with the AI schema — the article body without the FAQ.
+		$body = \Rtrs\AI\ArticleBodySync::body_text( $post );
+		if ( '' !== $body ) {
+			$newsArticle['articleBody'] = \Rtrs\AI\ArticleBodySync::truncate( $body );
+			$newsArticle['wordCount']   = Functions::count_words( $body );
 		}
 		$newsArticle['publisher']        = [
 			'@id' => $site_schema_id,
@@ -4387,11 +4531,9 @@ class Schema {
 			$blogPosting['headline'] = $helper->sanitizeOutPut( $post->post_title );
 		}
 		$post_content = $this->clean_schema_text( $post->post_content );
-		$raw_excerpt = ! empty( $post->post_excerpt )
-			? Functions::html_to_text( $post->post_excerpt, true )
-			: ( $post_content ? $post_content : '' );
-		if ( $raw_excerpt ) {
-			$blogPosting['description'] = Functions::schema_trim_text( $raw_excerpt, 250 );
+		$description  = $this->auto_description( $post );
+		if ( '' !== $description ) {
+			$blogPosting['description'] = $description;
 		}
 		// Privacy-safe author: no login-revealing archive url, opaque @id.
 		if ( ! empty( $author_person = SchemaFns::get_author_person( $post->post_author ) ) ) {
@@ -4408,9 +4550,11 @@ class Schema {
 		}
 		$blogPosting['datePublished'] = get_the_date( DATE_W3C, $post_id );
 		$blogPosting['dateModified']  = get_the_modified_date( DATE_W3C, $post_id );
-		if ( ! empty( $post->post_content ) ) {
-			$blogPosting['articleBody'] = Functions::schema_trim_text( $post_content, self::AUTO_ARTICLE_BODY_MAX, 0.8, false );
-			$blogPosting['wordCount']   = str_word_count( $post_content );
+		// 19.3, finding #8: one rule with the AI schema — the article body without the FAQ.
+		$body = \Rtrs\AI\ArticleBodySync::body_text( $post );
+		if ( '' !== $body ) {
+			$blogPosting['articleBody'] = \Rtrs\AI\ArticleBodySync::truncate( $body );
+			$blogPosting['wordCount']   = Functions::count_words( $body );
 		}
 		$blogPosting['publisher']        = [
 			'@id' => $site_schema_id,

@@ -65,6 +65,7 @@ class DiviFaq {
 	 *
 	 * @return void
 	 */
+	// phpcs:ignore PHPCompatibility.FunctionNameRestrictions.ReservedFunctionNames.MethodDoubleUnderscore -- SingletonTrait hook name (called by its constructor), not a PHP magic method; renaming it would break every singleton.
 	private function __instance() {
 		// Fired by Divi (theme or Divi Builder plugin) once its builder framework is
 		// loaded and before modules are created — the point to add module fields.
@@ -150,10 +151,8 @@ class DiviFaq {
 	}
 
 	/**
-	 * Add (or replace with) the FAQPage built from enabled Divi accordions.
-	 *
-	 * Divi content takes precedence over any FAQPage already in the graph
-	 * (stored FAQ meta, AI, Schema tab); the graph ends with at most one FAQPage.
+	 * Add the FAQPage built from enabled Divi accordions (marked "divi";
+	 * FaqPageFilter keeps one FAQPage per page, on-page accordions first).
 	 *
 	 * @param array $schema_graph_list Schema graph.
 	 * @param int   $post_id           Post being rendered.
@@ -193,73 +192,17 @@ class DiviFaq {
 		$faq_id              = trailingslashit( $permalink ) . '#faq';
 		$this->faq_schema_id = $faq_id;
 
-		$faq_node = [
-			'@type'      => 'FAQPage',
-			'@id'        => $faq_id,
-			'url'        => $permalink,
-			'mainEntity' => $main_entity,
+		// FaqPageFilter keeps one FAQPage (an on-page accordion before the saved
+		// FAQ and the Schema tab) and points references at it.
+		$schema_graph_list[] = [
+			'@type'                                          => 'FAQPage',
+			'@id'                                            => $faq_id,
+			'url'                                            => $permalink,
+			'mainEntity'                                     => $main_entity,
+			\Rtrs\Modules\Schema\Helpers\FaqSources::MARKER => \Rtrs\Modules\Schema\Helpers\FaqSources::DIVI,
 		];
 
-		$replaced    = false;
-		$removed     = false;
-		$dropped_ids = [];
-		foreach ( $schema_graph_list as $idx => $schema ) {
-			if ( ! is_array( $schema ) || 'FAQPage' !== ( $schema['@type'] ?? '' ) ) {
-				continue;
-			}
-
-			if ( ! empty( $schema['@id'] ) && is_string( $schema['@id'] ) && $faq_id !== $schema['@id'] ) {
-				$dropped_ids[ $schema['@id'] ] = true;
-			}
-
-			if ( ! $replaced ) {
-				$schema_graph_list[ $idx ] = $faq_node;
-				$replaced                  = true;
-			} else {
-				unset( $schema_graph_list[ $idx ] );
-				$removed = true;
-			}
-		}
-
-		if ( $removed ) {
-			$schema_graph_list = array_values( $schema_graph_list );
-		}
-
-		if ( ! $replaced ) {
-			$schema_graph_list[] = $faq_node;
-		}
-
-		// Point references to replaced FAQPage nodes (e.g. WebPage.mainEntity) at the new node.
-		if ( $dropped_ids ) {
-			$schema_graph_list = self::remap_refs( $schema_graph_list, $dropped_ids, $faq_id );
-		}
-
 		return $schema_graph_list;
-	}
-
-	/**
-	 * Recursively rewrite `{"@id": old}` references to a new @id.
-	 *
-	 * Only pure reference objects (a single `@id` key) are rewritten; full
-	 * nodes and all other values are left untouched.
-	 *
-	 * @param array  $value   Graph or sub-array.
-	 * @param array  $old_ids Map of old @id => true.
-	 * @param string $new_id  Replacement @id.
-	 * @return array
-	 */
-	private static function remap_refs( array $value, array $old_ids, $new_id ) {
-		if ( 1 === count( $value ) && isset( $value['@id'] ) && is_string( $value['@id'] ) && isset( $old_ids[ $value['@id'] ] ) ) {
-			return [ '@id' => $new_id ];
-		}
-
-		foreach ( $value as $key => $item ) {
-			if ( is_array( $item ) ) {
-				$value[ $key ] = self::remap_refs( $item, $old_ids, $new_id );
-			}
-		}
-
-		return $value;
 	}
 
 	/**

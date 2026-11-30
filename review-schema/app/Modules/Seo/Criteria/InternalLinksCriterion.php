@@ -67,7 +67,7 @@ class InternalLinksCriterion implements CriterionInterface {
 				isset( $issue['severity'] ) && 'critical' === $issue['severity'] ? 'high' : 'med',
 				$message,
 				'',
-				$this->impact_label( isset( $issue['points'] ) ? $issue['points'] : 0 ),
+				(int) ( isset( $issue['points'] ) ? $issue['points'] : 0 ),
 				isset( $issue['effort'] ) ? ucfirst( $issue['effort'] ) : 'Low',
 				isset( $issue['apply'] ) ? $issue['apply'] : null
 			);
@@ -76,20 +76,6 @@ class InternalLinksCriterion implements CriterionInterface {
 		$result         = new CriterionResult( (int) $analysis['score'], $details, $suggestions );
 		$result->checks = isset( $analysis['checks'] ) ? $analysis['checks'] : [];
 		return $result;
-	}
-
-	/**
-	 * Format the recoverable points for a suggestion impact label.
-	 *
-	 * @param int $points Points impact from the analyzer (negative = lost).
-	 * @return string Empty string when there is nothing to recover.
-	 */
-	private function impact_label( $points ) {
-		$points = (int) $points;
-		if ( 0 === $points ) {
-			return '';
-		}
-		return sprintf( '+%d pts', abs( $points ) );
 	}
 
 	/**
@@ -103,12 +89,13 @@ class InternalLinksCriterion implements CriterionInterface {
 	 * @param array|null $apply  Optional "Improve with AI" hint, e.g. [ 'target' => 'internal_links' ].
 	 * @return array
 	 */
-	private function suggestion( $sev, $title, $body, $impact, $effort, $apply = null ) {
+	private function suggestion( $sev, $title, $body, $points, $effort, $apply = null ) {
 		$row = [
 			'sev'    => $sev,
 			'title'  => $title,
 			'body'   => $body,
-			'impact' => $impact,
+			'impact' => '',
+			'points' => abs( (int) $points ),
 			'effort' => $effort,
 		];
 		if ( null !== $apply ) {

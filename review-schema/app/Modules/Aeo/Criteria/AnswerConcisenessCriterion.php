@@ -77,7 +77,7 @@ class AnswerConcisenessCriterion extends AbstractAeoCriterion {
 		$longest   = 0;
 		$long_rows = [];
 		foreach ( $paragraphs as $paragraph ) {
-			$words = str_word_count( $paragraph );
+			$words = \Rtrs\Helpers\Functions::count_words( $paragraph );
 			if ( $words > $longest ) {
 				$longest = $words;
 			}
@@ -97,7 +97,7 @@ class AnswerConcisenessCriterion extends AbstractAeoCriterion {
 
 		// Passive voice reads clunky when spoken by assistants. Flag it when a
 		// large share of sentences are passive (needs enough sentences to judge).
-		$sentences    = AeoContent::sentences( $context->plain_text() );
+		$sentences    = $context->sentences(); // D22: body sentences only.
 		$passive      = 0;
 		foreach ( $sentences as $sentence ) {
 			if ( AeoContent::is_passive( $sentence ) ) {
@@ -115,7 +115,7 @@ class AnswerConcisenessCriterion extends AbstractAeoCriterion {
 			$this->check(
 				sprintf(
 					/* translators: 1: concise paragraphs, 2: total paragraphs. */
-					__( 'Concise paragraphs (%1$d/%2$d at <=90 words)', 'review-schema' ),
+					__( 'Concise paragraphs (%1$d/%2$d at 90 words or fewer)', 'review-schema' ),
 					$concise,
 					$total
 				),
@@ -169,22 +169,22 @@ class AnswerConcisenessCriterion extends AbstractAeoCriterion {
 					__( 'These paragraphs exceed 90 words, so an answer engine can\'t cleanly quote them: %s. Split each one or lead with a 1-2 sentence summary.', 'review-schema' ),
 					$list
 				),
-				sprintf(
-					/* translators: %d: recoverable points. */
-					__( '+%d pts', 'review-schema' ),
-					$recoverable
-				),
+				$recoverable,
 				'Low'
 			);
 		}
 
 		if ( ! $low_passive ) {
-			$suggestions[] = $this->suggestion(
-				'med',
-				__( 'Prefer active voice for spoken answers', 'review-schema' ),
-				__( 'A large share of sentences use passive voice, which sounds clunky when read aloud by assistants. Rewrite "X was done by Y" as "Y did X".', 'review-schema' ),
-				__( '+10 pts', 'review-schema' ),
-				'Med'
+			$suggestions[] = array_merge(
+				$this->suggestion(
+					'med',
+					__( 'Prefer active voice for spoken answers', 'review-schema' ),
+					__( 'A large share of sentences use passive voice, which sounds clunky when read aloud by assistants. Rewrite "X was done by Y" as "Y did X".', 'review-schema' ),
+					10,
+					'Med'
+				),
+				// Suggestion kind for the MCP fix map (no AI fix target).
+				[ 'kind' => 'passive_voice' ]
 			);
 		}
 

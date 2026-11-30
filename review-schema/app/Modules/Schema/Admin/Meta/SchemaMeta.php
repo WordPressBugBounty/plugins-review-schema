@@ -3,6 +3,7 @@
 namespace Rtrs\Modules\Schema\Admin\Meta;
 
 use Rtrs\Helpers\Functions;
+use Rtrs\Helpers\RawSchemaPolicy;
 use Rtrs\Traits\SingletonTrait;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -103,7 +104,27 @@ class SchemaMeta {
 				"<a href='https://validator.schema.org/' target='_blank'>" . esc_html__( 'Test your structured data', 'review-schema' ) . '</a>'
 			) ,
 		];
-		return $settings_fields;
+		return $this->raw_json_fields_readonly( $settings_fields );
+	}
+
+	/**
+	 * Raw JSON fields (RawSchemaPolicy::FIELDS) are read-only, with an
+	 * explanation, for users who may not write raw schema JSON.
+	 *
+	 * @param array $fields Schema fields.
+	 * @return array
+	 */
+	private function raw_json_fields_readonly( $fields ) {
+		if ( RawSchemaPolicy::can_edit( (int) get_the_ID() ) ) {
+			return $fields;
+		}
+		foreach ( $fields as $i => $field ) {
+			if ( in_array( $field['name'] ?? '', RawSchemaPolicy::FIELDS, true ) ) {
+				$fields[ $i ]['readonly'] = true;
+				$fields[ $i ]['desc']     = esc_html( RawSchemaPolicy::notice() );
+			}
+		}
+		return $fields;
 	}
 
 	/**

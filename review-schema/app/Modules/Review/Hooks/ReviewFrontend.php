@@ -5,6 +5,7 @@ namespace Rtrs\Modules\Review\Hooks;
 use Rtcl\Controllers\Hooks\Comments;
 use Rtrs\Controllers\Admin\ProCompatibilityNotice;
 use Rtrs\Helpers\Functions;
+use Rtrs\Modules\Review\Helpers\RecaptchaSecret;
 use Rtrs\Modules\Review\Helpers\ReviewFns;
 use Rtrs\Traits\SingletonTrait;
 use WC_Comments;
@@ -329,15 +330,13 @@ class ReviewFrontend {
 	 * Google recaptcha check, validate and catch the spammer.
 	 */
 	private function is_valid_captcha( $captcha ) {
-		$recaptcha_secretkey = rtrs()->get_options( 'rtrs_review_settings', [ 'recaptcha_secretkey', '' ] );
-
-		// POST with the secret in the body: a URL ends up in proxy and debug logs.
+		// The secret goes in the POST body, never in the URL (logs, proxies).
 		$check_recaptcha = wp_remote_post(
 			'https://www.google.com/recaptcha/api/siteverify',
 			[
 				'timeout' => 10,
 				'body'    => [
-					'secret'   => (string) $recaptcha_secretkey,
+					'secret'   => (string) RecaptchaSecret::get(),
 					'response' => (string) $captcha,
 					'remoteip' => isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '',
 				],
@@ -363,7 +362,7 @@ class ReviewFrontend {
 	public function verify_google_recaptcha( $comment_post_id ) {
 		$p_meta              = Functions::getMetaByPostType( get_post_type( $comment_post_id ) );
 		$recaptcha           = ( isset( $p_meta['recaptcha'] ) && $p_meta['recaptcha'][0] == '1' );
-		$recaptcha_secretkey = rtrs()->get_options( 'rtrs_review_settings', [ 'recaptcha_secretkey', '' ] );
+		$recaptcha_secretkey = RecaptchaSecret::get();
 		if ( ! $recaptcha || ! $recaptcha_secretkey ) {
 			return true;
 		}
@@ -589,27 +588,15 @@ class ReviewFrontend {
 			$isShow = 'show';
 		}
 		add_comment_meta( $comment_id, 'rtrs_review_gdpr_consent', $isShow );
-		// add pros & cons
-		$rt_pros_cons = [];
-		if ( isset( $_POST['rt_pros'] ) && is_array( $_POST['rt_pros'] ) && ( '' !== $_POST['rt_pros'] ) ) {
-			$rt_pros = array_map( 'sanitize_text_field', wp_unslash( $_POST['rt_pros'] ) );
-			$rt_pros = array_filter( $rt_pros );
-			if ( $rt_pros ) {
-				$rt_pros_cons['pros'] = $rt_pros;
-			}
-		}
-		if ( isset( $_POST['rt_cons'] ) && is_array( $_POST['rt_cons'] ) && ( '' !== $_POST['rt_cons'] ) ) {
-			$rt_cons = array_map( 'sanitize_text_field', wp_unslash( $_POST['rt_cons'] ) );
-			$rt_cons = array_filter( $rt_cons );
-			if ( $rt_cons ) {
-				$rt_pros_cons['cons'] = $rt_cons;
-			}
-		}
-		// Each list is capped at the review-form pros/cons limit (default 3, filterable).
+		// add pros & cons — limited on the server, not only in the form. Each list
+		// is capped at the review-form pros/cons limit (default 3, `rtrs_pros_cons_limit`).
+		$rt_pros_cons    = [];
 		$pros_cons_limit = ReviewFns::getProsConsLimit( (int) $post_id, 'review' );
-		foreach ( [ 'pros', 'cons' ] as $list_key ) {
-			if ( isset( $rt_pros_cons[ $list_key ] ) ) {
-				$rt_pros_cons[ $list_key ] = ReviewFns::clampList( $rt_pros_cons[ $list_key ], $pros_cons_limit );
+		foreach ( [ 'pros' => 'rt_pros', 'cons' => 'rt_cons' ] as $pros_cons_key => $pros_cons_field ) {
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashed, sanitized and limited by ReviewFns::sanitizeProsCons().
+			$pros_cons_items = ReviewFns::sanitizeProsCons( isset( $_POST[ $pros_cons_field ] ) ? $_POST[ $pros_cons_field ] : null, $pros_cons_limit );
+			if ( $pros_cons_items ) {
+				$rt_pros_cons[ $pros_cons_key ] = $pros_cons_items;
 			}
 		}
 		if ( isset( $rt_pros_cons['pros'] ) || isset( $rt_pros_cons['cons'] ) ) {
@@ -1033,13 +1020,13 @@ class ReviewFrontend {
 
 		$args['fields'] = [];
 		$name_field_placeholder   = ! empty( $string_text['name_field_placeholder'] ) ? $string_text['name_field_placeholder'] : '';
-		$args['fields']['author'] = '<div class="rtrs-form-group"><input id="name" class="rtrs-form-control" placeholder="' . $name_field_placeholder . ( $req ? '*' : '' ) . '" name="author"  type="text" value="' . esc_attr( $commenter['comment_author'] ) . '" size="30"' . ( $req ? " required='required' aria-required='true'" : '' ) . ' /></div>';
+		$args['fields']['author'] = '<div class="rtrs-form-group"><input id="name" class="rtrs-form-control" placeholder="' . esc_attr( $name_field_placeholder . ( $req ? '*' : '' ) ) . '" name="author"  type="text" value="' . esc_attr( $commenter['comment_author'] ) . '" size="30"' . ( $req ? " required='required' aria-required='true'" : '' ) . ' /></div>';
 		$email_field_placeholder = ! empty( $string_text['email_field_placeholder'] ) ? $string_text['email_field_placeholder'] : '';
-		$args['fields']['email'] = '<div class="rtrs-form-group"><input id="email" class="rtrs-form-control" placeholder="' . $email_field_placeholder . ( $req ? '*' : '' ) . '" name="email"  type="text" value="' . esc_attr( $commenter['comment_author_email'] ) . '" size="30"' . ( $req ? " required='required' aria-required='true'" : '' ) . ' /></div>';
+		$args['fields']['email'] = '<div class="rtrs-form-group"><input id="email" class="rtrs-form-control" placeholder="' . esc_attr( $email_field_placeholder . ( $req ? '*' : '' ) ) . '" name="email"  type="text" value="' . esc_attr( $commenter['comment_author_email'] ) . '" size="30"' . ( $req ? " required='required' aria-required='true'" : '' ) . ' /></div>';
 
 		if ( $website ) {
 			$website_field_placeholder = ! empty( $string_text['website_field_placeholder'] ) ? $string_text['website_field_placeholder'] : '';
-			$args['fields']['url']     = '<div class="rtrs-form-group"><input id="url" class="rtrs-form-control" placeholder="' . $website_field_placeholder . '" name="url" type="text" value="' . esc_url( $commenter['comment_author_url'] ) . '" size="30"/></div>';
+			$args['fields']['url']     = '<div class="rtrs-form-group"><input id="url" class="rtrs-form-control" placeholder="' . esc_attr( $website_field_placeholder ) . '" name="url" type="text" value="' . esc_url( $commenter['comment_author_url'] ) . '" size="30"/></div>';
 		}
 
 		$args['id_form']            = 'comment_form';
@@ -1062,18 +1049,18 @@ class ReviewFrontend {
 		$args['comment_field'] = '';
 		if ( $title ) {
 			$title_field_placeholder = ! empty( $string_text['title_field_placeholder'] ) ? $string_text['title_field_placeholder'] : '';
-			$args['comment_field']   = '<div class="rtrs-form-group rtrs-hide-reply"><input id="rt_title" class="rtrs-form-control" placeholder="' . $title_field_placeholder . '" name="rt_title" type="text" value="" size="30" aria-required="true"></div>';
+			$args['comment_field']   = '<div class="rtrs-form-group rtrs-hide-reply"><input id="rt_title" class="rtrs-form-control" placeholder="' . esc_attr( $title_field_placeholder ) . '" name="rt_title" type="text" value="" size="30" aria-required="true"></div>';
 		}
 
 		$comment_field_placeholder = ! empty( $string_text['comment_field_placeholder'] ) ? $string_text['comment_field_placeholder'] : '';
 
-		$args['comment_field'] .= '<div class="rtrs-form-group"><textarea id="message" class="rtrs-form-control" placeholder="' . $comment_field_placeholder . '"  name="comment" required="required"  aria-required="true" rows="6" cols="45"></textarea></div>';
+		$args['comment_field'] .= '<div class="rtrs-form-group"><textarea id="message" class="rtrs-form-control" placeholder="' . esc_attr( $comment_field_placeholder ) . '"  name="comment" required="required"  aria-required="true" rows="6" cols="45"></textarea></div>';
 		$args['comment_field'] .= '<input type="hidden" id="gRecaptchaResponse" name="gRecaptchaResponse" value="">';
 
 		if ( is_user_logged_in() ) {
 			if ( $website ) {
 				$website_field_placeholder = ! empty( $string_text['website_field_placeholder'] ) ? $string_text['website_field_placeholder'] : '';
-				$args['comment_field']    .= '<div class="rtrs-form-group rtrs-hide-reply"><input id="url" class="rtrs-form-control" placeholder="' . $website_field_placeholder . '" name="url" type="url" value="' . esc_url( $commenter['comment_author_url'] ) . '" size="30"/></div>';
+				$args['comment_field']    .= '<div class="rtrs-form-group rtrs-hide-reply"><input id="url" class="rtrs-form-control" placeholder="' . esc_attr( $website_field_placeholder ) . '" name="url" type="url" value="' . esc_url( $commenter['comment_author_url'] ) . '" size="30"/></div>';
 			}
 			$args['comment_field'] .= $this->comment_field_after();
 		} else {

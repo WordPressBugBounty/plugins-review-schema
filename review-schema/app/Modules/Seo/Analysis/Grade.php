@@ -15,8 +15,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Class Grade
  *
- * Thresholds intentionally match the frontend D5 renderer (qGrade in
- * src/js/admin.js) so the server and UI agree on letter grades.
+ * One grade scale for every channel (from_score()); the editor scripts'
+ * fallbacks match it, so the server and UI agree on letter grades.
  */
 class Grade {
 
@@ -59,10 +59,13 @@ class Grade {
 	}
 
 	/**
-	 * Convert a 0-100 score to a letter grade.
+	 * Convert a 0-100 score to a letter grade: the one scale every channel
+	 * (schema, SEO, AEO, GEO) uses everywhere a grade is shown — panels, MCP
+	 * tools, the site report (17.5c). The editor scripts' fallbacks
+	 * (rtrsGrade in src/js/admin.js and the src/ai/js panels) match it.
 	 *
 	 * @param int $score Score 0-100.
-	 * @return string Grade label (A+, A, B, C, D).
+	 * @return string Grade: A+ 95–100, A 90–94, B 80–89, C 70–79, D 50–69, F below 50.
 	 */
 	public static function from_score( $score ) {
 		$score = (int) $score;
@@ -75,10 +78,13 @@ class Grade {
 		if ( $score >= 80 ) {
 			return 'B';
 		}
-		if ( $score >= 65 ) {
+		if ( $score >= 70 ) {
 			return 'C';
 		}
-		return 'D';
+		if ( $score >= 50 ) {
+			return 'D';
+		}
+		return 'F';
 	}
 
 	/**
@@ -89,5 +95,30 @@ class Grade {
 	 */
 	public static function status( $score ) {
 		return (int) $score >= 65 ? 'ok' : 'warn';
+	}
+
+	/**
+	 * Status of a criterion, consistent with its checks: 'ok' only when the
+	 * value is in the passing band AND none of its scoring checks failed
+	 * ('warn' / 'fail' rows). Passing rows and advisory rows ('suggestion',
+	 * 'info') do not hold the status back. Used wherever a criterion status is
+	 * set, so a passing status never sits over a warning check.
+	 *
+	 * @param int     $score  Criterion value 0-100.
+	 * @param array[] $checks Criterion checklist rows (label, status).
+	 * @return string 'ok' | 'warn'
+	 */
+	public static function criterion_status( $score, $checks ) {
+		if ( 'ok' !== self::status( $score ) ) {
+			return 'warn';
+		}
+		foreach ( is_array( $checks ) ? $checks : [] as $check ) {
+			$status = is_array( $check ) && isset( $check['status'] ) ? (string) $check['status'] : '';
+			if ( 'warn' === $status || 'warning' === $status || 'fail' === $status ) {
+				return 'warn';
+			}
+		}
+
+		return 'ok';
 	}
 }

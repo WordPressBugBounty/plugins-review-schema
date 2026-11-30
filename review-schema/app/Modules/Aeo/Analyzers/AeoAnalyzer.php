@@ -20,7 +20,9 @@ use Rtrs\Modules\Aeo\Criteria\FaqPresenceCriterion;
 use Rtrs\Modules\Aeo\Criteria\SnippetFitCriterion;
 use Rtrs\Modules\Aeo\Criteria\VoicePhrasingCriterion;
 use Rtrs\Modules\Seo\Analysis\AnalysisContext;
+use Rtrs\Modules\Seo\Analysis\CheckActions;
 use Rtrs\Modules\Seo\Analysis\Grade;
+use Rtrs\Modules\Seo\Analysis\SeoSuggestions;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -57,7 +59,7 @@ class AeoAnalyzer {
 				'key'     => $criterion->key(),
 				'name'    => $criterion->name(),
 				'value'   => $value,
-				'status'  => Grade::status( $value ),
+				'status'  => Grade::criterion_status( $value, $result->checks ),
 				'issues'  => count( $result->details ),
 				'details' => array_values( $result->details ),
 				'checks'  => array_values( $result->checks ),
@@ -69,7 +71,7 @@ class AeoAnalyzer {
 			$weight_total += $criterion->weight();
 
 			foreach ( $result->suggestions as $suggestion ) {
-				$suggestions[] = $suggestion;
+				$suggestions[] = SeoSuggestions::for_criterion( SeoSuggestions::cap_impact( $suggestion, $value ), $criterion->key() );
 			}
 		}
 
@@ -92,6 +94,8 @@ class AeoAnalyzer {
 
 		$channel = [
 			'key'         => 'aeo',
+			// Fingerprint of the analyzed content (internal; see AiVerifyStore).
+			'content_sig' => $context->fingerprint(),
 			'label'       => 'AEO',
 			'long'        => __( 'Answer Engine Optimization', 'review-schema' ),
 			'score'       => $score,
@@ -112,7 +116,8 @@ class AeoAnalyzer {
 		 * @param int             $post_id Post ID.
 		 * @param AnalysisContext $context Shared analysis context.
 		 */
-		return apply_filters( 'rtrs_aeo_analysis', $channel, $post_id, $context );
+		// Standard (non-AI) fix actions; applied after the filter so Pro criteria get them too.
+		return CheckActions::decorate( apply_filters( 'rtrs_aeo_analysis', $channel, $post_id, $context ), $post_id );
 	}
 
 	/**

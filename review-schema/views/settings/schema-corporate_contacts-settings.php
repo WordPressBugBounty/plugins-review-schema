@@ -42,13 +42,13 @@ $rtrs_options = [
 	'url'               => [
 		'title'       => esc_html__( 'URL', 'review-schema' ),
 		'description' => esc_html__( 'The URL of contact page.', 'review-schema' ),
-		'type'        => 'text',
+		'type'        => 'url',
 		'placeholder' => 'https://',
 		'class'       => 'regular-text',
 	],
 	'email'             => [
 		'title' => esc_html__( 'Email', 'review-schema' ),
-		'type'  => 'text',
+		'type'  => 'email',
 		'class' => 'regular-text',
 	],
 	'contactOption'     => [

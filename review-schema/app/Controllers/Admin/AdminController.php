@@ -15,5 +15,6 @@ class AdminController {
 		new AdminSettings();
 		new Notifications();
 		new ProCompatibilityNotice();
+		new McpAccessSave();
 	}
 }

@@ -57,7 +57,10 @@ class VoicePhrasingCriterion extends AbstractAeoCriterion {
 	 * @return CriterionResult
 	 */
 	public function evaluate( AnalysisContext $context ) {
-		$sentences = AeoContent::sentences( $context->plain_text() );
+		// D22: the length is measured on body sentences (headings and list labels are not sentences);
+		// question phrasing still counts question headings.
+		$sentences = $context->sentences();
+		$questions = AeoContent::sentences( $context->plain_text() );
 		$count     = count( $sentences );
 
 		if ( 0 === $count ) {
@@ -71,17 +74,21 @@ class VoicePhrasingCriterion extends AbstractAeoCriterion {
 		$has_question = false;
 		$long_rows    = [];
 		foreach ( $sentences as $sentence ) {
-			$sentence_words = str_word_count( $sentence );
+			$sentence_words = \Rtrs\Helpers\Functions::count_words( $sentence );
 			$words         += $sentence_words;
-			if ( ! $has_question && '?' === substr( $sentence, -1 ) ) {
-				$has_question = true;
-			}
 			if ( $sentence_words > self::LONG_SENTENCE ) {
 				$long_rows[] = [
 					'preview' => $this->preview( $sentence ),
 					'words'   => $sentence_words,
 					'text'    => $sentence,
 				];
+			}
+		}
+
+		foreach ( $questions as $sentence ) {
+			if ( '?' === substr( $sentence, -1 ) ) {
+				$has_question = true;
+				break;
 			}
 		}
 
@@ -129,8 +136,11 @@ class VoicePhrasingCriterion extends AbstractAeoCriterion {
 
 		$checks = [
 			$this->check( $avg_label, $average <= 20 ),
-			$this->check( __( 'Includes natural question phrasing', 'review-schema' ), $has_question ),
+			$this->check( $has_question ? __( 'Includes natural question phrasing', 'review-schema' ) : __( 'No natural question phrasing', 'review-schema' ), $has_question ),
 		];
+		if ( ! $has_question ) {
+			$checks[1]['kind'] = 'no_question'; // Check kind for the MCP fix map.
+		}
 
 		// Name each long sentence only when the average is actually over target,
 		// so a perfect (avg-based) score never shows "too long" warnings.
@@ -183,7 +193,7 @@ class VoicePhrasingCriterion extends AbstractAeoCriterion {
 				'med',
 				__( 'Use shorter, conversational sentences', 'review-schema' ),
 				$body,
-				__( '+6 pts', 'review-schema' ),
+				6,
 				'Med'
 			);
 		} elseif ( $average > 16 ) {
@@ -193,12 +203,22 @@ class VoicePhrasingCriterion extends AbstractAeoCriterion {
 				'low',
 				__( 'Tighten sentences for voice search', 'review-schema' ),
 				__( 'Sentences average 17-20 words — already conversational, but trimming them toward 15-16 words lets a voice assistant read a cleaner, quicker answer.', 'review-schema' ),
-				sprintf(
-					/* translators: %d: recoverable points. */
-					__( '+%d pts', 'review-schema' ),
-					max( 0, 100 - $value )
-				),
+				max( 0, 100 - $value ),
 				'Low'
+			);
+		}
+
+		// A question would add its 5 points (the score is below 100 without one).
+		if ( ! $has_question && $value < 100 ) {
+			$suggestions[] = array_merge(
+				$this->suggestion(
+					'low',
+					__( 'Phrase a heading as a question', 'review-schema' ),
+					__( 'Voice searches are spoken as questions. Turn a heading into the question its section answers (e.g. "How often should you water a fern?") so assistants can match it.', 'review-schema' ),
+					min( 5, 100 - $value ),
+					'Low'
+				),
+				[ 'kind' => 'no_question' ] // Suggestion kind for the MCP fix map.
 			);
 		}
 

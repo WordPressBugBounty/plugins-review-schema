@@ -81,6 +81,7 @@ class DuplicateEntityFilter {
 	 *
 	 * @return void
 	 */
+	// phpcs:ignore PHPCompatibility.FunctionNameRestrictions.ReservedFunctionNames.MethodDoubleUnderscore -- SingletonTrait hook name (called by its constructor), not a PHP magic method; renaming it would break every singleton.
 	private function __instance() {
 		add_filter( 'rtrs_schema_graph_data', [ $this, 'filter_graph' ], 101 );
 		add_filter( 'rtrs_ai_schema_before_render', [ $this, 'filter_graph' ], 101 );

@@ -225,7 +225,9 @@ class SitemapIndex {
 			return null;
 		}
 
-		$response = wp_remote_get(
+		// Safe-URL rules for the configured URL and each redirect (no private or
+		// loopback hosts other than this site's own).
+		$response = wp_safe_remote_get(
 			$url,
 			[
 				'timeout'     => 10,

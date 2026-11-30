@@ -14,6 +14,7 @@
 namespace Rtrs\Modules\Seo\Analyzers;
 
 use Rtrs\Modules\Seo\Analysis\AnalysisContext;
+use Rtrs\Modules\Seo\Analysis\CheckActions;
 use Rtrs\Modules\Seo\Analysis\CriterionResult;
 use Rtrs\Modules\Seo\Analysis\Grade;
 use Rtrs\Modules\Seo\Analysis\SeoSuggestions;
@@ -59,7 +60,10 @@ class SeoAnalyzer {
 			if ( null !== $tm_override && 'title_meta' === $criterion->key() ) {
 				$analysis = TitleMetaAnalyzer::analyze_strings(
 					isset( $tm_override['title'] ) ? $tm_override['title'] : '',
-					isset( $tm_override['meta'] ) ? $tm_override['meta'] : ''
+					isset( $tm_override['meta'] ) ? $tm_override['meta'] : '',
+					isset( $tm_override['meta_source'] ) ? $tm_override['meta_source'] : 'live',
+					isset( $tm_override['meta_owner'] ) ? $tm_override['meta_owner'] : '',
+					isset( $tm_override['meta_reason'] ) ? $tm_override['meta_reason'] : ''
 				);
 				$result = self::result_from_title_meta( $analysis );
 			} else {
@@ -87,7 +91,7 @@ class SeoAnalyzer {
 				'key'     => $criterion->key(),
 				'name'    => $criterion->name(),
 				'value'   => $value,
-				'status'  => Grade::status( $value ),
+				'status'  => Grade::criterion_status( $value, $result->checks ),
 				'issues'  => count( $result->details ),
 				'details' => array_values( $result->details ),
 				'checks'  => array_values( $result->checks ),
@@ -99,7 +103,7 @@ class SeoAnalyzer {
 			$weight_total += $criterion->weight();
 
 			foreach ( $result->suggestions as $suggestion ) {
-				$suggestions[] = $suggestion;
+				$suggestions[] = SeoSuggestions::for_criterion( SeoSuggestions::with_body( SeoSuggestions::cap_impact( $suggestion, $value ), $criterion->key() ), $criterion->key() );
 			}
 		}
 
@@ -114,6 +118,8 @@ class SeoAnalyzer {
 
 		$channel = [
 			'key'         => 'seo',
+			// Fingerprint of the analyzed content (internal; see AiVerifyStore).
+			'content_sig' => $context->fingerprint(),
 			'label'       => 'SEO',
 			'long'        => __( 'Search Engine Optimization', 'review-schema' ),
 			'score'       => $score,
@@ -135,7 +141,8 @@ class SeoAnalyzer {
 		 * @param int             $post_id Post ID.
 		 * @param AnalysisContext $context Shared analysis context.
 		 */
-		return apply_filters( 'rtrs_seo_analysis', $channel, $post_id, $context );
+		// Standard (non-AI) fix actions; applied after the filter so Pro criteria get them too.
+		return CheckActions::decorate( apply_filters( 'rtrs_seo_analysis', $channel, $post_id, $context ), $post_id );
 	}
 
 	/**
@@ -161,11 +168,15 @@ class SeoAnalyzer {
 				'sev'    => isset( $issue['severity'] ) && 'critical' === $issue['severity'] ? 'high' : 'med',
 				'title'  => $message,
 				'body'   => '',
-				'impact' => 0 !== $points ? sprintf( '+%d pts', abs( $points ) ) : '',
+				'impact' => '',
+				'points' => abs( $points ),
 				'effort' => isset( $issue['effort'] ) ? ucfirst( $issue['effort'] ) : 'Low',
 			];
 			if ( isset( $issue['apply'] ) ) {
 				$suggestion['apply'] = $issue['apply'];
+			}
+			if ( isset( $issue['action'] ) ) {
+				$suggestion['action'] = $issue['action'];
 			}
 			$suggestions[] = $suggestion;
 		}

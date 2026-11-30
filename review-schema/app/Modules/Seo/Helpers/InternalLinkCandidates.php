@@ -485,7 +485,8 @@ class InternalLinkCandidates {
 	 * @return string
 	 */
 	private static function excerpt( $post ) {
-		if ( ! $post instanceof \WP_Post ) {
+		// A password-protected post's text never leaves the site (the AI request; 21 review M1).
+		if ( ! $post instanceof \WP_Post || '' !== (string) $post->post_password ) {
 			return '';
 		}
 		$text = ( '' !== (string) $post->post_excerpt )

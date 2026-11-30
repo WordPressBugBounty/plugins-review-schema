@@ -13,7 +13,11 @@
 namespace Rtrs\AI;
 
 use Rtrs\Helpers\Functions;
+use Rtrs\Helpers\JsonPrecision;
+use Rtrs\Helpers\ProtectedPost;
+use Rtrs\Helpers\SchemaGuard;
 use Rtrs\Modules\Schema\Helpers\SchemaFns;
+use Rtrs\Modules\Schema\Helpers\SchemaKeyOrder;
 use Rtrs\Modules\Schema\Models\Schema;
 
 defined( 'ABSPATH' ) || exit;
@@ -36,28 +40,32 @@ class SchemaRenderer {
 			return;
 		}
 
-		if ( 'yes' !== AIInit::getSetting( 'ai_enabled', 'no' ) ) {
-			return;
-		}
-
-		// Do not emit schema JSON-LD if the Schema module is disabled,
-		// even when AI is enabled for FAQ content generation.
-		if ( ! \Rtrs\Helpers\Functions::schema_enabled() ) {
-			return;
-		}
-
 		$post_id = get_the_ID();
 
-		if ( ! $post_id ) {
+		// Saved AI schema prints while the Schema module is on (AI on, or AI off
+		// with the output guard on); it takes priority over manual Override.
+		if ( ! $post_id || ! AiSchemaOutput::is_live( $post_id ) ) {
 			return;
 		}
 
-		$supported = AIInit::getSupportedPostTypes();
+		// D28: building the schema never breaks the page — on an error nothing of ours prints.
+		SchemaGuard::run(
+			function () use ( $post_id ) {
+				$this->print_schema( $post_id );
+			},
+			null,
+			'AI schema output',
+			$post_id
+		);
+	}
 
-		if ( ! in_array( get_post_type( $post_id ), $supported, true ) ) {
-			return;
-		}
-
+	/**
+	 * Build and print the saved AI schema graph of a post.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return void
+	 */
+	private function print_schema( $post_id ) {
 		// Password-protected: drop content-derived text at render time only.
 		$content_schemas = SchemaFns::redact_protected_content_schemas( $this->get_schemas( $post_id ), $post_id );
 
@@ -89,24 +97,35 @@ class SchemaRenderer {
 		// _aise_schema_data and user-edited author values are left alone.
 		$schemas = SchemaFns::sanitize_author_nodes( $schemas );
 
-		$graph = [
-			'@context' => 'https://schema.org',
-			'@graph'   => $schemas,
-		];
+		// Password-protected post: safe basics only (or none / full per the
+		// rtrs_protected_post_schema_mode filter). Output only; stored data is kept.
+		$schemas = ProtectedPost::filter_graph( $schemas, $post_id );
+		if ( empty( $schemas ) ) {
+			return;
+		}
 
+		// D15: "@id" right after "@type" in every node (output only).
+		$graph = SchemaKeyOrder::apply(
+			[
+				'@context' => 'https://schema.org',
+				'@graph'   => $schemas,
+			]
+		);
+
+		// JSON_HEX_TAG: "<" / ">" become \u003C / \u003E (no "</script>" or "<!--").
 		// JSON_HEX_TAG encodes < and > as \u003C / \u003E, so text values
 		// cannot open or close tags (e.g. "<!--<script") inside the script element.
-		$json = wp_json_encode( $graph, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_HEX_TAG );
+		$json = JsonPrecision::encode( $graph, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_HEX_TAG );
+		// Same as Schema::getJsonEncode(): any "</" left is escaped too (21 review, parity).
+		$json = is_string( $json ) ? str_replace( '</', '<\/', $json ) : $json;
 
 		if ( $json ) {
+			\Rtrs\Modules\Schema\Hooks\WooStructuredData::record_graph( $graph );
 			echo "\n" . '<!-- Generated using SchemaEngine AI (v' . esc_html( RTRS_VERSION ) . ') by RadiusTheme -->' . "\n";
-
-			// Prevent "</script>" sequence from breaking out of the JSON-LD script tag.
-			$json = str_replace( '</', '<\/', $json );
 
 			printf(
 				'<script type="application/ld+json">%s</script>' . "\n",
-				$json // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $json is wp_json_encode()-produced JSON; HTML-escaping would break JSON-LD. The str_replace above neutralises </script> injection.
+				$json // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $json is wp_json_encode()-produced JSON; HTML-escaping would break JSON-LD. JSON_HEX_TAG above neutralises </script> and <!-- injection.
 			);
 		}
 	}

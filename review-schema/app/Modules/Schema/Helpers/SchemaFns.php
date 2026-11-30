@@ -72,6 +72,10 @@ class SchemaFns {
 		}
 
 		// Fallback: auto-generate product schema for known ecommerce post types without explicit settings.
+		// Defect 7 (deferred, see Task 2b-2c Part 3): 'auto_generate' => '1' never
+		// matches the 'yes' that AiSchemaOutput::fallback() requires, so this fallback
+		// does not output schema on its own. The settings note no longer promises it;
+		// fix the value (and decide the intended behaviour) in the defect 7 task.
 		if ( isset( self::$ecommerce_post_types[ $post_type ] ) && empty( $schema_type ) ) {
 			return [
 				'schema_type'   => 'product',
@@ -106,22 +110,23 @@ class SchemaFns {
 		];
 	}
 	/**
-	 * Find the index of a schema entry by its @type value.
-	 * Supports both string and array @type values.
+	 * Deprecated: the implementation has moved to SchemaEngine AI Pro.
 	 *
-	 * @param  array  $schemaOutput Schema output to search.
-	 * @param  string $type         The @type value to find.
+	 * Retained only so SchemaEngine AI Pro versions older than 3.0.0-rc-1,
+	 * which still call it, do not fatal. Does nothing and returns nothing.
 	 *
-	 * @return int|false Index if found, false otherwise.
+	 * @deprecated 4.0.0 Use FnsPro::find_schema_index_by_type() in SchemaEngine AI Pro.
+	 *
+	 * @param array  $schemaOutput Unused.
+	 * @param string $type         Unused.
+	 * @return void
 	 */
 	public static function find_schema_index_by_type( array $schemaOutput, string $type ) {
-		foreach ( $schemaOutput as $index => $schema ) {
-			if ( in_array( $type, (array) ( $schema['@type'] ?? [] ), true ) ) {
-				return $index;
-			}
-		}
-		return false;
+		_deprecated_function( __METHOD__, '4.0.0', 'FnsPro::find_schema_index_by_type() in SchemaEngine AI Pro' );
+
+		// Intentionally empty for backward compatibility with older extension.
 	}
+
 	/**
 	 * Link FAQ schema to the graph — adds subjectOf to main content schema
 	 * and mainEntity to WebPage.
@@ -680,12 +685,14 @@ class SchemaFns {
 	/**
 	 * Privacy-safe URL for an auto-generated author Person.
 	 *
-	 * Resolution order:
-	 *  1. The author's profile website (user_url), when it is a valid http(s)
-	 *     URL other than the site homepage.
-	 *  2. The author archive (get_author_posts_url()), only when archives are
-	 *     known to be enabled (see author_archives_enabled()) AND no path
-	 *     segment of the URL is the login or a login-equivalent slug.
+	 * Resolution order (C1.1: the author's page on this site first):
+	 *  1. The author archive (get_author_posts_url()), only when archives are
+	 *     allowed (see author_archives_enabled()) and the author has a
+	 *     published public post; a slug that is the login is accepted too
+	 *     (C1.2, filter rtrs_schema_author_archive_allow_login_slug). The Website then goes to sameAs
+	 *     (get_author_same_as()).
+	 *  2. Otherwise the author's profile website (user_url), when it is a valid
+	 *     http(s) URL other than the site homepage.
 	 *  3. Otherwise '' — callers omit `url`. The homepage is never used.
 	 *
 	 * Filter `rtrs_schema_author_url` runs last:
@@ -720,15 +727,18 @@ class SchemaFns {
 			$profile = '';
 		}
 
+		// C1.1: the author's archive (their page on this site) first; the Website then goes to sameAs.
 		$archive = '';
-		if ( '' === $profile && self::author_archives_enabled( $user_id ) ) {
+		if ( self::author_archives_enabled( $user_id ) && self::author_has_public_posts( $user_id ) ) {
 			$candidate = self::validate_author_url( get_author_posts_url( $user_id ) );
-			if ( '' !== $candidate && ! self::is_home_url( $candidate ) && self::author_archive_url_is_safe( $candidate, $user ) ) {
+			// C1.2: an archive whose slug is the login is used too (the archive page already shows that slug);
+			// filter rtrs_schema_author_archive_allow_login_slug returning false keeps the old refusal.
+			if ( '' !== $candidate && ! self::is_home_url( $candidate ) && ( self::author_archive_url_is_safe( $candidate, $user ) || self::allow_login_slug_archive( $user_id ) ) ) {
 				$archive = $candidate;
 			}
 		}
 
-		$url      = '' !== $profile ? $profile : $archive;
+		$url      = '' !== $archive ? $archive : $profile;
 		$filtered = apply_filters(
 			'rtrs_schema_author_url',
 			$url,
@@ -760,19 +770,35 @@ class SchemaFns {
 	}
 
 	/**
-	 * Whether author archives are known to be enabled on this site.
+	 * Option key (in rtrs_schema_post_types_settings) of the "Use author
+	 * archive URLs in schema" setting; on by default (C1).
+	 */
+	const AUTHOR_ARCHIVE_SETTING = 'author_archive_urls';
+
+	/**
+	 * Whether author archive URLs may be used in author schema (post authors
+	 * and registered review authors).
 	 *
-	 * WordPress core has no such setting, so this reads the SEO plugins that
-	 * can disable (redirect) author archives, verified against their source:
-	 *  - Yoast SEO: wpseo_titles['disable-author'] (bool, default false).
-	 *  - Rank Math: rank-math-options-titles['disable_author_archives']
-	 *    ('on' / 'off', default 'off').
-	 * Any of them disabling archives wins. With neither active the state is
-	 * unknown (null), which counts as not enabled.
+	 * On unless the site owner turned "Use author archive URLs in schema"
+	 * (Schema → Post Types) off: on only for '' or no value (never saved, the
+	 * default) or 'yes'; its switch stores 'no' when turned off, and any other
+	 * stored value counts as off too. get_author_schema_url() also needs the
+	 * author to have published posts of a public post type. The SEO plugins
+	 * that disable (redirect) author archives, and an author's own opt-out,
+	 * still win (C1.1: a site-wide noindex no longer blocks it), verified
+	 * against their source:
+	 *  - Yoast SEO: wpseo_titles['disable-author'], and the author's own
+	 *    wpseo_noindex_author user meta ('on').
+	 *  - Rank Math: rank-math-options-titles['disable_author_archives'] ('on'),
+	 *    and noindex in the author's own rank_math_robots user meta.
+	 *  - All in One SEO: searchAppearance.archives.author.show.
+	 *  - SEOPress: seopress_titles_option_name['seopress_titles_archives_author_disable'].
+	 * An archive whose slug is the login is used too (C1.2; filter
+	 * rtrs_schema_author_archive_allow_login_slug, see get_author_schema_url()).
 	 *
 	 * Filter `rtrs_author_archives_enabled`:
-	 *   apply_filters( 'rtrs_author_archives_enabled', bool|null $enabled, int $user_id )
-	 *   $enabled is true / false when detected, null when unknown. Only a
+	 *   apply_filters( 'rtrs_author_archives_enabled', bool $enabled, int $user_id )
+	 *   $enabled: the setting, combined with the SEO plugins above. Only a
 	 *   strict true return enables the archive URL.
 	 *
 	 * @since 3.1.4
@@ -782,21 +808,73 @@ class SchemaFns {
 	 * @return bool
 	 */
 	public static function author_archives_enabled( $user_id = 0 ) {
-		$enabled = null;
+		$settings = get_option( 'rtrs_schema_post_types_settings', [] );
+		$stored   = is_array( $settings ) && isset( $settings[ self::AUTHOR_ARCHIVE_SETTING ] ) ? $settings[ self::AUTHOR_ARCHIVE_SETTING ] : '';
+		// On only for the default (never saved: '' or no value) or 'yes'; any other stored value is off.
+		$enabled = in_array( $stored, [ '', 'yes' ], true ) && self::seo_plugin_author_archives_public( absint( $user_id ) );
 
+		return true === apply_filters( 'rtrs_author_archives_enabled', $enabled, absint( $user_id ) );
+	}
+
+	/**
+	 * Whether the active SEO plugins leave author archives on and indexable
+	 * (see author_archives_enabled() for the settings read).
+	 *
+	 * @param int $user_id Author user ID.
+	 *
+	 * @return bool
+	 */
+	private static function seo_plugin_author_archives_public( $user_id ) {
+		$on = static function ( $value ) {
+			return in_array( $value, [ 'on', 'true', '1', 1, true ], true );
+		};
+		$meta = static function ( $key ) use ( $user_id ) {
+			return $user_id && function_exists( 'get_user_meta' ) ? get_user_meta( $user_id, $key, true ) : '';
+		};
+
+		// C1.1: a site-wide noindex of author archives no longer blocks the archive; a disabled
+		// archive and the author's own opt-out still do.
 		if ( defined( 'WPSEO_VERSION' ) ) {
-			$titles  = get_option( 'wpseo_titles' );
-			$enabled = ! ( is_array( $titles ) && ! empty( $titles['disable-author'] ) );
+			$titles = get_option( 'wpseo_titles' );
+			if ( is_array( $titles ) && ! empty( $titles['disable-author'] ) ) {
+				return false;
+			}
+			// The author's own "do not show my archive in search results" (Yoast user profile).
+			if ( 'on' === $meta( 'wpseo_noindex_author' ) ) {
+				return false;
+			}
 		}
 
 		if ( class_exists( 'RankMath' ) ) {
-			$titles      = get_option( 'rank-math-options-titles' );
-			$value       = is_array( $titles ) && isset( $titles['disable_author_archives'] ) ? $titles['disable_author_archives'] : 'off';
-			$rm_disabled = in_array( $value, [ 'on', 'true', '1', 1, true ], true );
-			$enabled     = ( false === $enabled || $rm_disabled ) ? false : true;
+			$titles = get_option( 'rank-math-options-titles' );
+			if ( is_array( $titles ) && $on( $titles['disable_author_archives'] ?? 'off' ) ) {
+				return false;
+			}
+			// The author's own robots setting (Rank Math user profile).
+			if ( in_array( 'noindex', (array) $meta( 'rank_math_robots' ), true ) ) {
+				return false;
+			}
 		}
 
-		return true === apply_filters( 'rtrs_author_archives_enabled', $enabled, absint( $user_id ) );
+		if ( function_exists( 'aioseo' ) && defined( 'AIOSEO_VERSION' ) ) {
+			try {
+				// AIOSEO's options object tracks the path being read: read through the full chain.
+				if ( ! aioseo()->options->searchAppearance->archives->author->show ) {
+					return false;
+				}
+			} catch ( \Throwable $e ) {
+				return false;
+			}
+		}
+
+		if ( defined( 'SEOPRESS_VERSION' ) ) {
+			$titles = get_option( 'seopress_titles_option_name' );
+			if ( is_array( $titles ) && ! empty( $titles['seopress_titles_archives_author_disable'] ) ) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	/**
@@ -819,9 +897,10 @@ class SchemaFns {
 	/**
 	 * Privacy-safe display name for an auto-generated author Person.
 	 *
-	 * display_name is used unless it equals the login (WordPress's default).
-	 * Then: "first last" if set and not login-equivalent, else nickname if
-	 * not login-equivalent, else '' (callers omit the author Person).
+	 * display_name is used unless it is login-equivalent (the login — the
+	 * WordPress default — a slug of it, or the nicename) or an email address
+	 * (D14). Then: "first last" if set and safe, else nickname if safe, else ''
+	 * (callers omit the author Person).
 	 *
 	 * @since 3.1.4
 	 *
@@ -835,23 +914,43 @@ class SchemaFns {
 			return '';
 		}
 
-		$login   = (string) $user->user_login;
-		$display = trim( wp_strip_all_tags( (string) $user->display_name ) );
-		if ( '' !== $display && strtolower( $display ) !== strtolower( trim( $login ) ) ) {
-			return $display;
-		}
-
-		$full = trim( wp_strip_all_tags( trim( (string) $user->first_name ) . ' ' . trim( (string) $user->last_name ) ) );
-		if ( '' !== $full && ! self::is_login_equivalent( $full, $login ) ) {
-			return $full;
-		}
-
-		$nickname = trim( wp_strip_all_tags( (string) $user->nickname ) );
-		if ( '' !== $nickname && ! self::is_login_equivalent( $nickname, $login ) ) {
-			return $nickname;
+		foreach ( [ $user->display_name, trim( (string) $user->first_name ) . ' ' . trim( (string) $user->last_name ), $user->nickname ] as $candidate ) {
+			$name = trim( wp_strip_all_tags( (string) $candidate ) );
+			if ( '' !== $name && ! self::is_user_login_like( $name, $user ) ) {
+				return $name;
+			}
 		}
 
 		return '';
+	}
+
+	/**
+	 * Whether a name reveals the user's login or an email address:
+	 * login-equivalent to the login or to the nicename (the author-archive
+	 * slug), or email-like (D14).
+	 *
+	 * @param string   $name Name.
+	 * @param \WP_User $user User.
+	 * @return bool
+	 */
+	private static function is_user_login_like( $name, $user ) {
+		return self::is_email_like( $name )
+			|| self::is_login_equivalent( $name, (string) $user->user_login )
+			|| self::is_login_equivalent( $name, (string) $user->user_nicename );
+	}
+
+	/**
+	 * Whether a name is (or contains) an email address: a valid address, or
+	 * any "@" followed by a domain (D14, Developer 2026-11-17: never printed as
+	 * an author name; it falls back like a login).
+	 *
+	 * @param string $name Name.
+	 * @return bool
+	 */
+	public static function is_email_like( $name ) {
+		$name = trim( html_entity_decode( (string) $name, ENT_QUOTES, 'UTF-8' ) );
+
+		return '' !== $name && ( ( function_exists( 'is_email' ) && false !== is_email( $name ) ) || 1 === preg_match( '/@\s*[^\s@]+\.[^\s@]+/u', $name ) );
 	}
 
 	/**
@@ -881,6 +980,165 @@ class SchemaFns {
 			$person['url'] = $url;
 		}
 		$person['name'] = $name;
+		$same_as        = self::get_author_same_as( $user_id );
+		if ( $same_as ) {
+			$person['sameAs'] = $same_as;
+		}
+
+		return $person;
+	}
+
+	/**
+	 * The author's Website (profile field) for sameAs, when the schema url is
+	 * another page (e.g. the author archive chosen by rtrs_schema_author_url):
+	 * the same validation as the url, never the home URL, never a copy of the
+	 * url.
+	 *
+	 * @param int $user_id Author user ID.
+	 *
+	 * @return string[]
+	 */
+	public static function get_author_same_as( $user_id ) {
+		$user = $user_id ? get_userdata( absint( $user_id ) ) : false;
+		if ( ! $user ) {
+			return [];
+		}
+		$profile = self::validate_author_url( $user->user_url );
+		$url     = self::get_author_schema_url( $user_id );
+		$archive = self::validate_author_url( get_author_posts_url( $user->ID ) );
+		// Only when the url is this author's own archive: a url the rtrs_schema_author_url filter set to another page (e.g. to hide the Website) never brings the Website back.
+		$same_as = ( '' === $profile || '' === $url || '' === $archive || self::is_home_url( $profile ) || untrailingslashit( $url ) !== untrailingslashit( $archive ) || untrailingslashit( $profile ) === untrailingslashit( $url ) ) ? [] : [ $profile ];
+
+		/**
+		 * The sameAs list of an auto-generated author Person.
+		 *
+		 * @param string[] $same_as The Website, when the url is the author archive; else [].
+		 * @param int      $user_id Author user ID.
+		 */
+		$filtered = apply_filters( 'rtrs_schema_author_same_as', $same_as, (int) $user->ID );
+		$out      = [];
+		foreach ( is_array( $filtered ) ? $filtered : [] as $item ) {
+			$item = is_string( $item ) ? self::validate_author_url( $item ) : '';
+			if ( '' !== $item && ! self::is_home_url( $item ) && untrailingslashit( $item ) !== untrailingslashit( $url ) && ! in_array( $item, $out, true ) ) {
+				$out[] = $item;
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Whether the user has published posts of a public post type (an author
+	 * archive of a user without any is not a public author page: WordPress
+	 * hides such users, WooCommerce redirects customers' archives, Yoast
+	 * noindexes them by default).
+	 *
+	 * @param int $user_id User ID.
+	 *
+	 * @return bool
+	 */
+	private static function author_has_public_posts( $user_id ) {
+		if ( ! function_exists( 'count_user_posts' ) || ! function_exists( 'get_post_types' ) ) {
+			return false;
+		}
+		$types = array_values( array_diff( get_post_types( [ 'public' => true ] ), [ 'attachment' ] ) );
+
+		return $types && (int) count_user_posts( absint( $user_id ), $types, true ) > 0;
+	}
+
+	/**
+	 * Privacy-safe author name for a review / comment in schema.
+	 *
+	 *  - A review marked anonymous (rt_anonymous) is "Anonymous", as on the site.
+	 *  - A registered reviewer whose comment name is their login (or a
+	 *    login-equivalent slug) or an email address gets
+	 *    get_author_schema_name(), else "Anonymous"; a review whose account was
+	 *    deleted is "Anonymous".
+	 *  - A guest whose name is an email address is "Anonymous" (D14).
+	 *  - Otherwise the comment's name, as plain text ("Anonymous" when empty).
+	 * A commenter's (guest) URL is never part of review schema; a registered
+	 * reviewer's URL comes from get_review_author_url().
+	 *
+	 * @since 3.1.4
+	 *
+	 * @param \WP_Comment|int $comment Review comment or its ID.
+	 *
+	 * @return string
+	 */
+	public static function get_review_author_name( $comment ) {
+		$comment   = get_comment( $comment );
+		$anonymous = __( 'Anonymous', 'review-schema' );
+		if ( ! $comment instanceof \WP_Comment ) {
+			return $anonymous;
+		}
+		if ( get_comment_meta( (int) $comment->comment_ID, 'rt_anonymous', true ) ) {
+			return $anonymous;
+		}
+
+		$name = trim( wp_strip_all_tags( (string) $comment->comment_author ) );
+		if ( (int) $comment->user_id > 0 ) {
+			$user = get_userdata( (int) $comment->user_id );
+			if ( ! $user ) {
+				return $anonymous; // Deleted account: the stored name may be its old login.
+			}
+			// Compared decoded too: an entity-encoded login ("logi&#110;") is still the login.
+			if ( self::is_email_like( $name ) || self::is_login_equivalent( $name, $user->user_login ) || self::is_login_equivalent( html_entity_decode( $name, ENT_QUOTES, 'UTF-8' ), $user->user_login ) ) {
+				$name = self::get_author_schema_name( $user->ID );
+			}
+		} elseif ( self::is_email_like( $name ) ) {
+			$name = ''; // A guest who typed an email address as the name (D14).
+		}
+
+		return '' !== $name ? $name : $anonymous;
+	}
+
+	/**
+	 * Privacy-safe URL for a review / comment author in schema, or ''.
+	 *
+	 * Only for a registered reviewer whose account exists, whose review is not
+	 * anonymous and who has a safe name (get_review_author_name() is not
+	 * "Anonymous"): get_author_schema_url() — the author archive first (when
+	 * allowed and with a published public post; a login slug too, unless
+	 * rtrs_schema_author_archive_allow_login_slug returns false), else the
+	 * profile website. Guests (their comment URL is
+	 * never used), anonymous reviews and deleted accounts get ''.
+	 *
+	 * @param \WP_Comment|int $comment Review comment or its ID.
+	 *
+	 * @return string
+	 */
+	public static function get_review_author_url( $comment ) {
+		$comment = get_comment( $comment );
+		if ( ! $comment instanceof \WP_Comment || (int) $comment->user_id < 1 ) {
+			return '';
+		}
+		if ( get_comment_meta( (int) $comment->comment_ID, 'rt_anonymous', true ) || ! get_userdata( (int) $comment->user_id ) ) {
+			return '';
+		}
+		if ( __( 'Anonymous', 'review-schema' ) === self::get_review_author_name( $comment ) ) {
+			return '';
+		}
+
+		return self::get_author_schema_url( (int) $comment->user_id );
+	}
+
+	/**
+	 * Review author Person for schema: the privacy-safe name and, when one is
+	 * eligible, the url (get_review_author_url()); no url property otherwise.
+	 *
+	 * @param \WP_Comment|int $comment Review comment or its ID.
+	 *
+	 * @return array
+	 */
+	public static function get_review_author_person( $comment ) {
+		$person = [
+			'@type' => 'Person',
+			'name'  => self::get_review_author_name( $comment ),
+		];
+		$url    = self::get_review_author_url( $comment );
+		if ( '' !== $url ) {
+			$person['url'] = $url;
+		}
 
 		return $person;
 	}
@@ -900,12 +1158,21 @@ class SchemaFns {
 	 *
 	 * @since 3.1.4
 	 *
-	 * @param mixed $data Graph node, list of nodes, or any nested value.
+	 * With a post ID (a flat list of AI graph nodes), the post's own author
+	 * and review authors are also made safe from WordPress data
+	 * (Rtrs\AI\AiSchemaAuthor::apply()).
+	 *
+	 * @param mixed $data    Graph node, list of nodes, or any nested value.
+	 * @param int   $post_id Post ID of an AI graph, or 0.
 	 *
 	 * @return mixed
 	 */
-	public static function sanitize_author_nodes( $data ) {
+	public static function sanitize_author_nodes( $data, $post_id = 0 ) {
 		if ( ! is_array( $data ) ) {
+			return $data;
+		}
+		if ( $post_id > 0 ) {
+			$data = \Rtrs\AI\AiSchemaAuthor::apply( self::sanitize_author_nodes( $data ), $post_id );
 			return $data;
 		}
 
@@ -980,7 +1247,7 @@ class SchemaFns {
 		}
 
 		if ( isset( $person['name'] ) && is_string( $person['name'] )
-			&& strtolower( trim( $person['name'] ) ) === strtolower( trim( (string) $owner->user_login ) )
+			&& ( strtolower( trim( $person['name'] ) ) === strtolower( trim( (string) $owner->user_login ) ) || self::is_email_like( $person['name'] ) )
 		) {
 			$name = self::get_author_schema_name( $owner->ID );
 			if ( '' === $name ) {
@@ -1032,6 +1299,24 @@ class SchemaFns {
 	}
 
 	/**
+	 * Whether the author's own archive may be the schema url although its slug
+	 * is the login or a login-equivalent (C1.2): the archive page already
+	 * shows that slug publicly, so the schema reveals nothing new.
+	 *
+	 * Filter `rtrs_schema_author_archive_allow_login_slug`:
+	 *   apply_filters( 'rtrs_schema_author_archive_allow_login_slug', bool $allow, int $user_id )
+	 *   Default true. Only a strict true allows it; return false for the
+	 *   earlier behaviour (no url from such an archive).
+	 *
+	 * @param int $user_id Author user ID.
+	 *
+	 * @return bool
+	 */
+	private static function allow_login_slug_archive( $user_id ) {
+		return true === apply_filters( 'rtrs_schema_author_archive_allow_login_slug', true, absint( $user_id ) );
+	}
+
+	/**
 	 * Whether an archive URL avoids exposing the login.
 	 *
 	 * Unsafe when any path segment, or an author_name query value, is the
@@ -1068,7 +1353,9 @@ class SchemaFns {
 	 *
 	 * Compares case-insensitively against the login, sanitize_title() and
 	 * sanitize_user( strict ) forms and the 50-char nicename WordPress
-	 * derives, including WordPress's "-2" style collision suffixes.
+	 * derives, including WordPress's "-2" style collision suffixes. Word
+	 * separators (space, "_", ".", "-") are treated as equal, so
+	 * "john-smith" matches the login "john_smith".
 	 *
 	 * @param string $value Value to test.
 	 * @param string $login User login.
@@ -1082,19 +1369,17 @@ class SchemaFns {
 			return false;
 		}
 
-		$forms = array_unique(
-			array_filter(
-				[
-					$login,
-					strtolower( sanitize_title( $login ) ),
-					strtolower( sanitize_user( $login, true ) ),
-					strtolower( sanitize_title( sanitize_user( $login, true ) ) ),
-					strtolower( mb_substr( sanitize_title( $login ), 0, 50 ) ),
-				]
-			)
-		);
+		$sep   = static fn( $s ) => trim( (string) preg_replace( '/[\s._\-]+/u', '-', $s ), '-' );
+		$forms = [
+			$login,
+			strtolower( sanitize_title( $login ) ),
+			strtolower( sanitize_user( $login, true ) ),
+			strtolower( sanitize_title( sanitize_user( $login, true ) ) ),
+			strtolower( mb_substr( sanitize_title( $login ), 0, 50 ) ),
+		];
+		$forms = array_unique( array_filter( array_merge( $forms, array_map( $sep, $forms ) ) ) );
 
-		foreach ( array_unique( [ $value, strtolower( sanitize_title( $value ) ) ] ) as $candidate ) {
+		foreach ( array_unique( array_filter( [ $value, strtolower( sanitize_title( $value ) ), $sep( $value ), $sep( strtolower( sanitize_title( $value ) ) ) ] ) ) as $candidate ) {
 			foreach ( $forms as $form ) {
 				if ( $candidate === $form || preg_match( '/^' . preg_quote( $form, '/' ) . '-\d+$/', $candidate ) ) {
 					return true;

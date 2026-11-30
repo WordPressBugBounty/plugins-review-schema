@@ -27,6 +27,13 @@ class Field {
 
 	private $is_deprecated;
 
+	/**
+	 * Render the field read-only (textarea readonly, switch disabled).
+	 *
+	 * @var bool
+	 */
+	private $readonly;
+
 	private $doc;
 
 	private $data;
@@ -147,6 +154,7 @@ class Field {
 		$this->fields      = isset( $attr['fields'] ) ? ( $attr['fields'] ? $attr['fields'] : [] ) : [];
 		$this->option      = isset( $attr['option'] ) ? ( $attr['option'] ? sanitize_text_field( $attr['option'] ) : null ) : null;
 		$this->attr        = isset( $attr['attr'] ) ? ( $attr['attr'] ? sanitize_text_field( $attr['attr'] ) : null ) : null;
+		$this->readonly    = ! empty( $attr['readonly'] );
 		$this->exclude     = isset( $attr['exclude'] ) && is_array( $attr['exclude'] ) ? $attr['exclude'] : [];
 		$this->alignment   = isset( $attr['alignment'] ) ? ( $attr['alignment'] ? sanitize_text_field( $attr['alignment'] ) : null ) : null;
 		$this->class       = $this->class ? sanitize_text_field( $this->class ) . ' rt-form-control' : 'rt-form-control';
@@ -555,12 +563,13 @@ class Field {
             class='%s rt-textarea'
             id='%s'
             name='%s'
-            placeholder='%s' 
+            placeholder='%s' %s
             >%s</textarea>",
 			esc_attr( $this->class ),
 			esc_attr( $this->id ),
 			esc_attr( $this->name ),
 			esc_attr( $this->placeholder ),
+			$this->readonly ? 'readonly' : '',
 			esc_html( $this->value )
 		);
 
@@ -575,8 +584,9 @@ class Field {
 		}
 
 		$h .= sprintf(
-			"<label class='rtrs-switch'><input type='checkbox' %s id='%s' name='%s' value='1' /><span class='rtrs-switch-slider round'></span></label>",
+			"<label class='rtrs-switch'><input type='checkbox' %s %s id='%s' name='%s' value='1' /><span class='rtrs-switch-slider round'></span></label>",
 			esc_attr( $checked ),
+			$this->readonly ? 'disabled' : '',
 			esc_attr( $this->id ),
 			esc_attr( $this->name ),
 			esc_html( $this->option )

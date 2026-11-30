@@ -3,6 +3,10 @@
 namespace Rtrs\Controllers\Admin;
 
 use Rtrs\Helpers\Functions;
+use Rtrs\Helpers\ModuleSwitch;
+use Rtrs\Modules\Review\Helpers\RecaptchaSecret;
+use Rtrs\Modules\Schema\Helpers\SiteSchemaChangeLog;
+use Rtrs\Modules\Schema\Helpers\SiteSchemaSettings;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -20,6 +24,45 @@ class AdminSettings {
 	protected $option = '';
 
 	/**
+	 * Site entity keys in rtrs_schema_settings an unrelated save must not write.
+	 *
+	 * Missing keys fall back to the output defaults (Schema::get_site_schema_category(),
+	 * Schema::generate_local_business_and_organization_schema()).
+	 */
+	const SITE_TYPE_KEYS = [ 'site_category', 'organization_category' ];
+
+	/**
+	 * MCP Docs page (views/pages/mcp.php): slug and the capability that opens it.
+	 */
+	const MCP_PAGE_SLUG = 'rtrs-mcp-docs';
+	const MCP_PAGE_CAP  = 'manage_options';
+
+	/**
+	 * MCP Setup page (views/pages/mcp-setup.php, D24): slug; the same capability as MCP Docs.
+	 */
+	const MCP_SETUP_SLUG = 'rtrs-mcp-setup';
+
+	/**
+	 * URL of the MCP Setup page for the current user, or '' when the user
+	 * cannot open it. Every "set up MCP" link points here (D24).
+	 *
+	 * @return string
+	 */
+	public static function mcp_setup_url() {
+		return current_user_can( self::MCP_PAGE_CAP ) ? admin_url( 'admin.php?page=' . self::MCP_SETUP_SLUG ) : '';
+	}
+
+	/**
+	 * URL of the MCP Docs page for the current user, or '' when the user
+	 * cannot open it.
+	 *
+	 * @return string
+	 */
+	public static function mcp_page_url() {
+		return current_user_can( self::MCP_PAGE_CAP ) ? admin_url( 'admin.php?page=' . self::MCP_PAGE_SLUG ) : '';
+	}
+
+	/**
 	 * Hello.
 	 */
 	public function __construct() {
@@ -31,6 +74,8 @@ class AdminSettings {
 		add_filter( 'plugin_action_links_' . plugin_basename( RTRS_PLUGIN_FILE ), [ $this, 'marketing_links' ] );
 		add_action( 'wp_ajax_rtrs_update_options', [ $this, 'handle_update_options' ] );
 		add_action( 'wp_ajax_rtrs_get_options', [ $this, 'handle_get_options' ] );
+		RecaptchaSecret::register_hooks();
+		SiteSchemaSettings::register_hooks();
 	}
 	/**
 	 * Remove all admin notices on plugin settings pages.
@@ -63,33 +108,201 @@ class AdminSettings {
 		// Remove action & nonce.
 		unset( $options['action'], $options['security'] );
 
-		// Whitelist allowed option names to prevent arbitrary option overwrites.
-		$allowed_prefixes = [ 'rtrs_' ];
+		// Module switches the page loaded with: an unchanged switch keeps its
+		// stored value (ModuleSwitch::protect_on_save()).
+		$switch_baseline = isset( $options['_rtrs_switch_baseline'] ) && is_array( $options['_rtrs_switch_baseline'] ) ? $options['_rtrs_switch_baseline'] : null;
+		unset( $options['_rtrs_switch_baseline'] );
+
+		// Site type the page loaded with: an unchanged key keeps its stored value.
+		$site_type_baseline = isset( $options['_rtrs_site_type_baseline'] ) && is_array( $options['_rtrs_site_type_baseline'] ) ? $options['_rtrs_site_type_baseline'] : null;
+		unset( $options['_rtrs_site_type_baseline'] );
+
+		// Only the settings page's own option groups can be written; any other
+		// name (e.g. rtrs_ai_secret_*, rtrs_migrations_*) is refused.
+		$known   = $this->known_option_names();
+		$refused = [];
+		$cleaned = [];
+		$fixed   = [];
+		$pro     = [];
+		$logged  = [];
+		$logs    = SiteSchemaChangeLog::groups();
+		$denied  = [];
+		$saved   = 0;
 		foreach ( $options as $option_name => $settings ) {
-			$is_allowed = false;
-			foreach ( $allowed_prefixes as $prefix ) {
-				if ( strpos( $option_name, $prefix ) === 0 ) {
-					$is_allowed = true;
-					break;
-				}
+			if ( ! is_string( $option_name ) || ! in_array( $option_name, $known, true ) ) {
+				$refused[] = substr( wp_strip_all_tags( (string) $option_name ), 0, 191 );
+				continue;
 			}
-			if ( ! $is_allowed ) {
+
+			if ( ModuleSwitch::OPTION === $option_name ) {
+				$settings = ModuleSwitch::protect_on_save( $settings, $switch_baseline );
+			}
+			if ( 'rtrs_schema_settings' === $option_name ) {
+				$settings = $this->protect_site_type( $settings, $site_type_baseline );
+			}
+
+			/**
+			 * Lets a settings group refuse this save (e.g. Pro's licence on a
+			 * multisite network for a sub-site administrator). A WP_Error leaves
+			 * the group as stored (nothing written); its message is shown instead
+			 * of "Updated successfully" (an empty message: skipped silently).
+			 * Only a WP_Error refuses; any other value saves. $settings is the
+			 * raw submission, for the decision only: never store it.
+			 *
+			 * @param null|\WP_Error $refusal  null to save.
+			 * @param mixed          $settings Submitted settings of the group.
+			 */
+			$refusal = apply_filters( 'rtrs_settings_save_refusal_' . $option_name, null, $settings );
+			if ( is_wp_error( $refusal ) ) {
+				$message = wp_strip_all_tags( $refusal->get_error_message() );
+				if ( '' !== $message ) {
+					$denied[] = $message;
+				}
 				continue;
 			}
 
 			$sanitized_new_settings = apply_filters( 'rtrs_settings_api_sanitized_fields_' . $option_name, $settings, $this );
+			// Site schema groups: report every value the save cleaned, dropped or fixed.
+			$report  = SiteSchemaSettings::report( $option_name, $settings, $sanitized_new_settings );
+			$cleaned = array_merge( $cleaned, $report['cleaned'] );
+			$fixed   = array_merge( $fixed, $report['fixed'] );
+			$pro     = array_merge( $pro, $report['pro'] );
 			do_action( 'rtrs_admin_settings_before_ddd_' . $option_name, $sanitized_new_settings, $settings, $this );
+			$old_value = in_array( $option_name, $logs, true ) ? get_option( $option_name, [] ) : null;
 			update_option( $option_name, $sanitized_new_settings );
+			if ( null !== $old_value ) {
+				// Site schema groups: log the real changes (one entry per save).
+				$logged = array_merge( $logged, SiteSchemaChangeLog::diff( $option_name, $old_value, get_option( $option_name, [] ) ) );
+			}
 			// Let add-ons react to a saved settings group.
 			$section = str_replace( 'rtrs_', '', $option_name );
 			do_action( 'rtrs_admin_settings_saved', $section, $this );
+			/**
+			 * Lets a settings group report a problem found after its save (e.g.
+			 * Pro's licence activation failed). The group stays saved; a
+			 * WP_Error's message is shown instead of "Updated successfully"
+			 * (the same message path as rtrs_settings_save_refusal_{option}).
+			 *
+			 * @param null|\WP_Error $error null when there is nothing to report.
+			 */
+			$after = apply_filters( 'rtrs_settings_saved_error_' . $option_name, null );
+			if ( is_wp_error( $after ) ) {
+				$message = wp_strip_all_tags( $after->get_error_message() );
+				if ( '' !== $message ) {
+					$denied[] = $message;
+				}
+			}
+			++$saved;
+		}
+		SiteSchemaChangeLog::record( 'settings', $logged );
+		if ( $denied ) {
+			wp_send_json_error(
+				[
+					'message' => implode( ' ', array_unique( $denied ) ) . ( $saved ? ' ' . __( 'Your other settings were saved.', 'review-schema' ) : '' ),
+					'refused' => $refused,
+				]
+			);
 		}
 		wp_send_json_success(
 			[
-				'message' => 'Updated successfully',
+				'message'        => 'Updated successfully',
+				'refused'        => $refused,
+				'cleaned'        => $cleaned,
+				'fixed'          => $fixed,
+				'pro_rows_kept'  => $pro,
+				'cleaned_notice' => $this->cleaned_notice( $cleaned, $fixed, $pro ),
 			]
 		);
 	}
+
+	/**
+	 * The settings page notice for values a save cleaned, dropped or fixed.
+	 *
+	 * @param string[] $cleaned Labels of cleaned or dropped values.
+	 * @param string[] $fixed   Labels of web addresses that got https:// added.
+	 * @param string[] $pro     Pro groups whose extra rows were kept as stored.
+	 * @return string '' when nothing changed.
+	 */
+	private function cleaned_notice( array $cleaned, array $fixed, array $pro = [] ) {
+		$parts = [];
+		if ( $cleaned ) {
+			/* translators: %s: comma-separated field labels. */
+			$parts[] = sprintf( __( 'These fields were cleaned: %s.', 'review-schema' ), implode( ', ', $cleaned ) );
+		}
+		if ( $fixed ) {
+			/* translators: %s: comma-separated field labels. */
+			$parts[] = sprintf( __( 'These fields were fixed (https:// added): %s.', 'review-schema' ), implode( ', ', $fixed ) );
+		}
+		if ( $pro ) {
+			$parts[] = __( 'Extra Contact Point / Services rows are kept; adding or editing them needs SchemaEngine AI Pro.', 'review-schema' );
+		}
+
+		return implode( ' ', $parts );
+	}
+
+	/**
+	 * Option names of the settings page's groups: rtrs_{tab}_settings and
+	 * rtrs_{tab}_{sub}_settings for every tab and sub-tab (the same names
+	 * get_settings_value() loads).
+	 *
+	 * @return string[]
+	 */
+	private function known_option_names() {
+		$names = [];
+		if ( empty( $this->tabs ) ) {
+			$this->setTabs(); // Normally set on admin_init, before the AJAX handler.
+		}
+		if ( empty( $this->tabs ) || ! is_array( $this->tabs ) ) {
+			return $names;
+		}
+		$sub_tabs = $this->get_subtabs();
+		foreach ( array_keys( $this->tabs ) as $tab ) {
+			$names[] = 'rtrs_' . $tab . '_settings';
+			if ( ! empty( $sub_tabs[ $tab ] ) && is_array( $sub_tabs[ $tab ] ) ) {
+				foreach ( array_filter( array_keys( $sub_tabs[ $tab ] ) ) as $sub ) {
+					$names[] = 'rtrs_' . $tab . '_' . $sub . '_settings';
+				}
+			}
+		}
+
+		return $names;
+	}
+	/**
+	 * Keep the stored site type when this save did not change it.
+	 *
+	 * The settings app sends every loaded group with its view defaults filled in,
+	 * so an unrelated save would otherwise write those defaults. A key the user
+	 * left as loaded keeps its stored value, or stays missing. Without a baseline
+	 * (older callers) the incoming values are saved as before.
+	 *
+	 * @param mixed      $settings Incoming rtrs_schema_settings.
+	 * @param array|null $baseline Site type values the page loaded with.
+	 * @return mixed
+	 */
+	private function protect_site_type( $settings, $baseline ) {
+		if ( ! is_array( $settings ) || ! is_array( $baseline ) ) {
+			return $settings;
+		}
+
+		$stored = get_option( 'rtrs_schema_settings' );
+		$stored = is_array( $stored ) ? $stored : [];
+		foreach ( self::SITE_TYPE_KEYS as $key ) {
+			$incoming = isset( $settings[ $key ] ) && is_scalar( $settings[ $key ] ) ? (string) $settings[ $key ] : null;
+			$loaded   = isset( $baseline[ $key ] ) && is_scalar( $baseline[ $key ] ) ? (string) $baseline[ $key ] : null;
+			if ( $incoming !== $loaded ) {
+				continue; // Changed by the user in this save.
+			}
+
+			if ( array_key_exists( $key, $stored ) ) {
+				$settings[ $key ] = $stored[ $key ];
+			} else {
+				unset( $settings[ $key ] );
+			}
+		}
+
+		return $settings;
+	}
+
 	/**
 	 * Handle retrieving plugin options.
 	 */
@@ -104,31 +317,30 @@ class AdminSettings {
 		}
 		$settingsTabs   = json_decode( sanitize_text_field( wp_unslash( $_REQUEST['settingsTabs'] ?? '' ) ), true ) ?: [];
 		$settingSubTabs = json_decode( sanitize_text_field( wp_unslash( $_REQUEST['settingSubTabs'] ?? '' ) ), true ) ?: [];
+		// Only the settings page's own option groups are read (exact names;
+		// option lookups ignore case). Also sets the tabs the fields need.
+		$known          = $this->known_option_names();
 		$allFields      = $this->get_all_fields();
-		$registeredSubs = $this->get_subtabs();
-		// Retrieve requested keys or all.
-		$options = [];
-		$prefix  = 'rtrs_';
+		$options        = [];
+		$prefix         = 'rtrs_';
 		if ( ! empty( $settingsTabs ) && is_array( $settingsTabs ) ) {
 			foreach ( array_keys( $settingsTabs ) as $option_key ) {
-				// Only registered tabs: a request must not read any other rtrs_*_settings option.
-				if ( ! is_string( $option_key ) || ! isset( $this->tabs[ $option_key ] ) ) {
+				$root_key          = $prefix . $option_key;
+				$root_options_name = $root_key . '_settings';
+				if ( ! in_array( $root_options_name, $known, true ) ) {
 					continue;
 				}
 				$rootDefaultSettings           = $this->extract_defaults( $allFields[ $option_key ] ?? [] );
-				$root_key                      = $prefix . $option_key;
-				$root_options_name             = $root_key . '_settings';
 				$saved_value                   = get_option( $root_options_name, [] );
 				$options[ $root_options_name ] = wp_parse_args( is_array( $saved_value ) ? $saved_value : [], $rootDefaultSettings );
 				if ( ! empty( $settingSubTabs[ $option_key ] ) && is_array( $settingSubTabs[ $option_key ] ) ) {
 					$sub_settings = array_filter( array_keys( $settingSubTabs[ $option_key ] ) );
-					$known_subs   = isset( $registeredSubs[ $option_key ] ) && is_array( $registeredSubs[ $option_key ] ) ? $registeredSubs[ $option_key ] : [];
 					foreach ( $sub_settings  as $sub_key ) {
-						if ( ! is_string( $sub_key ) || ! array_key_exists( $sub_key, $known_subs ) ) {
+						$sub_options_name = $root_key . '_' . $sub_key . '_settings';
+						if ( ! in_array( $sub_options_name, $known, true ) ) {
 							continue;
 						}
 						$subDefaultSettings           = $this->extract_defaults( $allFields[ $option_key . '/' . $sub_key ] ?? [] );
-						$sub_options_name             = $root_key . '_' . $sub_key . '_settings';
 						$sub_saved_value              = get_option( $sub_options_name, [] );
 						$options[ $sub_options_name ] = wp_parse_args( is_array( $sub_saved_value ) ? $sub_saved_value : [], $subDefaultSettings );
 					}
@@ -173,6 +385,26 @@ class AdminSettings {
 
 		add_submenu_page(
 			'review-schema',
+			esc_html__( 'MCP Setup', 'review-schema' ),
+			esc_html__( 'MCP Setup', 'review-schema' ),
+			self::MCP_PAGE_CAP,
+			self::MCP_SETUP_SLUG,
+			[ $this, 'mcp_setup_page' ],
+			24
+		);
+
+		add_submenu_page(
+			'review-schema',
+			esc_html__( 'MCP Docs', 'review-schema' ),
+			esc_html__( 'MCP Docs', 'review-schema' ),
+			self::MCP_PAGE_CAP,
+			self::MCP_PAGE_SLUG,
+			[ $this, 'mcp_page' ],
+			25
+		);
+
+		add_submenu_page(
+			'review-schema',
 			esc_html__( 'Get Help', 'review-schema' ),
 			esc_html__( 'Get Help', 'review-schema' ),
 			'manage_options',
@@ -201,6 +433,53 @@ class AdminSettings {
 	 */
 	public function get_help_page() {
 		require_once RTRS_PATH . 'views/pages/get-help.php';
+	}
+
+	/**
+	 * Render the MCP page.
+	 *
+	 * @return void
+	 */
+	public function mcp_page() {
+		require_once RTRS_PATH . 'views/pages/mcp.php';
+	}
+
+	/**
+	 * Render the MCP Setup page (D24).
+	 *
+	 * @return void
+	 */
+	public function mcp_setup_page() {
+		if ( ! current_user_can( self::MCP_PAGE_CAP ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to access this page.', 'review-schema' ), 403 );
+		}
+		// D24.1: the MCP Adapter notice above "AI app access" while the adapter is not ready.
+		$this->enqueue_mcp_notice();
+		require_once RTRS_PATH . 'views/pages/mcp-setup.php';
+	}
+
+	/**
+	 * Load the MCP Adapter notice (React, from the settings bundle) on the MCP Setup page (D24.1), the only place it shows.
+	 *
+	 * @return void
+	 */
+	private function enqueue_mcp_notice() {
+		$notice = McpAdapterNotice::get_setup_notice();
+		if ( empty( $notice ) ) {
+			return;
+		}
+
+		wp_enqueue_style( 'rtrs-mcp-notice' );
+		wp_enqueue_script( 'rtrs-settings' );
+		wp_localize_script(
+			'rtrs-settings',
+			'rtrsParams',
+			[
+				'ajaxurl'     => admin_url( 'admin-ajax.php' ),
+				'admin_nonce' => wp_create_nonce( rtrs()->getNonceId() ),
+				'mcpNotice'   => $notice,
+			]
+		);
 	}
 
 	/**
@@ -280,6 +559,13 @@ class AdminSettings {
 		// AI credentials last, so no filter can put them back.
 		if ( isset( $options[ \Rtrs\AI\AIInit::OPTION_NAME ] ) && is_array( $options[ \Rtrs\AI\AIInit::OPTION_NAME ] ) ) {
 			$options[ \Rtrs\AI\AIInit::OPTION_NAME ] = \Rtrs\AI\AIInit::redactSettings( $options[ \Rtrs\AI\AIInit::OPTION_NAME ] );
+		}
+
+		// The reCAPTCHA secret is handled like the AI provider keys: the browser
+		// gets only whether one is saved (and a hint), never the value. Applied
+		// after the filter, so no filter can put it back.
+		if ( isset( $options[ RecaptchaSecret::SETTINGS_OPTION ] ) && is_array( $options[ RecaptchaSecret::SETTINGS_OPTION ] ) ) {
+			$options[ RecaptchaSecret::SETTINGS_OPTION ] = RecaptchaSecret::redact_settings( $options[ RecaptchaSecret::SETTINGS_OPTION ] );
 		}
 
 		return $options;
@@ -372,6 +658,8 @@ class AdminSettings {
 			'settingTabs'        => $this->tabs,
 			'settingSubTabs'     => $this->get_subtabs(),
 			'hasPro'             => function_exists( 'rtrsp' ),
+			'seoFeaturesEnabled' => ModuleSwitch::features_enabled(),
+			'seoAnalysisEnabled' => ModuleSwitch::analysis_enabled(),
 			'promothumb'         => esc_url( rtrs()->get_assets_uri( 'imgs/Review-Schema_Promo_thumb.webp' ) ),
 			'recommendedPlugins' => $this->get_recommended_plugins(),
 			'pluginInstallNonce' => wp_create_nonce( 'updates' ),
@@ -617,7 +905,9 @@ class AdminSettings {
 			],
 			'seo_report'       => [
 				'iconHtml' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l3-4 3 3 4-6"/></svg>',
-				'label'    => esc_html__( 'SEO Report', 'review-schema' ),
+				// Plain __(): React renders labels as text (it escapes them), and an
+				// HTML-escaped "&amp;" would show literally in this nested l10n value.
+				'label'    => __( 'SEO & Reports', 'review-schema' ),
 			],
 		];
 		if ( class_exists( 'KcSeoWPSchema' ) ) {

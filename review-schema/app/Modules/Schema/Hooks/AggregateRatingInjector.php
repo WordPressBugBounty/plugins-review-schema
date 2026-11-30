@@ -19,6 +19,7 @@ namespace Rtrs\Modules\Schema\Hooks;
 use Rtrs\AI\SchemaExtractor;
 use Rtrs\Helpers\Functions;
 use Rtrs\Modules\Review\Helpers\ReviewFns;
+use Rtrs\Modules\Schema\Models\Schema;
 use Rtrs\Traits\SingletonTrait;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -52,8 +53,9 @@ class AggregateRatingInjector {
 	/**
 	 * Initialize hooks.
 	 */
+	// phpcs:ignore PHPCompatibility.FunctionNameRestrictions.ReservedFunctionNames.MethodDoubleUnderscore -- SingletonTrait hook name (called by its constructor), not a PHP magic method; renaming it would break every singleton.
 	private function __instance() {
-		add_filter( 'rtrs_ai_schema_before_render', [ $this, 'inject_aggregate_rating' ], self::AI_GRAPH_PRIORITY, 2 );
+		add_filter( 'rtrs_ai_schema_before_render', [ $this, 'refresh_ai_rating' ], self::AI_GRAPH_PRIORITY, 2 );
 		add_filter( 'rtrs_schema_graph_data', [ $this, 'inject_aggregate_rating' ], self::GRAPH_PRIORITY, 2 );
 	}
 
@@ -89,9 +91,10 @@ class AggregateRatingInjector {
 		}
 
 		$supported_types = SchemaExtractor::AGGREGATE_RATING_TYPES;
+		$site_ids        = self::site_node_ids();
 
 		foreach ( $schemas as &$schema ) {
-			if ( ! is_array( $schema ) || ! self::supports_rating( $schema, $supported_types ) ) {
+			if ( ! is_array( $schema ) || ! self::supports_rating( $schema, $supported_types ) || self::is_site_node( $schema, $site_ids ) ) {
 				continue;
 			}
 
@@ -109,6 +112,161 @@ class AggregateRatingInjector {
 		unset( $schema );
 
 		return $schemas;
+	}
+
+	/**
+	 * Make ratings in the AI graph reflect current review data.
+	 *
+	 * Everything in the AI graph comes from `_aise_schema_data` (AI generated,
+	 * or edited and saved through the schema editor / MCP), where any
+	 * aggregateRating is a snapshot taken when it was saved. At render time it
+	 * is replaced by the live rating, or removed — with the node's stored
+	 * `review` items — when the post has no live rating source (e.g. reviews
+	 * turned off). Nodes of types that cannot carry a rating lose a stored
+	 * aggregateRating. Global nodes built from settings carry no rating.
+	 *
+	 * @param array $schemas AI schema graph list.
+	 * @param int   $post_id Current post ID.
+	 * @return array Modified schema graph list.
+	 */
+	public function refresh_ai_rating( $schemas, $post_id ) {
+		if ( empty( $schemas ) || ! is_array( $schemas ) || ! $post_id ) {
+			return $schemas;
+		}
+
+		static $live_cache = [];
+
+		if ( ! isset( $live_cache[ $post_id ] ) ) {
+			$live_cache[ $post_id ] = $this->get_ai_rating_data( $post_id );
+		}
+
+		$live            = $live_cache[ $post_id ];
+		$supported_types = SchemaExtractor::AGGREGATE_RATING_TYPES;
+		$site_ids        = self::site_node_ids();
+
+		foreach ( $schemas as &$schema ) {
+			// A page's rating never goes on a site-level node.
+			if ( ! is_array( $schema ) || self::is_site_node( $schema, $site_ids ) ) {
+				continue;
+			}
+
+			if ( ! self::supports_rating( $schema, $supported_types ) ) {
+				unset( $schema['aggregateRating'] );
+				continue;
+			}
+
+			if ( $live ) {
+				$schema['aggregateRating'] = $live;
+			} else {
+				unset( $schema['aggregateRating'], $schema['review'] );
+			}
+		}
+		unset( $schema );
+
+		return $schemas;
+	}
+
+	/**
+	 * Live rating for the AI graph: the same sources AI generation reads.
+	 *
+	 * WooCommerce and the plugin's own reviews (get_rating_data()), then the
+	 * native ratings of Classified Listing and Tutor LMS for their post types
+	 * when the plugin's reviews are not enabled for that type.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return array|false AggregateRating schema data or false.
+	 */
+	private function get_ai_rating_data( $post_id ) {
+		$rating = $this->get_rating_data( $post_id );
+		if ( $rating ) {
+			return $rating;
+		}
+
+		$post_type = get_post_type( $post_id );
+		if ( Functions::isEnableReviewByPostType( $post_type ) ) {
+			return false;
+		}
+
+		if ( 'rtcl_listing' === $post_type ) {
+			$avg           = (float) get_post_meta( $post_id, '_rtcl_average_rating', true );
+			$review_count  = (int) get_post_meta( $post_id, '_rtcl_review_count', true );
+			$rating_counts = get_post_meta( $post_id, '_rtcl_rating_count', true );
+			$rating_count  = is_array( $rating_counts ) ? (int) array_sum( $rating_counts ) : $review_count;
+
+			return is_finite( $avg ) && $avg > 0 && $review_count > 0 ? self::rating_node( $avg, $rating_count, $review_count ) : false;
+		}
+
+		if ( 'courses' === $post_type && function_exists( 'tutor_utils' ) ) {
+			$data = tutor_utils()->get_course_rating( $post_id );
+			$avg  = is_object( $data ) && isset( $data->rating_avg ) ? (float) $data->rating_avg : 0;
+			$cnt  = is_object( $data ) && isset( $data->rating_count ) ? (int) $data->rating_count : 0;
+
+			return is_finite( $avg ) && $avg > 0 && $cnt > 0 ? self::rating_node( $avg, $cnt, $cnt ) : false;
+		}
+
+		return false;
+	}
+
+	/**
+	 * An AggregateRating node.
+	 *
+	 * @param float $avg          Average rating.
+	 * @param int   $rating_count Rating count.
+	 * @param int   $review_count Review count.
+	 * @return array
+	 */
+	private static function rating_node( $avg, $rating_count, $review_count ) {
+		return [
+			'@type'       => 'AggregateRating',
+			'ratingValue' => round( (float) $avg, 1 ),
+			'bestRating'  => 5,
+			'worstRating' => 1,
+			'ratingCount' => (int) $rating_count,
+			'reviewCount' => (int) $review_count,
+		];
+	}
+
+	/**
+	 * @id values of the site-level nodes: the site entity (Organization /
+	 * LocalBusiness / Person, Schema::get_site_schema_id()), the legacy
+	 * #organization / #person ids and the WebSite node. Lower case, without a
+	 * trailing slash.
+	 *
+	 * @return string[]
+	 */
+	private static function site_node_ids() {
+		$ids = [ Schema::site_entity_id() ];
+		foreach ( [ 'organization', 'person', 'website' ] as $hash ) {
+			$ids[] = home_url( '#' . $hash );
+		}
+
+		return array_unique( array_map( static fn( $id ) => untrailingslashit( strtolower( (string) $id ) ), $ids ) );
+	}
+
+	/**
+	 * Whether a node is site-level: one of the site node ids, or a
+	 * sub-organization of the site entity (Pro: `{site id}-suborg-{n}`).
+	 *
+	 * The page's own entity (product, listing, course…) is never one of these,
+	 * also on the front page, whose own nodes use other fragments.
+	 *
+	 * @param array    $schema   Schema node.
+	 * @param string[] $site_ids site_node_ids().
+	 * @return bool
+	 */
+	private static function is_site_node( $schema, $site_ids ) {
+		if ( empty( $schema['@id'] ) || ! is_string( $schema['@id'] ) ) {
+			return false;
+		}
+
+		$id = untrailingslashit( strtolower( $schema['@id'] ) );
+		foreach ( $site_ids as $site_id ) {
+			if ( $id === $site_id || 0 === strpos( $id, $site_id . '-suborg-' ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -185,6 +343,11 @@ class AggregateRatingInjector {
 		}
 
 		if ( 'product' !== get_post_type( $post_id ) ) {
+			return false;
+		}
+
+		// WooCommerce's reviews follow its "Enable star rating on reviews".
+		if ( function_exists( 'wc_review_ratings_enabled' ) && ! wc_review_ratings_enabled() ) {
 			return false;
 		}
 

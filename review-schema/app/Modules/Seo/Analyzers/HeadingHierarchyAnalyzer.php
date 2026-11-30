@@ -24,6 +24,7 @@ namespace Rtrs\Modules\Seo\Analyzers;
 
 use Rtrs\Modules\Seo\Analysis\AnalysisContext;
 use Rtrs\Modules\Seo\Analysis\ThemeH1Detector;
+use Rtrs\Modules\Seo\Helpers\KeywordMatcher;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -33,6 +34,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Class HeadingHierarchyAnalyzer
  */
 class HeadingHierarchyAnalyzer {
+
+	/** Points for "focus keyword in a subheading" when this analyzer scores it. */
+	const KEYWORD_POINTS = 10;
 
 	/**
 	 * Headings longer than this many characters are flagged as too long.
@@ -77,10 +81,16 @@ class HeadingHierarchyAnalyzer {
 		$h2_count      = 0;
 		$h1_texts      = [];
 		foreach ( $headings as $h ) {
-			if ( 1 === $h['level'] ) {
+			// D22: an empty heading is only an empty heading (counted below), never an H1.
+			if ( 1 === $h['level'] && empty( $h['is_empty'] ) ) {
 				$h1_in_content++;
 				$h1_texts[] = self::normalize( $h['text'] );
-			} elseif ( 2 === $h['level'] ) {
+			}
+		}
+		// D22: the H2 sections every channel agrees on (AnalysisContext::answer_sections():
+		// with text, not a FAQ question or a heading that introduces a FAQ block).
+		foreach ( $context->answer_sections() as $section ) {
+			if ( 2 === (int) $section['level'] && empty( $section['is_faq'] ) ) {
 				$h2_count++;
 			}
 		}
@@ -100,12 +110,16 @@ class HeadingHierarchyAnalyzer {
 		$title                = self::normalize( get_the_title( $context->post_id() ) );
 		$content_has_title_h1 = '' !== $title && in_array( $title, $h1_texts, true );
 
+		$theme_h1 = null;
 		if ( 0 === $h1_in_content ) {
-			// No H1 in the editor / page-builder content. Probe the rendered
-			// front-end (cached per template) to see whether the theme itself
-			// outputs the page H1 in its template / hero / builder chrome. Only
-			// flag "missing" when the live page genuinely has none.
-			$total_h1 = ThemeH1Detector::renders_h1( $context->post_id() ) ? 1 : 0;
+			// No H1 in the editor / page-builder content. Whether the theme itself
+			// outputs the page H1 (template / hero / builder chrome) comes from the
+			// rendered front-end (cached per template; probed inline only where
+			// allowed, D20). Only flag "missing" when the live page genuinely has
+			// none. Unknown (not checked yet, or the site couldn't reach its own
+			// page): no H1 penalty and no "theme prints it" assumption.
+			$theme_h1 = ThemeH1Detector::verdict( $context->post_id() );
+			$total_h1 = null === $theme_h1 ? null : ( $theme_h1 ? 1 : 0 );
 		} else {
 			// Content already carries H1(s). Count the title as a *separate* H1
 			// only on classic themes that render it outside the content and
@@ -117,13 +131,16 @@ class HeadingHierarchyAnalyzer {
 
 		// A page should have exactly one H1. Zero (common on page-builder layouts
 		// where the title H1 was deleted) and multiple both hurt SEO/accessibility.
-		if ( 0 === $total_h1 ) {
+		if ( null === $total_h1 ) {
+			// Unknown: no H1 issue either way (see the checks row below).
+		} elseif ( 0 === $total_h1 ) {
 			$score   -= 20;
 			$issues[] = self::issue(
 				__( 'Missing H1 tag (add a single H1 heading to the page).', 'review-schema' ),
 				'warning',
 				-20,
-				'medium'
+				'medium',
+				'missing_h1'
 			);
 		} elseif ( $total_h1 >= 2 ) {
 			$score   -= 20;
@@ -131,7 +148,8 @@ class HeadingHierarchyAnalyzer {
 				__( 'Multiple H1 tags detected (a page should have exactly one H1).', 'review-schema' ),
 				'warning',
 				-20,
-				'low'
+				'low',
+				'multiple_h1'
 			);
 		}
 
@@ -141,7 +159,8 @@ class HeadingHierarchyAnalyzer {
 				__( 'No H2 subheadings found.', 'review-schema' ),
 				'warning',
 				-25,
-				'medium'
+				'medium',
+				'no_h2'
 			);
 		}
 
@@ -152,7 +171,8 @@ class HeadingHierarchyAnalyzer {
 				__( 'Heading levels are skipped (e.g. H2 followed by H4).', 'review-schema' ),
 				'warning',
 				-$lost,
-				'low'
+				'low',
+				'skipped_level'
 			);
 			$issue['body'] = self::skips_body( $skip_details );
 			$issues[]      = $issue;
@@ -193,7 +213,8 @@ class HeadingHierarchyAnalyzer {
 				__( 'One or more headings are empty.', 'review-schema' ),
 				'warning',
 				-10,
-				'low'
+				'low',
+				'empty_heading'
 			);
 			$issue['body'] = self::empty_headings_body( $empty_details );
 			$issues[]      = $issue;
@@ -206,22 +227,34 @@ class HeadingHierarchyAnalyzer {
 				sprintf( __( 'One or more headings are longer than %d characters.', 'review-schema' ), self::HEADING_MAX ),
 				'info',
 				-5,
-				'low'
+				'low',
+				'long_heading'
 			);
 			$issue['body'] = self::long_headings_body( $long_texts );
 			$issues[]      = $issue;
 		}
 
-		// Optional keyword-in-heading signal (only when a focus keyword exists).
-		if ( '' !== $keyword && ! self::keyword_in_headings( $headings, $keyword ) ) {
-			$score   -= 10;
-			$issues[] = self::issue(
-				/* translators: %s: focus keyword. */
-				sprintf( __( 'Focus keyword "%s" is not used in any subheading.', 'review-schema' ), $keyword ),
-				'info',
-				-10,
-				'low'
-			);
+		// Focus keyword in a subheading: scored here only when Keyword Coverage
+		// is not available (KeywordMatcher decides), so it is scored exactly once.
+		$kw_match  = '' !== $keyword ? KeywordMatcher::in_subheadings( $headings, $keyword ) : null;
+		$kw_scored = null !== $kw_match && ! KeywordMatcher::subheading_scored_in_coverage();
+		if ( $kw_scored && ! KeywordMatcher::is_hit( $kw_match['tier'] ) ) {
+			$lost = (int) round( self::KEYWORD_POINTS * ( 1 - $kw_match['share'] ) );
+			if ( $lost > 0 ) {
+				$score   -= $lost;
+				$issues[] = self::issue(
+					KeywordMatcher::PARTIAL === $kw_match['tier']
+						/* translators: 1: keyword words found, 2: keyword words in total. */
+						? sprintf( __( 'Only some focus keyword words are in a subheading (%1$d of %2$d).', 'review-schema' ), $kw_match['found'], $kw_match['total'] )
+						/* translators: %s: focus keyword. */
+						: sprintf( __( 'Focus keyword "%s" is not used in any subheading.', 'review-schema' ), $keyword ),
+					'info',
+					-$lost,
+					'low'
+				);
+				// Suggestion kind for the MCP fix map (AI target: subheading).
+				$issues[ count( $issues ) - 1 ]['kind'] = 'keyword_subheading';
+			}
 		}
 
 		$score = max( 0, min( 100, (int) $score ) );
@@ -231,8 +264,17 @@ class HeadingHierarchyAnalyzer {
 		$has_h2    = $h2_count > 0;
 		$no_skips  = 0 === $skips;
 
-		if ( $single_h1 ) {
-			$h1_label = __( 'Single H1 (the page title)', 'review-schema' );
+		if ( null === $total_h1 ) {
+			$h1_label = self::theme_h1_unknown_note();
+		} elseif ( $single_h1 ) {
+			// D22: say where the one H1 is: the theme's title, a heading in the content, or not known.
+			if ( 0 === $h1_in_content && true === $theme_h1 ) {
+				$h1_label = __( 'Single H1 (the page title)', 'review-schema' );
+			} elseif ( $h1_in_content > 0 ) {
+				$h1_label = __( 'Single H1 (in the content)', 'review-schema' );
+			} else {
+				$h1_label = __( 'Single H1', 'review-schema' );
+			}
 		} elseif ( 0 === $total_h1 ) {
 			$h1_label = __( 'Missing H1 tag', 'review-schema' );
 		} else {
@@ -242,7 +284,7 @@ class HeadingHierarchyAnalyzer {
 		$checks = [
 			self::check(
 				$h1_label,
-				$single_h1 ? 'pass' : 'warn'
+				null === $total_h1 ? 'info' : ( $single_h1 ? 'pass' : 'warn' )
 			),
 			self::check(
 				$has_h2 ? __( 'H2 subheadings present', 'review-schema' ) : __( 'No H2 subheadings found', 'review-schema' ),
@@ -269,12 +311,8 @@ class HeadingHierarchyAnalyzer {
 			);
 		}
 
-		if ( '' !== $keyword ) {
-			$kw_in_heading = self::keyword_in_headings( $headings, $keyword );
-			$checks[]      = self::check(
-				$kw_in_heading ? __( 'Focus keyword used in a subheading', 'review-schema' ) : __( 'Focus keyword not in any subheading', 'review-schema' ),
-				$kw_in_heading ? 'pass' : 'warn'
-			);
+		if ( null !== $kw_match ) {
+			$checks[] = self::keyword_check( $kw_match, $kw_scored );
 		}
 
 		return [
@@ -285,6 +323,9 @@ class HeadingHierarchyAnalyzer {
 			'measured'  => [
 				'h1_in_content'  => $h1_in_content,
 				'total_h1'       => $total_h1,
+				// Whether the theme prints the title as H1: always true, false or 'unknown' (D20, D22). With an H1
+				// in the content the theme is not probed: its cached verdict, else 'unknown'.
+				'theme_h1'       => self::theme_h1_value( 0 === $h1_in_content ? $theme_h1 : ThemeH1Detector::known_verdict( $context->post_id() ) ),
 				'h2_count'       => $h2_count,
 				'total_headings' => count( $headings ),
 				'skipped_levels' => $skips,
@@ -297,10 +338,74 @@ class HeadingHierarchyAnalyzer {
 	}
 
 	/**
+	 * The heading outline the analysis judges (FAQ-block questions left out)
+	 * and, per heading issue kind, the positions of the headings it applies
+	 * to. Read-only: the same rules as analyze_context(), no score, no probe.
+	 * Whether the H1 issues are raised at all stays with analyze_context()
+	 * (missing_h1 has no heading; multiple_h1 lists the in-content H1s).
+	 *
+	 * @since 4.0.0
+	 *
+	 * @param AnalysisContext $context Shared content context.
+	 * @return array{headings:array[],by_kind:array<string,int[]>} headings:
+	 *         [ position (1-based), level, text ]; by_kind: multiple_h1,
+	 *         skipped_level, empty_heading, long_heading.
+	 */
+	public static function outline( AnalysisContext $context ) {
+		$headings = [];
+		foreach ( $context->headings() as $h ) {
+			if ( empty( $h['is_faq'] ) ) {
+				$headings[] = $h;
+			}
+		}
+
+		$out     = [];
+		$by_kind = [
+			'multiple_h1'   => [],
+			'skipped_level' => array_column( self::find_skips( $headings, get_the_title( $context->post_id() ) ), 'to_position' ),
+			'empty_heading' => [],
+			'long_heading'  => [],
+		];
+		foreach ( $headings as $i => $h ) {
+			$text  = trim( (string) $h['text'] );
+			$out[] = [
+				'position' => $i + 1,
+				'level'    => (int) $h['level'],
+				'text'     => $text,
+			];
+			if ( 1 === (int) $h['level'] ) {
+				$by_kind['multiple_h1'][] = $i + 1;
+			}
+			if ( '' === $text ) {
+				$by_kind['empty_heading'][] = $i + 1;
+			} elseif ( self::length( $text ) > self::HEADING_MAX ) {
+				$by_kind['long_heading'][] = $i + 1;
+			}
+		}
+
+		return [
+			'headings' => $out,
+			'by_kind'  => $by_kind,
+		];
+	}
+
+	/**
+	 * The note shown where the H1 check is explained when the theme's H1
+	 * couldn't be checked (D20).
+	 *
+	 * @since 4.0.0
+	 *
+	 * @return string
+	 */
+	public static function theme_h1_unknown_note() {
+		return __( 'Couldn\'t check whether your theme prints the title as H1 (the site couldn\'t reach its own page).', 'review-schema' );
+	}
+
+	/**
 	 * Build a checklist entry.
 	 *
 	 * @param string $label  Human label.
-	 * @param string $status 'pass' | 'warn'.
+	 * @param string $status 'pass' | 'warn' | 'info' (not scored: the theme's H1 is unknown).
 	 * @return array
 	 */
 	private static function check( $label, $status ) {
@@ -350,23 +455,25 @@ class HeadingHierarchyAnalyzer {
 	 *
 	 * @param array[] $headings Headings in document order.
 	 * @param string  $title    Post title (the implicit H1 seed).
-	 * @return array[] List of [ from_level, from_text, to_level, to_text ].
+	 * @return array[] List of [ from_level, from_text, to_level, to_text, to_position ]
+	 *                 (to_position: 1-based position of the skipped-to heading).
 	 */
 	private static function find_skips( array $headings, $title ) {
 		$skips      = [];
 		$last_level = 1; // Implicit H1 from the title.
 		$last_text  = trim( wp_strip_all_tags( (string) $title ) );
 
-		foreach ( $headings as $h ) {
+		foreach ( array_values( $headings ) as $i => $h ) {
 			$level = (int) $h['level'];
 			$text  = trim( wp_strip_all_tags( (string) $h['text'] ) );
 
 			if ( $level > $last_level + 1 ) {
 				$skips[] = [
-					'from_level' => $last_level,
-					'from_text'  => $last_text,
-					'to_level'   => $level,
-					'to_text'    => $text,
+					'from_level'  => $last_level,
+					'from_text'   => $last_text,
+					'to_level'    => $level,
+					'to_text'     => $text,
+					'to_position' => $i + 1,
 				];
 			}
 
@@ -468,67 +575,47 @@ class HeadingHierarchyAnalyzer {
 	}
 
 	/**
-	 * Whether the focus keyword appears in any subheading (H2-H6).
+	 * "Focus keyword in a subheading" row (H2-H6), labelled by the shared
+	 * keyword matcher's tier. Informational (pass / suggestion) when Keyword
+	 * Coverage scores it; otherwise pass / warn (partial) / fail (none).
 	 *
-	 * Mirrors how Yoast / Rank Math judge "keyphrase in subheading": both the
-	 * heading and the keyword are normalized (entities decoded, lower-cased,
-	 * punctuation stripped), then a subheading matches when it contains the
-	 * keyword as an exact phrase OR contains every significant keyword word
-	 * (order-independent, common stop words ignored). This avoids false misses
-	 * from word order, punctuation, or HTML entities.
-	 *
-	 * @param array[] $headings Headings in document order.
-	 * @param string  $keyword  Focus keyword.
-	 * @return bool
+	 * @param array $m      KeywordMatcher::in_subheadings() result.
+	 * @param bool  $scored Whether this analyzer scores the fact.
+	 * @return array Check row.
 	 */
-	private static function keyword_in_headings( array $headings, $keyword ) {
-		$keyword_norm = self::normalize( $keyword );
-		if ( '' === $keyword_norm ) {
-			return false;
+	private static function keyword_check( array $m, $scored ) {
+		switch ( $m['tier'] ) {
+			case KeywordMatcher::EXACT:
+				$label = __( 'Focus keyword found in a subheading', 'review-schema' );
+				break;
+			case KeywordMatcher::ALL_WORDS:
+				$label = __( 'All focus keyword words found in a subheading (different order)', 'review-schema' );
+				break;
+			case KeywordMatcher::PARTIAL:
+				/* translators: 1: keyword words found, 2: keyword words in total. */
+				$label = sprintf( __( 'Some focus keyword words found in a subheading (%1$d of %2$d)', 'review-schema' ), $m['found'], $m['total'] );
+				break;
+			default:
+				$label = __( 'Focus keyword not in any subheading', 'review-schema' );
 		}
-
-		$stop_words    = [ 'the', 'a', 'an', 'to', 'of', 'in', 'on', 'for', 'and', 'or', 'with', 'at', 'by' ];
-		$keyword_words = array_values(
-			array_filter(
-				explode( ' ', $keyword_norm ),
-				static function ( $word ) use ( $stop_words ) {
-					return strlen( $word ) > 1 && ! in_array( $word, $stop_words, true );
-				}
-			)
-		);
-
-		foreach ( $headings as $h ) {
-			// Subheadings only (H2-H6); the post title is the page H1.
-			if ( (int) $h['level'] < 2 ) {
-				continue;
-			}
-
-			$text = self::normalize( $h['text'] );
-			if ( '' === $text ) {
-				continue;
-			}
-
-			// Exact-phrase match.
-			if ( false !== strpos( $text, $keyword_norm ) ) {
-				return true;
-			}
-
-			// All significant keyword words present in this heading (any order).
-			if ( ! empty( $keyword_words ) ) {
-				$all_present = true;
-				foreach ( $keyword_words as $word ) {
-					if ( false === strpos( $text, $word ) ) {
-						$all_present = false;
-						break;
-					}
-				}
-				if ( $all_present ) {
-					return true;
-				}
-			}
+		if ( KeywordMatcher::is_hit( $m['tier'] ) ) {
+			return self::check( $label, 'pass' );
 		}
+		if ( ! $scored ) {
+			return self::check( $label, 'suggestion' );
+		}
+		return self::check( $label, KeywordMatcher::PARTIAL === $m['tier'] ? 'warn' : 'fail' );
+	}
 
-		return false;
+	/**
+	 * theme_h1 as every output gives it (D22): true, false or 'unknown',
+	 * never null or an empty string.
+	 *
+	 * @param mixed $verdict Verdict (bool or null).
+	 * @return bool|string
+	 */
+	public static function theme_h1_value( $verdict ) {
+		return is_bool( $verdict ) ? $verdict : 'unknown';
 	}
 
 	/**
@@ -581,15 +668,24 @@ class HeadingHierarchyAnalyzer {
 	 * @param string $severity 'critical' | 'warning' | 'info'.
 	 * @param int    $points   Points impact (negative = lost).
 	 * @param string $effort   'low' | 'medium' | 'high'.
+	 * @param string $kind     Issue kind (missing_h1, multiple_h1, no_h2,
+	 *                         skipped_level, empty_heading, long_heading),
+	 *                         passed on to the suggestion for the MCP fix map;
+	 *                         '' for none. Never affects the score.
 	 * @return array
 	 */
-	private static function issue( $message, $severity, $points, $effort ) {
-		return [
+	private static function issue( $message, $severity, $points, $effort, $kind = '' ) {
+		$issue = [
 			'message'  => $message,
 			'severity' => $severity,
 			'points'   => (int) $points,
 			'effort'   => $effort,
 		];
+		if ( '' !== $kind ) {
+			$issue['kind'] = $kind;
+		}
+
+		return $issue;
 	}
 
 	/**

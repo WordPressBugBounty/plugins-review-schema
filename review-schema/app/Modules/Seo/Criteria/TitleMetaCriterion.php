@@ -69,29 +69,16 @@ class TitleMetaCriterion implements CriterionInterface {
 				isset( $issue['severity'] ) && 'critical' === $issue['severity'] ? 'high' : 'med',
 				$message,
 				'',
-				$this->impact_label( isset( $issue['points'] ) ? $issue['points'] : 0 ),
+				(int) ( isset( $issue['points'] ) ? $issue['points'] : 0 ),
 				isset( $issue['effort'] ) ? ucfirst( $issue['effort'] ) : 'Low',
-				isset( $issue['apply'] ) ? $issue['apply'] : null
+				isset( $issue['apply'] ) ? $issue['apply'] : null,
+				isset( $issue['action'] ) ? $issue['action'] : null
 			);
 		}
 
 		$result         = new CriterionResult( (int) $analysis['score'], $details, $suggestions );
 		$result->checks = isset( $analysis['checks'] ) ? $analysis['checks'] : [];
 		return $result;
-	}
-
-	/**
-	 * Format the recoverable points for a suggestion impact label.
-	 *
-	 * @param int $points Points impact from the analyzer (negative = lost).
-	 * @return string Empty string when there is nothing to recover.
-	 */
-	private function impact_label( $points ) {
-		$points = (int) $points;
-		if ( 0 === $points ) {
-			return '';
-		}
-		return sprintf( '+%d pts', abs( $points ) );
 	}
 
 	/**
@@ -103,18 +90,23 @@ class TitleMetaCriterion implements CriterionInterface {
 	 * @param string     $impact Impact label.
 	 * @param string     $effort Effort label.
 	 * @param array|null $apply  Optional "Apply with AI" hint, e.g. [ 'target' => 'title'|'meta' ].
+	 * @param array|null $action Optional standard action { label, target }.
 	 * @return array
 	 */
-	private function suggestion( $sev, $title, $body, $impact, $effort, $apply = null ) {
+	private function suggestion( $sev, $title, $body, $points, $effort, $apply = null, $action = null ) {
 		$suggestion = [
 			'sev'    => $sev,
 			'title'  => $title,
 			'body'   => $body,
-			'impact' => $impact,
+			'impact' => '',
+			'points' => abs( (int) $points ),
 			'effort' => $effort,
 		];
 		if ( null !== $apply ) {
 			$suggestion['apply'] = $apply;
+		}
+		if ( null !== $action ) {
+			$suggestion['action'] = $action;
 		}
 		return $suggestion;
 	}

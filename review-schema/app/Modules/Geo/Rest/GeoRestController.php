@@ -102,30 +102,40 @@ class GeoRestController {
 			if ( is_wp_error( $elementor_guard ) ) {
 				return $elementor_guard;
 			}
+
+			// AI off: "Review with AI" makes no provider call.
+			if ( ! \Rtrs\AI\AIInit::ai_enabled() ) {
+				return \Rtrs\AI\AIInit::ai_disabled_error();
+			}
 		}
 
-		$opts = [];
-		if ( $request->has_param( 'content' ) ) {
-			$opts['content'] = (string) $request['content'];
+		// Review with AI always analyses the saved post (D30): live content is ignored.
+		$saved_only = ! empty( $request['verify'] ) && empty( $request['clear'] );
+		$opts       = [];
+		// The saved content sent back unchanged is no override (D30: one headline).
+		$live_content = ! $saved_only && $request->has_param( 'content' ) ? AnalysisContext::live_override( $post_id, (string) $request['content'] ) : null;
+		if ( null !== $live_content ) {
+			$opts['content'] = $live_content;
 		}
 
 		$channel = GeoAnalyzer::analyze( $post_id, $opts );
 
+		$live = isset( $opts['content'] );
 		if ( ! empty( $request['clear'] ) ) {
 			// Remove any saved AI review — revert to the deterministic channel.
-			do_action( 'rtrs_ai_verify_clear', 'geo', $post_id ); // Pro stores verifications.
+			$channel = \Rtrs\AI\AiVerifyStore::after_clear( 'geo', $post_id, $channel, $live );
 		} elseif ( ! empty( $request['verify'] ) && has_filter( 'rtrs_geo_ai_verify' ) ) {
 			// Optional AI verification (Pro layers a bounded re-score on the hook).
-			$context  = new AnalysisContext( $post_id, isset( $opts['content'] ) ? $opts['content'] : null );
+			$context  = new AnalysisContext( $post_id );
 			$verified = apply_filters( 'rtrs_geo_ai_verify', $channel, $post_id, $context );
 			if ( is_wp_error( $verified ) ) {
 				return $verified; // Surface the provider error to the editor.
 			}
-			do_action( 'rtrs_ai_verified', 'geo', $post_id, $channel, $verified );
-			$channel = $verified;
+			// Stored (Pro), then read back through the one headline rule.
+			$channel = \Rtrs\AI\AiVerifyStore::after_review( 'geo', $post_id, $channel, $verified );
 		} else {
-			// Re-apply a saved verification while its signature still matches.
-			$channel = apply_filters( 'rtrs_ai_verify_restore', $channel, 'geo', $post_id );
+			// The saved review: fresh (applied), stale (kept, deterministic headline) or none.
+			$channel = \Rtrs\AI\AiVerifyStore::restore_channel( 'geo', $post_id, $channel, [ 'live' => $live ] );
 		}
 
 		return rest_ensure_response(

@@ -12,6 +12,7 @@
 
 namespace Rtrs\Modules\Aeo\Helpers;
 
+use Rtrs\Helpers\Functions;
 use Rtrs\Modules\Seo\Analysis\AnalysisContext;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -30,6 +31,8 @@ class AeoContent {
 	 * breaks after `."` / `?"` and merges every following sentence into one
 	 * giant "sentence" (which then trips the too-long-sentence check).
 	 */
+	const FAQ_TITLE = '/\\b(?:frequently asked questions|faqs?|common questions|questions (?:and|&) answers|q ?& ?a)\\b/i';
+
 	const SENTENCE_BOUNDARY = '/(?<=[.!?]|[.!?]["\')\]\x{201D}\x{2019}])\s+/u';
 
 	/**
@@ -44,31 +47,149 @@ class AeoContent {
 	public static function sections( $html ) {
 		$sections = [];
 
-		if ( ! preg_match_all( '/<h([2-6])\b[^>]*>(.*?)<\/h\1>/is', (string) $html, $matches, PREG_OFFSET_CAPTURE | PREG_SET_ORDER ) ) {
-			return $sections;
-		}
-
-		$count  = count( $matches );
-		$length = strlen( $html );
-
-		for ( $i = 0; $i < $count; $i++ ) {
-			$heading_tag = $matches[ $i ][0][0];
-			$start       = $matches[ $i ][0][1] + strlen( $heading_tag );
-			$end         = ( $i + 1 < $count ) ? $matches[ $i + 1 ][0][1] : $length;
-			$body_html   = substr( $html, $start, $end - $start );
-			$first_para  = self::first_paragraph( $body_html );
+		foreach ( self::heading_blocks( (string) $html ) as $block ) {
+			$body_html  = $block['body'];
+			$first_para = self::first_paragraph( $body_html );
 
 			$sections[] = [
-				'heading'          => self::clean_text( $matches[ $i ][2][0] ),
-				'level'            => (int) $matches[ $i ][1][0],
+				'heading'          => self::clean_text( $block['text'] ),
+				'level'            => $block['level'],
 				'first_para'       => $first_para,
-				'first_para_words' => '' !== $first_para ? str_word_count( $first_para ) : 0,
+				'first_para_words' => '' !== $first_para ? \Rtrs\Helpers\Functions::count_words( $first_para ) : 0,
 				'body'             => self::clean_text( $body_html ),
-				'is_faq'           => self::is_faq_heading( $heading_tag ),
+				'is_faq'           => self::is_faq_heading( $block['open'] ),
+				// D22: Q&A markup makes the heading a FAQ container only when nothing is
+				// written before it (a section with its own answer, then an accordion, stays a section).
+				'faq_markup'       => self::has_qa_markup( $body_html ) && '' === trim( self::clean_text( self::before_qa_markup( $body_html ) ) ),
 			];
 		}
 
+		// A heading that introduces a FAQ block or Q&A list needs no lead answer
+		// of its own: its answers are the questions below it.
+		foreach ( $sections as $i => $section ) {
+			$next = isset( $sections[ $i + 1 ] ) ? $sections[ $i + 1 ] : null;
+
+			$sections[ $i ]['faq_container'] = (bool) preg_match( self::FAQ_TITLE, $section['heading'] )
+				|| $section['faq_markup']
+				|| ( '' === $section['body'] && null !== $next && ( ! empty( $next['is_faq'] ) || ( $next['level'] > $section['level'] && FaqSignals::is_question( $next['heading'] ) ) ) );
+			unset( $sections[ $i ]['faq_markup'] );
+		}
+
 		return $sections;
+	}
+
+	/**
+	 * H2-H6 headings with their text and the HTML that follows them, up to the
+	 * next heading. Linear tag walk: a heading never extends past its own
+	 * closing tag (a lazy scan to `</hN>` could run across later headings).
+	 *
+	 * Public (read-only) since 4.0.0: sections() is built from it, one entry
+	 * per section in the same order.
+	 *
+	 * @param string $html Rendered post HTML.
+	 * @return array[] List of [ 'level' => int, 'open' => opening tag, 'text' => inner HTML, 'body' => HTML after it ].
+	 */
+	public static function heading_blocks( $html ) {
+		$parts  = preg_split( '#(<h[2-6]\b[^>]*+>|</h[2-6]\s*+>)#i', $html, -1, PREG_SPLIT_DELIM_CAPTURE );
+		$blocks = [];
+		$cur    = null;
+		$inside = false;
+		foreach ( is_array( $parts ) ? $parts : [] as $part ) {
+			if ( preg_match( '#^<h([2-6])\b#i', $part, $tag ) ) {
+				// A heading that never closed is dropped (not a section).
+				if ( null !== $cur && ! $inside ) {
+					$blocks[] = $cur;
+				}
+				$cur    = [ 'level' => (int) $tag[1], 'open' => $part, 'text' => '', 'body' => '' ];
+				$inside = true;
+			} elseif ( $inside && preg_match( '#^</h[2-6]#i', $part ) ) {
+				$inside = false;
+			} elseif ( null !== $cur ) {
+				$cur[ $inside ? 'text' : 'body' ] .= $part;
+			}
+		}
+		if ( null !== $cur && ! $inside ) {
+			$blocks[] = $cur;
+		}
+
+		return $blocks;
+	}
+
+	/**
+	 * Inner HTML of every <tag>…</tag> element, found with plain string search
+	 * (linear; no lazy regex scan to the closing tag).
+	 *
+	 * @param string $html  HTML.
+	 * @param string $tag   Tag name, e.g. 'p'.
+	 * @param int    $limit Maximum elements to return (0 = all).
+	 * @return string[]
+	 */
+	public static function elements( $html, $tag, $limit = 0 ) {
+		$html  = (string) $html;
+		$out   = [];
+		$from  = 0;
+		$close = '</' . $tag;
+		while ( false !== ( $start = self::tag_pos( $html, $tag, $from ) ) ) {
+			$gt = strpos( $html, '>', $start );
+			if ( false === $gt ) {
+				break;
+			}
+			$end = self::close_pos( $html, $tag, $gt );
+			if ( false === $end ) {
+				break;
+			}
+			$out[] = substr( $html, $gt + 1, $end - $gt - 1 );
+			if ( $limit && count( $out ) >= $limit ) {
+				break;
+			}
+			$from = $end + strlen( $close );
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Position of the next closing </tag (followed by '>' or whitespace).
+	 *
+	 * @param string $html   HTML.
+	 * @param string $tag    Tag name.
+	 * @param int    $offset Start offset.
+	 * @return int|false
+	 */
+	public static function close_pos( $html, $tag, $offset ) {
+		$needle = '</' . $tag;
+		$len    = strlen( $needle );
+		while ( false !== ( $pos = stripos( $html, $needle, $offset ) ) ) {
+			$next = substr( $html, $pos + $len, 1 );
+			if ( '>' === $next || ( '' !== $next && ctype_space( $next ) ) ) {
+				return $pos;
+			}
+			$offset = $pos + $len;
+		}
+
+		return false;
+	}
+
+	/**
+	 * Position of the next opening <tag (followed by '>', '/', or whitespace).
+	 *
+	 * @param string $html   HTML.
+	 * @param string $tag    Tag name.
+	 * @param int    $offset Start offset.
+	 * @return int|false
+	 */
+	public static function tag_pos( $html, $tag, $offset ) {
+		$needle = '<' . $tag;
+		$len    = strlen( $needle );
+		while ( false !== ( $pos = stripos( $html, $needle, $offset ) ) ) {
+			$next = substr( $html, $pos + $len, 1 );
+			if ( '' === $next || '>' === $next || '/' === $next || ctype_space( $next ) ) {
+				return $pos;
+			}
+			$offset = $pos + $len;
+		}
+
+		return false;
 	}
 
 	/**
@@ -82,12 +203,54 @@ class AeoContent {
 	 * @return string
 	 */
 	private static function clean_text( $html ) {
-		$text = wp_strip_all_tags( AnalysisContext::strip_css( (string) $html ) );
+		// Block-aware strip (Functions::html_to_text(), no decode yet): paragraphs,
+		// list items and <br> lines in one section are never glued ("here.Second").
+		$text = Functions::html_to_text( AnalysisContext::strip_css( (string) $html ), false, false );
 		$text = html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 		$text = str_replace( "\xC2\xA0", ' ', $text ); // U+00A0 non-breaking space.
 		$text = preg_replace( '/\s+/', ' ', $text );
 
 		return trim( (string) $text );
+	}
+
+	/**
+	 * A section body's HTML before its first Q&A markup (D22); the whole body
+	 * when there is none or the split fails.
+	 *
+	 * @param string $body_html Section HTML.
+	 * @return string
+	 */
+	private static function before_qa_markup( $body_html ) {
+		$html = (string) $body_html;
+		$cut  = strlen( $html );
+		// Plain string search (linear on any markup): the earliest Q&A tag or FAQ / accordion class.
+		foreach ( [ '<details', '<summary', '<dl', '<dt' ] as $tag ) {
+			$at = stripos( $html, $tag );
+			if ( false !== $at && $at < $cut ) {
+				$cut = $at;
+			}
+		}
+		foreach ( [ 'rtrs-faq-question-text', 'schema-faq-question', 'rank-math-question', 'rtrs-faq', 'e-n-accordion', 'elementor-accordion', 'elementor-widget-n-accordion', 'elementor-widget-accordion' ] as $class ) {
+			$at = stripos( $html, $class );
+			if ( false !== $at && $at < $cut ) {
+				$lt  = strrpos( substr( $html, 0, $at ), '<' );
+				$cut = false === $lt ? $at : $lt;
+			}
+		}
+
+		return substr( $html, 0, $cut );
+	}
+
+	/**
+	 * Whether a section body holds Q&A markup: an accordion (<details> with a
+	 * <summary>), a definition list, or a FAQ block (SchemaEngine AI, Yoast,
+	 * Rank Math).
+	 *
+	 * @param string $body_html Section HTML.
+	 * @return bool
+	 */
+	private static function has_qa_markup( $body_html ) {
+		return (bool) preg_match( '/<summary\b|<dt\b|\b(?:rtrs-faq-question-text|schema-faq-question|rank-math-question)\b/i', (string) $body_html );
 	}
 
 	/**
@@ -113,8 +276,9 @@ class AeoContent {
 	 * @return string
 	 */
 	private static function first_paragraph( $body_html ) {
-		if ( preg_match( '/<p\b[^>]*>(.*?)<\/p>/is', (string) $body_html, $match ) ) {
-			return self::clean_text( $match[1] );
+		$first = self::elements( $body_html, 'p', 1 );
+		if ( $first ) {
+			return self::clean_text( $first[0] );
 		}
 
 		$text = self::clean_text( (string) $body_html );
@@ -135,12 +299,10 @@ class AeoContent {
 	public static function paragraphs( $html ) {
 		$paragraphs = [];
 
-		if ( preg_match_all( '/<p\b[^>]*>(.*?)<\/p>/is', (string) $html, $matches ) ) {
-			foreach ( $matches[1] as $paragraph ) {
-				$text = self::clean_text( $paragraph );
-				if ( '' !== $text ) {
-					$paragraphs[] = $text;
-				}
+		foreach ( self::elements( $html, 'p' ) as $paragraph ) {
+			$text = self::clean_text( $paragraph );
+			if ( '' !== $text ) {
+				$paragraphs[] = $text;
 			}
 		}
 
@@ -239,7 +401,11 @@ class AeoContent {
 	public static function has_definition_list( $html ) {
 		// Require a real term + description pair — a bare or styling-only <dl>
 		// (no <dt>/<dd>) is not a machine-readable Q&A structure.
-		return (bool) preg_match( '/<dl\b[^>]*>.*?<dt\b.*?<dd\b/is', (string) $html );
+		$html = (string) $html;
+		$dl   = self::tag_pos( $html, 'dl', 0 );
+		$dt   = false === $dl ? false : self::tag_pos( $html, 'dt', $dl );
+
+		return false !== $dt && false !== self::tag_pos( $html, 'dd', $dt );
 	}
 
 	/**

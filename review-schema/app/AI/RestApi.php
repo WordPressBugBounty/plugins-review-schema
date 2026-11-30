@@ -8,7 +8,9 @@
 
 namespace Rtrs\AI;
 
-use Rtrs\Modules\Schema\Hooks\ElementorFaq;
+use Rtrs\Modules\Schema\Helpers\FaqPlacement;
+use Rtrs\Modules\Schema\Helpers\FaqSources;
+use Rtrs\Modules\Schema\Hooks\FaqPageFilter;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -52,6 +54,18 @@ class RestApi {
 	}
 
 	public function register_routes() {
+		// The analysis report is standard (non-AI): available with AI off.
+		$this->register_report_route();
+
+		// Saved AI schema is ordinary post data: View / Edit / Delete are local
+		// operations and work with AI off.
+		$this->register_local_schema_routes();
+
+		// Everything below calls the AI provider: AI setting ON only.
+		if ( ! AIInit::ai_enabled() ) {
+			return;
+		}
+
 		register_rest_route(
 			self::REST_NAMESPACE,
 			'/generate/(?P<post_id>\d+)',
@@ -123,6 +137,16 @@ class RestApi {
 			]
 		);
 
+
+	}
+
+	/**
+	 * Register the routes that store, delete or preview saved AI schema
+	 * (rtrs-ai/v1/save|delete|preview/{id}). None of them calls the AI provider.
+	 *
+	 * @return void
+	 */
+	private function register_local_schema_routes() {
 		register_rest_route(
 			self::REST_NAMESPACE,
 			'/save/(?P<post_id>\d+)',
@@ -173,7 +197,14 @@ class RestApi {
 				],
 			]
 		);
+	}
 
+	/**
+	 * Register the analysis report route (rtrs-ai/v1/report/{id}).
+	 *
+	 * @return void
+	 */
+	private function register_report_route() {
 		register_rest_route(
 			self::REST_NAMESPACE,
 			'/report/(?P<post_id>\d+)',
@@ -207,7 +238,12 @@ class RestApi {
 	public function handle_report( $request ) {
 		$post_id = absint( $request->get_param( 'post_id' ) );
 
-		$report = \Rtrs\Modules\Schema\Ajax\SchemaReportAjax::build_report( $post_id );
+		// D20: the report panel's own request (after the editor loaded) may check the theme's H1 inline (3 s, cached).
+		$report = \Rtrs\Modules\Seo\Analysis\ThemeH1Detector::with_probe(
+			static function () use ( $post_id ) {
+				return \Rtrs\Modules\Schema\Ajax\SchemaReportAjax::build_report( $post_id );
+			}
+		);
 
 		if ( is_wp_error( $report ) ) {
 			return new \WP_REST_Response( [ 'message' => $report->get_error_message() ], 400 );
@@ -217,8 +253,20 @@ class RestApi {
 	}
 
 	public function check_edit_permission( $request ) {
-		$post_id = $request->get_param( 'post_id' );
+		return self::current_user_can_edit( $request->get_param( 'post_id' ) );
+	}
 
+	/**
+	 * Whether the current user may edit (and therefore analyze) a post.
+	 *
+	 * Shared by the REST routes and the MCP abilities so every surface applies
+	 * the same rules, including the SureCart / FluentCart product exceptions.
+	 *
+	 * @param int $post_id Post ID.
+	 *
+	 * @return bool
+	 */
+	public static function current_user_can_edit( $post_id ) {
 		// Standard WordPress capability check.
 		if ( current_user_can( 'edit_post', $post_id ) ) {
 			return true;
@@ -252,7 +300,8 @@ class RestApi {
 
 		// Sanitize and filter force_types.
 		if ( ! empty( $force_types ) && is_array( $force_types ) ) {
-			$force_types = array_values( array_filter( array_map( 'sanitize_text_field', $force_types ) ) );
+			// Exact schema.org names: an older panel state may send "touristattraction".
+			$force_types = array_values( array_unique( array_filter( array_map( [ AIInit::class, 'canonical_schema_type' ], array_map( 'sanitize_text_field', $force_types ) ) ) ) );
 		} else {
 			$force_types = [];
 		}
@@ -434,7 +483,7 @@ class RestApi {
 		$validator  = new SchemaValidator();
 		$validation = $validator->validate( $full_graph );
 
-		$evaluation = apply_filters( 'rtrs_ai_schema_evaluation', self::get_dummy_evaluation(), $full_graph );
+		$evaluation = self::real_evaluation( 'rtrs_ai_schema_evaluation', $full_graph );
 
 		// The free /save route only stores exactly this generated schema.
 		self::remember_generated_schemas( $post_id, $schemas );
@@ -492,11 +541,10 @@ class RestApi {
 	}
 
 	/**
-	 * Keyed fingerprint of a schema list, independent of JSON number formatting.
-	 *
-	 * The client receives the schema as JSON and sends it back; an integral
-	 * float and the equal integer (4.0 vs 4, a JSON round-trip artefact)
-	 * fingerprint identically, while any edited value or type does not.
+	 * Keyed fingerprint of a schema list: a content comparison. The payload is
+	 * decoded JSON, so encoding and escaping never matter; object key order and
+	 * an integral float vs the equal integer (4.0 vs 4, a JSON round-trip
+	 * artefact) do not matter either, while any edited value or type does.
 	 *
 	 * @param mixed $schemas Schema list.
 	 * @return string
@@ -519,7 +567,14 @@ class RestApi {
 			foreach ( $value as $key => $item ) {
 				$out[ (string) $key ] = self::canonicalize( $item );
 			}
-			return $out;
+			// Lists keep their order; object key order is not content, so
+			// objects compare with sorted keys. The container kind is tagged, so
+			// a list never matches an object with numeric keys.
+			if ( [] === $value || array_keys( $value ) === range( 0, count( $value ) - 1 ) ) {
+				return [ 'l' => array_values( $out ) ];
+			}
+			ksort( $out, SORT_STRING );
+			return [ 'o' => $out ];
 		}
 
 		if ( is_int( $value ) || ( is_float( $value ) && floor( $value ) === $value && abs( $value ) < PHP_INT_MAX ) ) {
@@ -632,13 +687,13 @@ class RestApi {
 		if ( ! empty( $body['is_edit'] ) || ! self::is_generated_payload( $post_id, $schemas ) ) {
 			// An installed Pro older than the paired version has no edited-schema
 			// route yet: ask for a Pro update instead of a Pro purchase.
-			if ( \Rtrs\Controllers\Admin\ProCompatibilityNotice::is_pro_outdated() ) {
+			if ( \Rtrs\Controllers\Admin\ProCompatibilityNotice::is_pro_outdated( null, \Rtrs\Controllers\Admin\ProCompatibilityNotice::MIN_PRO_VERSION_SCHEMA_TOOLS ) ) {
 				return new \WP_Error(
 					'pro_update_required',
 					sprintf(
 						/* translators: %s: minimum SchemaEngine AI Pro version */
 						__( 'Saving edited schema requires SchemaEngine AI Pro %s or later. Please update the Pro plugin.', 'review-schema' ),
-						\Rtrs\Controllers\Admin\ProCompatibilityNotice::MIN_PRO_VERSION
+						\Rtrs\Controllers\Admin\ProCompatibilityNotice::MIN_PRO_VERSION_SCHEMA_TOOLS
 					),
 					[ 'status' => 403 ]
 				);
@@ -651,18 +706,36 @@ class RestApi {
 			);
 		}
 
-		return rest_ensure_response(
-			self::persist_content_schemas( $post_id, $schemas, $body['schema_type'] ?? '', $body['schema_types'] ?? [], $body['confidence'] ?? 0, true )
-		);
+		$saved = self::persist_content_schemas( $post_id, $schemas, $body['schema_type'] ?? '', $body['schema_types'] ?? [], $body['confidence'] ?? 0, true );
+		// The editor's panel saved the FAQ into the saved FAQ itself (not into an Elementor
+		// accordion): the post's own saved FAQ, not a mirror (F1 D4). The bulk run's saves keep the marker.
+		if ( ! empty( $saved['faq_data'] ) && ! FaqPlacement::is_elementor( $post_id ) ) {
+			FaqSources::set_mirror( $post_id, '' );
+		}
+
+		return rest_ensure_response( $saved );
 	}
 
 	/**
 	 * Persist a schema list as the post's AI schema.
 	 *
-	 * Shared by Free's save-after-generate and the Pro edited-schema route.
-	 * Callers MUST authorize (edit_post) and run validate_schema_payload()
-	 * first. Strips site-level nodes, moves FAQPage into the FAQ storage,
-	 * stores type/confidence and returns the panel response data.
+	 * Callers: the editor's Save (after Generate; Generate itself writes
+	 * nothing), MCP save-client-schema, Pro save-edited / update-saved-schema
+	 * (SchemaEditController::persist_edited) and the Pro bulk run (CronBatch,
+	 * which runs from WP-Cron without a user and only fills posts without
+	 * saved AI schema). Request callers MUST authorize (edit_post) first;
+	 * every caller runs validate_schema_payload() first. Strips site-level
+	 * nodes, moves FAQPage into the FAQ storage, stores type/confidence and
+	 * returns the panel response data.
+	 *
+	 * The save path for saved AI schema. The other writers are the explicit
+	 * deletes (delete_ai_schema(); CronBatch removing its own empty result)
+	 * and ArticleBodySync's provenance-guarded articleBody / wordCount sync
+	 * (with its protected-post strip). Call it from explicit, user- or
+	 * client-initiated operations (or the bulk fill) only, never from a
+	 * post-save / update hook: saved AI schema is a snapshot that may hold
+	 * AI-enriched or MCP-managed data, and a content update must not replace
+	 * it (AI Schema Preservation Invariant, CLAUDE.md).
 	 *
 	 * @since 3.1.2
 	 *
@@ -677,6 +750,10 @@ class RestApi {
 	 */
 	public static function persist_content_schemas( $post_id, array $schemas, $schema_type = '', $schema_types = [], $confidence = 0, $is_generated = false ) {
 		$post_id = absint( $post_id );
+		// Who wrote it and how its types were chosen are recorded by the caller
+		// (save-client-schema); a new save resets both.
+		delete_post_meta( $post_id, ClientSchema::SOURCE_META_KEY );
+		delete_post_meta( $post_id, AIInit::CLASSIFICATION_META_KEY );
 
 		// Filter out global node types before saving (safety net).
 		$always_global = [ 'WebPage', 'WebSite', 'BreadcrumbList', 'Organization', 'Person' ];
@@ -709,7 +786,7 @@ class RestApi {
 			array_filter(
 				$content_schemas,
 				function ( $s ) use ( &$faq_main_entity ) {
-					if ( 'FAQPage' === ( $s['@type'] ?? '' ) && ! empty( $s['mainEntity'] ) ) {
+					if ( 1 === count( (array) ( $s['@type'] ?? '' ) ) && FaqPageFilter::is_faq_type( current( (array) ( $s['@type'] ?? '' ) ) ) && ! empty( $s['mainEntity'] ) ) {
 						$faq_main_entity = $s['mainEntity'];
 
 						return false;
@@ -719,6 +796,10 @@ class RestApi {
 				}
 			)
 		);
+		// Any other FAQPage (nested, multi-typed, without questions) is dropped:
+		// FAQs are saved with save-faq, not inside the schema.
+		$faq_removed     = 0;
+		$content_schemas = FaqPageFilter::strip( $content_schemas, $faq_removed );
 
 		// A password-protected post's text never goes into public JSON-LD.
 		if ( ArticleBodySync::is_protected( get_post( $post_id ) ) ) {
@@ -731,6 +812,9 @@ class RestApi {
 		update_post_meta( $post_id, AIInit::META_KEY, wp_slash( wp_json_encode( $content_schemas, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) ) );
 		wp_cache_delete( "rtrs_ai_schemas_{$post_id}", 'rtrs_ai' );
 
+		// Which saved nodes carry the current featured image (AiSchemaImage).
+		AiSchemaImage::record( $post_id, $content_schemas );
+
 		// Provenance for articleBody / wordCount refresh on later post updates.
 		if ( $is_generated ) {
 			ArticleBodySync::mark_generated( $post_id, $content_schemas );
@@ -738,37 +822,39 @@ class RestApi {
 			ArticleBodySync::reconcile_after_edit( $post_id, $content_schemas );
 		}
 
-		// Sync FAQPage data: for Elementor pages append widget only,
-		// for other editors save to dedicated meta for frontend rendering.
+		// Sync FAQPage data: Elementor pages through FaqPlacement, like the
+		// FAQ save (task 4b.5); other editors save to the dedicated meta.
+		$faq_result = null;
 		if ( $faq_main_entity ) {
-			$is_elementor = ElementorFaq::is_elementor_post( $post_id );
-
-			if ( $is_elementor ) {
+			if ( FaqPlacement::is_elementor( $post_id ) ) {
 				$faq_pairs = [];
 				$entities  = isset( $faq_main_entity['@type'] ) ? [ $faq_main_entity ] : $faq_main_entity;
-				foreach ( $entities as $entity ) {
-					if ( is_array( $entity ) && ( $entity['@type'] ?? '' ) === 'Question'
-						&& ! empty( $entity['name'] ) && is_scalar( $entity['name'] )
-						&& ! empty( $entity['acceptedAnswer']['text'] ) && is_scalar( $entity['acceptedAnswer']['text'] )
-					) {
+				foreach ( (array) $entities as $entity ) {
+					if ( is_array( $entity ) && ( $entity['@type'] ?? '' ) === 'Question' ) {
 						$faq_pairs[] = [
-							'question' => sanitize_text_field( (string) $entity['name'] ),
-							'answer'   => wp_kses_post( (string) $entity['acceptedAnswer']['text'] ),
+							'question' => $entity['name'] ?? '',
+							'answer'   => $entity['acceptedAnswer']['text'] ?? '',
 						];
 					}
 				}
-				ElementorFaq::append_faq_widget( $post_id, $faq_pairs );
+				$faq_post   = get_post( $post_id );
+				$faq_result = $faq_post ? FaqPlacement::editor_save( $faq_post, $faq_pairs ) : null;
 			} else {
-				( new self() )->save_faq_main_entity_to_meta( $post_id, $faq_main_entity );
+				$faq_written = ( new self() )->save_faq_main_entity_to_meta( $post_id, $faq_main_entity );
+				// An edited schema with a FAQPage (Pro's Edit Schema save) writes the saved FAQ
+				// itself: the post's own saved FAQ, not a mirror (F1 D4). The bulk run (generated) keeps the marker.
+				if ( $faq_written && ! $is_generated ) {
+					FaqSources::set_mirror( $post_id, '' );
+				}
 			}
 		}
 
 		// Store primary type (backward compatible) or all types if provided.
 		if ( ! empty( $schema_types ) && is_array( $schema_types ) ) {
-			$clean_types = array_values( array_filter( array_map( 'sanitize_text_field', $schema_types ) ) );
+			$clean_types = array_values( array_filter( array_map( [ AIInit::class, 'canonical_schema_type' ], array_map( 'sanitize_text_field', $schema_types ) ) ) );
 			update_post_meta( $post_id, AIInit::TYPE_META_KEY, implode( ',', $clean_types ) );
 		} elseif ( $schema_type ) {
-			update_post_meta( $post_id, AIInit::TYPE_META_KEY, sanitize_text_field( $schema_type ) );
+			update_post_meta( $post_id, AIInit::TYPE_META_KEY, AIInit::canonical_schema_types( sanitize_text_field( $schema_type ) ) );
 		}
 
 		if ( $confidence ) {
@@ -784,12 +870,12 @@ class RestApi {
 		$validator  = new SchemaValidator();
 		$validation = $validator->validate( $full_graph );
 
-		$evaluation = apply_filters( 'rtrs_ai_schema_evaluation', self::get_dummy_evaluation(), $full_graph );
+		$evaluation = self::real_evaluation( 'rtrs_ai_schema_evaluation', $full_graph );
 
 		// Return the saved schema type so the panel can update the dropdown.
-		$saved_type = get_post_meta( $post_id, AIInit::TYPE_META_KEY, true );
+		$saved_type = AIInit::get_saved_schema_type( $post_id );
 
-		return [
+		$response = [
 			'success'     => true,
 			'schemas'     => $content_schemas,
 			'faq_data'    => $faq_main_entity,
@@ -798,6 +884,41 @@ class RestApi {
 			'evaluation'  => $evaluation,
 			'schema_type' => $saved_type,
 		];
+		if ( $faq_removed ) {
+			$response['faq_notice'] = FaqPageFilter::message();
+		}
+		// Elementor pages: what happened to the FAQ (the schema is saved either way).
+		if ( is_wp_error( $faq_result ) ) {
+			$response['faq_error'] = $faq_result->get_error_message(); // Plain text; every consumer escapes it.
+		} elseif ( is_array( $faq_result ) ) {
+			$response['faq_message'] = $faq_result['message'];
+			$response['faq_action']  = $faq_result['action'];
+		}
+
+		return $response;
+	}
+
+	/**
+	 * A real schema quality evaluation of a graph, or null. Without Pro (no
+	 * evaluator on the filter) the filter returns get_dummy_evaluation(), a
+	 * fixed placeholder that is not about the post: it is never sent, so the
+	 * panels show validation only.
+	 *
+	 * @param string $filter `rtrs_ai_schema_evaluation` or `rtrs_manual_schema_evaluation`.
+	 * @param array  $graph  Graph nodes.
+	 * @return array|null
+	 */
+	public static function real_evaluation( $filter, $graph ) {
+		$evaluation = apply_filters( $filter, self::get_dummy_evaluation(), $graph ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- $filter is rtrs_ai_schema_evaluation, rtrs_manual_schema_evaluation or rtrs_site_schema_evaluation (every caller passes the literal).
+		if ( ! is_array( $evaluation ) || self::get_dummy_evaluation() === $evaluation ) {
+			return null;
+		}
+		// One grade scale for every channel, whatever scale the evaluator used.
+		if ( isset( $evaluation['overall'] ) && is_numeric( $evaluation['overall'] ) ) {
+			$evaluation['grade'] = \Rtrs\Modules\Seo\Analysis\Grade::from_score( (int) $evaluation['overall'] );
+		}
+
+		return $evaluation;
 	}
 
 	/**
@@ -819,7 +940,7 @@ class RestApi {
 
 		return [
 			'overall'  => 78,
-			'grade'    => 'B+',
+			'grade'    => 'C',
 			'criteria' => [
 				'completeness'     => $placeholder( __( 'Completeness', 'review-schema' ), 85 ),
 				'rich_results'     => $placeholder( __( 'Rich Results', 'review-schema' ), 90 ),
@@ -832,10 +953,14 @@ class RestApi {
 	}
 
 	/**
-	 * Save confirmed FAQ data to post meta (_rtrs_faqpage_data).
+	 * Save the confirmed FAQ from the editor panel.
 	 *
-	 * Accepts an array of Question objects (same format returned by /generate-faq)
-	 * and persists them so the FAQ metabox reflects the AI-generated content.
+	 * Accepts an array of Question objects (same format returned by /generate-faq).
+	 * Elementor pages: saved through FaqPlacement like MCP save-faq (the
+	 * accordion's items replaced or an accordion added through Elementor's
+	 * document API, the saved FAQ always updated; task 4b.5). Other posts: the
+	 * saved FAQ (_rtrs_faqpage_data) only, as before (the block editor panel
+	 * inserts the FAQ block itself). The message says what happened.
 	 *
 	 * @param \WP_REST_Request $request REST request.
 	 * @return \WP_REST_Response|\WP_Error
@@ -850,6 +975,33 @@ class RestApi {
 				'no_faq_data',
 				__( 'No FAQ data provided.', 'review-schema' ),
 				[ 'status' => 400 ]
+			);
+		}
+
+		if ( FaqPlacement::is_elementor( $post_id ) ) {
+			$post = get_post( $post_id );
+			$raw  = [];
+			foreach ( $items as $item ) {
+				// Both the mapped format (question/answer) and the schema format (name/acceptedAnswer).
+				$raw[] = [
+					'question' => is_array( $item ) ? ( $item['question'] ?? $item['name'] ?? '' ) : '',
+					'answer'   => is_array( $item ) ? ( $item['answer'] ?? $item['acceptedAnswer']['text'] ?? '' ) : '',
+				];
+			}
+			$saved = $post ? FaqPlacement::editor_save( $post, $raw ) : new \WP_Error( 'rest_post_invalid_id', __( 'Invalid post ID.', 'review-schema' ), [ 'status' => 404 ] );
+			if ( is_wp_error( $saved ) ) {
+				return $saved;
+			}
+
+			return rest_ensure_response(
+				[
+					'success'  => true,
+					'message'  => $saved['message'],
+					'count'    => count( $raw ),
+					'action'   => $saved['action'],
+					'location' => $saved['location'],
+					'log_id'   => $saved['log_id'],
+				] + ( isset( $saved['warning'] ) ? [ 'warning' => $saved['warning'] ] : [] )
 			);
 		}
 
@@ -875,17 +1027,14 @@ class RestApi {
 			);
 		}
 
-		// For Elementor pages: only append widget, skip meta save.
-		if ( ElementorFaq::is_elementor_post( $post_id ) ) {
-			ElementorFaq::append_faq_widget( $post_id, $faq_data );
-		} else {
-			update_post_meta( $post_id, '_rtrs_faqpage_data', $faq_data );
-		}
+		update_post_meta( $post_id, '_rtrs_faqpage_data', $faq_data );
+		// Saved in the editor's panel: the post's own saved FAQ, not a mirror of a FAQ block (F1 D4).
+		FaqSources::set_mirror( $post_id, '' );
 
 		return rest_ensure_response(
 			[
 				'success' => true,
-				'message' => __( 'FAQ data saved.', 'review-schema' ),
+				'message' => __( 'FAQ saved.', 'review-schema' ),
 				'count'   => count( $faq_data ),
 			]
 		);
@@ -978,21 +1127,39 @@ class RestApi {
 	}
 
 	public function handle_delete( $request ) {
-		$post_id = $request->get_param( 'post_id' );
-
-		delete_post_meta( $post_id, AIInit::META_KEY );
-		ArticleBodySync::forget( $post_id );
-		delete_post_meta( $post_id, AIInit::TYPE_META_KEY );
-		delete_post_meta( $post_id, AIInit::CONFIDENCE_META_KEY );
-		delete_post_meta( $post_id, '_rtrs_faqpage_data' );
-		wp_cache_delete( "rtrs_ai_schemas_{$post_id}", 'rtrs_ai' );
+		self::delete_ai_schema( $request->get_param( 'post_id' ) );
 
 		return rest_ensure_response(
 			[
 				'success' => true,
-				'message' => __( 'Schema data deleted.', 'review-schema' ),
+				'message' => __( 'AI schema deleted. The FAQ is kept.', 'review-schema' ),
 			]
 		);
+	}
+
+	/**
+	 * Delete a post's saved AI schema: the AI schema meta, its featured-image
+	 * marker, the articleBody sync state and the cache. The post's FAQ
+	 * (`_rtrs_faqpage_data`) is never deleted. Shared by the editors' Delete
+	 * (handle_delete) and the MCP delete-saved-schema tool; callers authorize.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return void
+	 */
+	public static function delete_ai_schema( $post_id ) {
+		$post_id = absint( $post_id );
+		if ( ! $post_id ) {
+			return;
+		}
+
+		delete_post_meta( $post_id, AIInit::META_KEY );
+		delete_post_meta( $post_id, ClientSchema::SOURCE_META_KEY );
+		ArticleBodySync::forget( $post_id );
+		AiSchemaImage::forget( $post_id );
+		delete_post_meta( $post_id, AIInit::TYPE_META_KEY );
+		delete_post_meta( $post_id, AIInit::CONFIDENCE_META_KEY );
+		delete_post_meta( $post_id, AIInit::CLASSIFICATION_META_KEY );
+		wp_cache_delete( "rtrs_ai_schemas_{$post_id}", 'rtrs_ai' );
 	}
 
 	public function handle_preview( $request ) {
@@ -1013,14 +1180,14 @@ class RestApi {
 			$validator  = new SchemaValidator();
 			$validation = $validator->validate( $full_graph );
 
-			$evaluation = apply_filters( 'rtrs_ai_schema_evaluation', self::get_dummy_evaluation(), $full_graph );
+			$evaluation = self::real_evaluation( 'rtrs_ai_schema_evaluation', $full_graph );
 		}
 
 		return rest_ensure_response(
 			[
 				'schemas'    => $content_schemas,
 				'full_graph' => $full_graph,
-				'type'       => get_post_meta( $post_id, AIInit::TYPE_META_KEY, true ) ?: '',
+				'type'       => AIInit::get_saved_schema_type( $post_id ),
 				'confidence' => (int) get_post_meta( $post_id, AIInit::CONFIDENCE_META_KEY, true ),
 				'validation' => $validation,
 				'evaluation' => $evaluation,
@@ -1033,6 +1200,7 @@ class RestApi {
 	 *
 	 * @param int   $post_id          Post ID.
 	 * @param array $faq_main_entity  mainEntity array from FAQPage schema.
+	 * @return bool Whether a saved FAQ was written.
 	 */
 	private function save_faq_main_entity_to_meta( $post_id, $faq_main_entity ) {
 		$entities = isset( $faq_main_entity['@type'] )
@@ -1054,7 +1222,10 @@ class RestApi {
 
 		if ( ! empty( $faq_data ) ) {
 			update_post_meta( $post_id, '_rtrs_faqpage_data', $faq_data );
+			return true;
 		}
+
+		return false;
 	}
 
 	/**

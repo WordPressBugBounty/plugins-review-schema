@@ -71,31 +71,24 @@ class DirectAnswerCriterion extends AbstractAeoCriterion {
 	 * @return CriterionResult
 	 */
 	public function evaluate( AnalysisContext $context ) {
-		$sections = AeoContent::sections( $context->content() );
-
-		// Drop headings with no text (an empty <h2> or an icon-only heading):
-		// they surface as an unlocatable "(untitled section)" with a 0-word lead
-		// the author cannot act on. A titled section with a short lead still shows.
-		$sections = array_values(
-			array_filter(
-				$sections,
-				static function ( $section ) {
-					return '' !== trim( (string) $section['heading'] );
-				}
-			)
-		);
+		// D22: the section headings every channel agrees on (AnalysisContext::answer_sections()):
+		// headings with text (an empty <h2> or icon-only heading would be an unlocatable
+		// "(untitled section)"), not one that introduces a FAQ block or Q&A list ("Frequently
+		// Asked Questions", an accordion, a definition list, question sub-headings — its answers
+		// are the FAQ answers, scored per question).
+		$sections = $context->answer_sections();
 
 		$total = count( $sections );
 
 		if ( 0 === $total ) {
 			$paragraphs = AeoContent::paragraphs( $context->content() );
-			$lead_words = isset( $paragraphs[0] ) ? str_word_count( $paragraphs[0] ) : 0;
+			$lead_words = isset( $paragraphs[0] ) ? \Rtrs\Helpers\Functions::count_words( $paragraphs[0] ) : 0;
 			$lead_ok    = $lead_words >= self::MIN_WORDS && $lead_words <= self::MAX_WORDS;
 			$lead_self  = ! isset( $paragraphs[0] ) || '' === $paragraphs[0] || AeoContent::is_self_contained( $paragraphs[0] );
 
 			$checks = [
 				$this->check(
-					__( 'Has section headings to answer under', 'review-schema' ),
+					__( 'No H2/H3 section headings to answer under', 'review-schema' ),
 					false,
 					__( 'Break the content into H2/H3 sections. Answer engines lift a heading plus the paragraph right below it, so headings give each answer a home.', 'review-schema' )
 				),
@@ -130,7 +123,7 @@ class DirectAnswerCriterion extends AbstractAeoCriterion {
 						'high',
 						__( 'Break content into sections with answer-first paragraphs', 'review-schema' ),
 						__( 'Add H2 sections and lead each with a 20-75 word direct answer so engines can lift a clean response.', 'review-schema' ),
-						__( '+15 pts', 'review-schema' ),
+						15,
 						'Med'
 					),
 				]
@@ -277,11 +270,7 @@ class DirectAnswerCriterion extends AbstractAeoCriterion {
 					__( 'These sections don\'t open with a 20-75 word direct answer: %s. Lead each with a concise answer so engines can lift it.', 'review-schema' ),
 					$list
 				),
-				sprintf(
-					/* translators: %d: recoverable points. */
-					__( '+%d pts', 'review-schema' ),
-					$recoverable
-				),
+				$recoverable,
 				'Med'
 			);
 		}
@@ -291,7 +280,7 @@ class DirectAnswerCriterion extends AbstractAeoCriterion {
 				'med',
 				__( 'Make answer openings self-contained', 'review-schema' ),
 				__( 'Some sections open with a bare pronoun like "It" or "This". Answer engines quote sentences out of context, so restate the subject at the start of each answer (e.g. "The plugin…" instead of "It…").', 'review-schema' ),
-				__( '+8 pts', 'review-schema' ),
+				8,
 				'Low'
 			);
 		}

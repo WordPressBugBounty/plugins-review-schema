@@ -12,6 +12,7 @@
 namespace Rtrs\AI;
 
 use Rtrs\Helpers\Functions;
+use Rtrs\Helpers\ProtectedPost;
 use Rtrs\Modules\Schema\Hooks\ElementorFaq;
 use Rtrs\Modules\Seo\Analyzers\SeoAnalyzer;
 use Rtrs\Traits\SingletonTrait;
@@ -44,6 +45,15 @@ class AIInit {
 	 * @var string
 	 */
 	const CONFIDENCE_META_KEY = '_aise_confidence';
+
+	/**
+	 * Post meta key for how the schema types were chosen: { source, reasons }
+	 * (source: settings | suggested | combined; reasons: one plain-text line per
+	 * type). Written by save-client-schema; any new save or a delete clears it.
+	 *
+	 * @var string
+	 */
+	const CLASSIFICATION_META_KEY = '_aise_classification';
 
 	/**
 	 * Options key in wp_options table.
@@ -388,6 +398,10 @@ class AIInit {
 		( new RestApi() )->register_hooks();
 		( new SchemaRenderer() )->register_hooks();
 		( new ArticleBodySync() )->register_hooks();
+		ElementorBodyBackfill::init();
+		( new AiSchemaImage() )->register_hooks();
+		( new AiSchemaAuthor() )->register_hooks();
+		( new AiSchemaLiveFacts() )->register_hooks();
 	}
 
 	/**
@@ -399,6 +413,9 @@ class AIInit {
 		// Credentials are pulled out of the settings array before it is stored,
 		// and any pre-existing plaintext is moved out of the autoloaded option.
 		add_filter( 'rtrs_settings_api_sanitized_fields_' . self::OPTION_NAME, [ __CLASS__, 'sanitizeSettings' ] );
+		add_filter( 'rtrs_settings_api_sanitized_fields_' . self::OPTION_NAME, [ AiSchemaOutput::class, 'sanitize_settings' ] );
+		// Settings-page saves of "Render AI-generated Schema" are logged (D10).
+		AiRenderSetting::register_hooks();
 		add_action( 'admin_init', [ __CLASS__, 'maybeMigrateSecrets' ] );
 
 		add_action( 'enqueue_block_editor_assets', [ $this, 'enqueueEditorAssets' ] );
@@ -484,6 +501,26 @@ class AIInit {
 		$options = get_option( self::OPTION_NAME, [] );
 
 		return $options[ $key ] ?? $default;
+	}
+
+	/**
+	 * Whether the AI switch is on. AI off means no provider call of any kind;
+	 * saved AI schema is ordinary post data (see AiSchemaOutput).
+	 *
+	 * @return bool
+	 */
+	public static function ai_enabled() {
+		return 'yes' === self::getSetting( 'ai_enabled', 'no' );
+	}
+
+	/**
+	 * The refusal for an AI action while the AI switch is off: the shared
+	 * module-disabled error (code `rtrs_module_disabled`, status 403).
+	 *
+	 * @return \WP_Error
+	 */
+	public static function ai_disabled_error() {
+		return \Rtrs\Helpers\ModuleSwitch::disabled_error( 'ai' );
 	}
 
 	/**
@@ -719,9 +756,11 @@ class AIInit {
 		$is_person     = 'Person' === $site_category;
 
 		// Specific @type: organization_category (e.g. PoliticalParty, Restaurant) or fallback.
-		$entity_type = $is_person ? 'Person' : ( $settings['organization_category'] ?? 'Organization' );
-		if ( empty( $entity_type ) || 'none' === $entity_type ) {
-			$entity_type = $is_person ? 'Person' : 'Organization';
+		// Missing or empty sub category: LocalBusiness, the schema output default
+		// (Schema::generate_local_business_and_organization_schema()).
+		$entity_type = $is_person ? 'Person' : ( ! empty( $settings['organization_category'] ) ? $settings['organization_category'] : 'LocalBusiness' );
+		if ( 'none' === $entity_type ) {
+			$entity_type = 'Organization';
 		}
 
 		// Must equal the @id of the site entity node the frontend actually emits
@@ -891,6 +930,7 @@ class AIInit {
 		'church'                 => 'Church',
 		'hindutemple'            => 'HinduTemple',
 		'buddhisttemple'         => 'BuddhistTemple',
+		'touristattraction'      => 'TouristAttraction',
 		'profile_page'           => 'ProfilePage',
 		'medical_webpage'        => 'MedicalWebPage',
 		'product'                => 'Product',
@@ -911,6 +951,61 @@ class AIInit {
 		'Dataset'                => 'Dataset',
 		'TaxiService'            => 'TaxiService',
 	];
+
+	/**
+	 * The exact schema.org name of a type the plugin offers, whatever its
+	 * casing ("touristattraction" → "TouristAttraction"); any other value is
+	 * returned unchanged.
+	 *
+	 * Before 2026-11-17 the TouristAttraction option had no SNIPPET_TO_SCHEMA_TYPE
+	 * entry, so its value was the lower-case snippet key: a post saved then may
+	 * hold "touristattraction" in TYPE_META_KEY. Readers and writers of the
+	 * saved type go through this, so both forms are accepted.
+	 *
+	 * @param string $type Schema type.
+	 * @return string
+	 */
+	public static function canonical_schema_type( $type ) {
+		static $names = null;
+		if ( null === $names ) {
+			$names = [];
+			foreach ( array_merge( array_values( self::SNIPPET_TO_SCHEMA_TYPE ), self::SOFTWARE_APPLICATION_TYPES, [ 'ProductGroup' ] ) as $name ) {
+				$names[ strtolower( $name ) ] = $name;
+			}
+		}
+		$type = trim( (string) $type );
+
+		return $names[ strtolower( $type ) ] ?? $type;
+	}
+
+	/**
+	 * A comma-separated list of saved types (TYPE_META_KEY), each with its
+	 * exact schema.org name (canonical_schema_type()).
+	 *
+	 * @param string $types Comma-separated types.
+	 * @return string
+	 */
+	public static function canonical_schema_types( $types ) {
+		$types = (string) $types;
+		if ( '' === trim( $types ) ) {
+			return '';
+		}
+
+		return implode( ',', array_map( [ self::class, 'canonical_schema_type' ], explode( ',', $types ) ) );
+	}
+
+	/**
+	 * The post's saved AI schema type(s) (TYPE_META_KEY), with exact
+	 * schema.org names: an older lower-case value reads as the right type.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string Comma-separated types, '' when none.
+	 */
+	public static function get_saved_schema_type( $post_id ) {
+		$saved = $post_id ? get_post_meta( (int) $post_id, self::TYPE_META_KEY, true ) : '';
+
+		return is_string( $saved ) ? self::canonical_schema_types( $saved ) : '';
+	}
 
 	/**
 	 * Build schema type options for JS from rich_snippet_cats().
@@ -987,6 +1082,32 @@ class AIInit {
 	}
 
 	/**
+	 * How the post's saved schema types were chosen (CLASSIFICATION_META_KEY),
+	 * sanitized for the editors' classification badge; null when not recorded.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return array{source:string,reasons:object}|null
+	 */
+	public static function get_classification( $post_id ) {
+		$stored = $post_id ? get_post_meta( (int) $post_id, self::CLASSIFICATION_META_KEY, true ) : '';
+		$stored = is_string( $stored ) ? json_decode( $stored, true ) : null;
+		if ( ! is_array( $stored ) || ! in_array( $stored['source'] ?? '', [ 'settings', 'suggested', 'combined' ], true ) ) {
+			return null;
+		}
+		$reasons = [];
+		foreach ( is_array( $stored['reasons'] ?? null ) ? $stored['reasons'] : [] as $type => $reason ) {
+			if ( is_string( $type ) && is_string( $reason ) && '' !== $reason ) {
+				$reasons[ self::canonical_schema_type( sanitize_text_field( $type ) ) ] = sanitize_text_field( $reason );
+			}
+		}
+
+		return [
+			'source'  => $stored['source'],
+			'reasons' => (object) $reasons,
+		];
+	}
+
+	/**
 	 * Get translatable UI strings for the AI editor panels.
 	 *
 	 * Shared by both the block editor sidebar and classic editor metabox.
@@ -1012,7 +1133,6 @@ class AIInit {
 			'analyzingContent'          => __( 'Analyzing content', 'review-schema' ),
 			'savingPage'                => __( 'Saving page', 'review-schema' ),
 			'generatedNotSavedYet'      => __( 'Generated — not saved yet', 'review-schema' ),
-			'schemaActive'              => __( 'Schema active', 'review-schema' ),
 
 			// MultiSelect / Type dropdown.
 			'autoDetectAi'              => __( 'Auto-detect (AI)', 'review-schema' ),
@@ -1035,9 +1155,7 @@ class AIInit {
 			'faqGenerationFailed'       => __( 'FAQ generation failed.', 'review-schema' ),
 			'reviewFaqContent'          => __( 'Review Generated FAQ', 'review-schema' ),
 			'insertFaq'                 => __( 'Insert FAQ', 'review-schema' ),
-			'faqInsertedElementor'      => __( 'FAQ added to the editor. Click Update to save the page.', 'review-schema' ),
-			'faqSectionTitle'           => __( 'Frequently Asked Questions', 'review-schema' ),
-			'faqSectionLead'            => __( 'We\'ve gathered the questions people ask most and answered them clearly below. Take a moment to browse through them to better understand how everything works and what to expect. If you still can\'t find what you\'re looking for, don\'t hesitate to reach out — our team is always happy to help.', 'review-schema' ),
+			'faqElementorUnsaved'       => __( 'Click Update in Elementor first to save your changes, then save the FAQ again. Nothing was saved.', 'review-schema' ),
 			'faqSavedToMeta'            => __( 'FAQ saved to metabox.', 'review-schema' ),
 
 			// Confirm / Error / Success messages.
@@ -1046,7 +1164,7 @@ class AIInit {
 			'generationFailed'          => __( 'Generation failed.', 'review-schema' ),
 			'schemaSavedSuccessfully'   => __( 'Schema saved successfully!', 'review-schema' ),
 			'saveFailed'                => __( 'Save failed.', 'review-schema' ),
-			'confirmDeleteAll'          => __( 'Delete all schema data for this post?', 'review-schema' ),
+			'confirmDeleteAll'          => __( 'The AI schema is removed. The FAQ is kept; edit or remove it in the FAQ Content tab.', 'review-schema' ),
 			'schemaDeleted'             => __( 'Schema deleted.', 'review-schema' ),
 			'invalidJson'               => __( 'Invalid JSON. Please fix syntax errors.', 'review-schema' ),
 			'schemaSaved'               => __( 'Schema saved!', 'review-schema' ),
@@ -1055,9 +1173,32 @@ class AIInit {
 			'copiedToClipboard'         => __( 'Copied to clipboard!', 'review-schema' ),
 
 			// Notice messages.
+			'protectedPostNotice'       => __( 'Password-protected: no schema is printed while the post has a password. Saved schema is kept and prints again when the password is removed.', 'review-schema' ),
 			'schemaStoredNotice'        => __( 'AI-generated schema is stored in the database. Editing post content will not update the schema automatically. Click "Regenerate Schema" to update it.', 'review-schema' ),
 			'apiKeyNotConfigured'       => __( 'API key not configured.', 'review-schema' ),
 			'configureNow'              => __( 'Configure now', 'review-schema' ),
+			'aiUnavailable'             => __( 'AI suggestions unavailable', 'review-schema' ),
+			'manualSchema'              => __( 'Manually generate schema', 'review-schema' ),
+			// What the page prints (status pill + View).
+			'outputAi'                  => __( 'AI schema is live', 'review-schema' ),
+			'outputManual'              => __( 'Manual schema is live', 'review-schema' ),
+			'outputAuto'                => __( 'Automatic schema is live', 'review-schema' ),
+			'outputNone'                => __( 'No schema is printed', 'review-schema' ),
+			'outputTagLive'             => __( 'LIVE', 'review-schema' ),
+			'outputTagNone'             => __( 'NONE', 'review-schema' ),
+			'outputViewNote'            => __( 'This is the schema the page prints.', 'review-schema' ),
+			'metaDescOk'                => __( 'Meta description looks good', 'review-schema' ),
+			'opensNewTab'               => __( '(opens the WordPress editor in a new tab)', 'review-schema' ),
+			'aiGenOff'                  => __( 'AI schema generation is turned off.', 'review-schema' ),
+			'aiGenNoKey'                => __( 'Add an API key to generate schema with AI.', 'review-schema' ),
+			'enableAi'                  => __( 'Turn on AI provider', 'review-schema' ),
+			'addApiKey'                 => __( 'Add API key', 'review-schema' ),
+			'aiAskAdmin'                => __( 'AI features aren’t enabled on this site. Ask your site admin.', 'review-schema' ),
+			'orUseMcp'                  => __( 'Or Use MCP', 'review-schema' ),
+			'orUseMcpHint'              => __( 'Use Claude or another AI app with its own AI. No API key needed.', 'review-schema' ),
+			'mcpAskAdmin'               => __( 'You can also use an MCP client such as Claude. Ask your site administrator.', 'review-schema' ),
+			'manualSchemaPanelOff'      => __( 'Enable the SchemaEngine AI panel in Preferences > Panels to edit schema manually.', 'review-schema' ),
+			'configureApiKey'           => __( 'configure API key', 'review-schema' ),
 			'openAiSettings'            => __( 'Open AI Settings', 'review-schema' ),
 
 			// Modal UI labels.
@@ -1067,6 +1208,7 @@ class AIInit {
 			'edit'                      => __( 'Edit', 'review-schema' ),
 			'pro'                       => __( 'Pro', 'review-schema' ),
 			'proFeature'                => __( 'Pro feature', 'review-schema' ),
+			'rawSchemaLocked'           => \Rtrs\Helpers\RawSchemaPolicy::notice(),
 			'applyWithAi'               => __( 'Generate with AI', 'review-schema' ),
 			'applyTitleWithAi'          => __( 'Apply title with AI', 'review-schema' ),
 			'applyMetaWithAi'           => __( 'Apply meta with AI', 'review-schema' ),
@@ -1088,9 +1230,9 @@ class AIInit {
 			'configure'                 => __( 'Configure', 'review-schema' ),
 			'cancel'                    => __( 'Cancel', 'review-schema' ),
 			'aiNotConfigured'           => __( 'AI is not configured', 'review-schema' ),
-			'aiNotConfiguredBody'       => __( 'Enable AI and add a provider API key in the plugin settings to use AI features.', 'review-schema' ),
+			'aiNotConfiguredBody'       => __( 'Turn on “Use AI provider (your API key)” and add a provider API key in the plugin settings to use AI features.', 'review-schema' ),
 			'proRequired'               => __( 'This is a Pro feature — upgrade to use it.', 'review-schema' ),
-			'aiSetupRequired'           => __( 'Enable AI and add a provider API key in the plugin settings.', 'review-schema' ),
+			'aiSetupRequired'           => __( 'Turn on “Use AI provider (your API key)” and add a provider API key in the plugin settings.', 'review-schema' ),
 			'copy'                      => __( 'Copy', 'review-schema' ),
 			'copied'                    => __( 'Copied', 'review-schema' ),
 			'verifyWithAi'              => __( 'Review with AI', 'review-schema' ),
@@ -1103,6 +1245,8 @@ class AIInit {
 			'metaDescLabel'             => __( 'Meta description', 'review-schema' ),
 			'aiNotesTitle'              => __( 'AI review notes', 'review-schema' ),
 			'aiReviewFailed'            => __( 'AI review failed', 'review-schema' ),
+			'aiReviewSaveFirst'         => __( 'Save your changes first, then review with AI.', 'review-schema' ),
+			'aiReviewSaveFirstTitle'    => __( 'Unsaved changes', 'review-schema' ),
 			'saving'                    => __( 'Saving…', 'review-schema' ),
 			'saved'                     => __( 'Saved', 'review-schema' ),
 			'savedCopyHint'             => __( "If it isn't saved, copy the content and paste it into the relevant field.", 'review-schema' ),
@@ -1128,7 +1272,17 @@ class AIInit {
 			'noticeSeoTitle'            => __( 'SEO meta title updated.', 'review-schema' ),
 			'noticeMetaDesc'            => __( 'Meta description updated.', 'review-schema' ),
 			'alsoUpdatePostTitle'       => __( 'Also update the post title', 'review-schema' ),
+			'noPluginTitleNote'         => __( 'No SEO plugin is active, so your page shows the post title. Applying this changes the post’s visible headline.', 'review-schema' ),
+			'applyFailed'               => __( 'This change could not be applied. Reload the editor and try again.', 'review-schema' ),
 			'noticeTitleAndPost'        => __( 'SEO title and post title updated.', 'review-schema' ),
+			'aiOffButton'               => __( 'The AI provider is turned off. Turn on “Use AI provider (your API key)” in SchemaEngine AI → Settings → AI.', 'review-schema' ),
+			/* translators: %s: SEO plugin name. */
+			'appliedReload'             => __( 'Saved. Reload the editor to see it in %s.', 'review-schema' ),
+			/* translators: %s: what changed, e.g. "SEO title". */
+			'appliedElsewhere'          => __( '%s was changed while this editor was open (for example by AI over MCP). Reload the editor to see it. Update keeps the new value.', 'review-schema' ),
+			'appliedTargetTitle'        => __( 'SEO title', 'review-schema' ),
+			'appliedTargetMeta'         => __( 'Meta description', 'review-schema' ),
+			'appliedTargetKeyword'      => __( 'Focus keyword', 'review-schema' ),
 			'noticeFirstPara'           => __( 'First paragraph updated in the editor — click Update to save.', 'review-schema' ),
 			'noticeSubheading'          => __( 'Subheading updated in the editor — click Update to save.', 'review-schema' ),
 			'noticeKeywordDensity'      => __( 'Paragraph updated to reduce keyword repetition — click Update to save.', 'review-schema' ),
@@ -1154,8 +1308,15 @@ class AIInit {
 
 			// Results / analysis section.
 			'aiConfidence'              => __( 'AI Confidence', 'review-schema' ),
+			// Classification badge: how the saved types were chosen (save-client-schema).
+			'clsTypes'                  => __( 'Schema types', 'review-schema' ),
+			'clsPrimary'                => __( 'primary', 'review-schema' ),
+			'clsSourceSettings'         => __( 'From your settings', 'review-schema' ),
+			'clsSourceSuggested'        => __( 'Suggested by your AI app', 'review-schema' ),
+			'clsSourceCombined'         => __( 'Suggestion and settings combined', 'review-schema' ),
 			'detectedSchemaTypes'       => __( 'Detected Schema Types', 'review-schema' ),
 			'validSchema'               => __( 'Valid Schema', 'review-schema' ),
+			'qualityWithPro'            => __( 'Full quality score with Pro', 'review-schema' ),
 			'validationIssues'          => __( 'Validation Issues', 'review-schema' ),
 			'qualityScore'              => __( 'Quality Score', 'review-schema' ),
 
@@ -1170,6 +1331,9 @@ class AIInit {
 			'seoReportTitle'            => __( 'SEO Report', 'review-schema' ),
 			'refresh'                   => __( 'Refresh', 'review-schema' ),
 			'contentAnalysis'           => __( 'Content Analysis', 'review-schema' ),
+			'moduleOffSchema'           => __( 'Schema is disabled, so structured data is not scored.', 'review-schema' ),
+			'moduleOffAnalysis'         => __( 'SEO/AEO/GEO Analysis is disabled.', 'review-schema' ),
+			'moduleOffLink'             => __( 'Enable it in settings', 'review-schema' ),
 			'seoReportEmpty'            => __( 'No SEO data available. Save the page, then refresh.', 'review-schema' ),
 			'suggestionsLabel'          => __( 'Suggestions', 'review-schema' ),
 			'issuesLabel'               => __( 'issue(s)', 'review-schema' ),
@@ -1211,7 +1375,7 @@ class AIInit {
 		wp_enqueue_script(
 			'rtrs-ai-editor-panel',
 			rtrs()->get_assets_uri( 'ai/js/editor-panel.js' ),
-			[ 'wp-plugins', 'wp-edit-post', 'wp-element', 'wp-components', 'wp-data', 'wp-api-fetch', 'wp-blocks', 'wp-hooks', $elementor_required ],
+			[ 'wp-plugins', 'wp-edit-post', 'wp-element', 'wp-components', 'wp-data', 'wp-api-fetch', 'wp-blocks', 'wp-hooks', $elementor_required, \Rtrs\Modules\Seo\Admin\ReportActionsAsset::HANDLE ],
 			rtrs()->get_assets_version( 'ai/js/editor-panel.js' ),
 			true
 		);
@@ -1233,10 +1397,10 @@ class AIInit {
 			$full_graph     = array_merge( $schema_data, $global_schemas );
 			$full_graph     = apply_filters( 'rtrs_ai_schema_before_render', $full_graph, $post_id );
 
-			$validator          = new SchemaValidator();
-			$initial_validation = $validator->validate( $full_graph );
-
-			$initial_evaluation = apply_filters( 'rtrs_ai_schema_evaluation', RestApi::get_dummy_evaluation(), $full_graph );
+			// The shared evaluation of what the page prints (same as the report and MCP).
+			$printed            = \Rtrs\Modules\Schema\Helpers\SchemaEvaluation::for_post( $post_id );
+			$initial_validation = $printed['validation'];
+			$initial_evaluation = $printed['evaluation'];
 		}
 
 		wp_localize_script(
@@ -1246,18 +1410,27 @@ class AIInit {
 				'restUrl'        => rest_url( 'rtrs-ai/v1/' ),
 				'nonce'          => wp_create_nonce( 'wp_rest' ),
 				'postId'         => $post_id,
+				'isProtected'    => ProtectedPost::is_protected( $post_id ),
+				'protectedNotice' => ProtectedPost::notice( $post_id ),
 				'schemaData'     => $schema_data,
 				'fullGraph'      => $full_graph,
-				'schemaType'     => get_post_meta( $post_id, self::TYPE_META_KEY, true ),
+				'schemaType'     => self::get_saved_schema_type( $post_id ),
 				'confidence'     => get_post_meta( $post_id, self::CONFIDENCE_META_KEY, true ),
+				'classification' => self::get_classification( $post_id ),
 				'hasApiKey'      => self::hasApiKey(),
 				'aiSettingsUrl'  => admin_url( 'admin.php?page=review-schema#/ai' ),
+				// Locked Generate: "Or Use MCP" ('' when the user cannot open the MCP page).
+				'mcpUrl'         => \Rtrs\Controllers\Admin\AdminSettings::mcp_setup_url(),
 				'logoUrl'        => rtrs()->get_assets_uri( 'imgs/icon-128x128.gif' ),
 				'validation'     => $initial_validation,
 				'evaluation'     => $initial_evaluation,
-				'seo'            => apply_filters( 'rtrs_ai_verify_restore', SeoAnalyzer::analyze( $post_id ), 'seo', $post_id ),
-				'aeo'            => apply_filters( 'rtrs_ai_verify_restore', \Rtrs\Modules\Aeo\Analyzers\AeoAnalyzer::analyze( $post_id ), 'aeo', $post_id ),
-				'geo'            => apply_filters( 'rtrs_ai_verify_restore', \Rtrs\Modules\Geo\Analyzers\GeoAnalyzer::analyze( $post_id ), 'geo', $post_id ),
+				'schemaOutput'   => AiSchemaOutput::editor_data( $post_id ),
+				'fallbackGraph'  => self::fallbackGraph( $post_id, $schema_data ),
+				// Analysis off: the channels are not computed (no criteria, so the panel hides them).
+				// AI-review restore is Pro-only (rtrs_ai_verify_restore); D30: one headline rule, ai_review on every channel.
+				'seo'            => \Rtrs\Helpers\ModuleSwitch::analysis_enabled() ? AiVerifyStore::restore_channel( 'seo', $post_id, SeoAnalyzer::analyze( $post_id ) ) : \Rtrs\Helpers\ModuleSwitch::unavailable_section( 'seo_analysis' ),
+				'aeo'            => \Rtrs\Helpers\ModuleSwitch::analysis_enabled() ? AiVerifyStore::restore_channel( 'aeo', $post_id, \Rtrs\Modules\Aeo\Analyzers\AeoAnalyzer::analyze( $post_id ) ) : \Rtrs\Helpers\ModuleSwitch::unavailable_section( 'seo_analysis' ),
+				'geo'            => \Rtrs\Helpers\ModuleSwitch::analysis_enabled() ? AiVerifyStore::restore_channel( 'geo', $post_id, \Rtrs\Modules\Geo\Analyzers\GeoAnalyzer::analyze( $post_id ) ) : \Rtrs\Helpers\ModuleSwitch::unavailable_section( 'seo_analysis' ),
 				'schemaTypes'    => array_merge(
 					[
 						[
@@ -1269,17 +1442,46 @@ class AIInit {
 				),
 				'proSchemaTypes' => self::getProSchemaTypes(),
 				'isPro'              => function_exists( 'rtrsp' ),
+				'canEditRawSchema'   => \Rtrs\Helpers\RawSchemaPolicy::can_edit( (int) $post_id ),
 				// REST path for saving edited schema; provided by the Pro add-on.
 				'schemaEditPath'     => (string) apply_filters( 'rtrs_ai_schema_edit_rest_path', '' ),
 				'seoActivePlugin'    => self::getActiveSeoPlugin(),
 				'aiEnabled'          => 'yes' === self::getSetting( 'ai_enabled', 'no' ),
+				'autoOpenSidebar'    => \Rtrs\Helpers\Functions::sidebar_auto_open(),
+				'hasSchemaMetabox'   => \Rtrs\Controllers\Admin\Meta\AddMetaBox::has_schema_fields( $screen->post_type ),
+				'canManageOptions'   => current_user_can( 'manage_options' ),
 				'schemaEnabled'      => \Rtrs\Helpers\Functions::schema_enabled(),
+				'seoFeaturesEnabled' => \Rtrs\Helpers\ModuleSwitch::features_enabled(),
+				'seoAnalysisEnabled' => \Rtrs\Helpers\ModuleSwitch::analysis_enabled(),
+				'generalSettingsUrl' => admin_url( 'admin.php?page=review-schema#/general' ),
+				'seoDescEditable'    => \Rtrs\Modules\Seo\Admin\SeoDescriptionField::editable( $post_id ),
 				'isElementorPost'    => ElementorFaq::is_elementor_post( $post_id ),
 				'hasElementorFaq'    => ElementorFaq::has_elementor_faq( $post_id ),
 				'faqCount'           => (int) self::getSetting( 'faq_count', 5 ),
+				// F1 D4: the saved FAQ is a copy of the FAQ block or accordion (label + explanation), or null.
+				'faqMirror'          => \Rtrs\Modules\Schema\Helpers\FaqSources::mirror_label( (int) $post_id, 'block' ),
 				'i18n'               => self::getI18nStrings(),
 			]
 		);
+	}
+
+	/**
+	 * The schema the page prints when the saved AI schema is not the live output
+	 * (View shows it instead of the AI graph). Only built for posts that have
+	 * saved AI schema — View exists only for them.
+	 *
+	 * @param int   $post_id     Post ID.
+	 * @param array $schema_data Saved AI content schema.
+	 * @return array
+	 */
+	private static function fallbackGraph( $post_id, $schema_data ) {
+		if ( empty( $schema_data ) || ! \Rtrs\Helpers\Functions::schema_enabled() || AiSchemaOutput::is_live( $post_id ) ) {
+			return [];
+		}
+
+		$graph = \Rtrs\Modules\Schema\Ajax\SchemaReportAjax::traditional_graph( $post_id );
+
+		return is_array( $graph ) ? $graph : [];
 	}
 
 	/**
@@ -1288,22 +1490,9 @@ class AIInit {
 	 * @return string 'yoast' | 'rank_math' | 'none'.
 	 */
 	private static function getActiveSeoPlugin() {
-		if ( \Rtrs\Modules\Schema\Hooks\SeoHooks::isYoastActive() ) {
-			return 'yoast';
-		}
-		if ( \Rtrs\Modules\Schema\Hooks\SeoHooks::isRankMathActive() ) {
-			return 'rank_math';
-		}
-		if ( defined( 'AIOSEO_VERSION' ) ) {
-			return 'aioseo';
-		}
-		if ( defined( 'SEOPRESS_VERSION' ) ) {
-			return 'seopress';
-		}
-		if ( function_exists( 'genesis' ) || defined( 'PARENT_THEME_VERSION' ) ) {
-			return 'genesis';
-		}
-		return 'none';
+		$active = \Rtrs\Modules\Seo\Helpers\SeoMeta::active_seo_plugin();
+
+		return '' !== $active ? $active : 'none';
 	}
 
 	// -------------------------------------------------------------------------
@@ -1321,13 +1510,7 @@ class AIInit {
 	 * @return void
 	 */
 	public function addClassicEditorMetabox( $post_type, $post ) {
-		if ( 'yes' !== self::getSetting( 'ai_enabled', 'no' ) ) {
-			return;
-		}
-		if ( use_block_editor_for_post( $post ) ) {
-			return;
-		}
-		if ( rtrs()->getPostType() === $post_type || 'rtrs_affiliate' === $post_type ) {
+		if ( ! self::classic_panel_applies( $post ) ) {
 			return;
 		}
 		add_meta_box(
@@ -1341,7 +1524,30 @@ class AIInit {
 	}
 
 	/**
-	 * Render Classic Editor metabox — outputs a single container div.
+	 * Whether a post gets the classic-editor SchemaEngine AI panel: every
+	 * AI-supported post type edited without the block editor, AI on or off (as
+	 * the block sidebar: with AI off or no API key the panel shows Generate
+	 * locked under the locked card; saved AI schema stays viewable, editable and
+	 * deletable). Not with the Schema module off, not for the plugin's own post
+	 * types. The panel also hosts the Content Analysis report.
+	 *
+	 * @param \WP_Post|mixed $post Post being edited.
+	 * @return bool
+	 */
+	public static function classic_panel_applies( $post ) {
+		return $post instanceof \WP_Post
+			&& \Rtrs\Helpers\Functions::schema_enabled()
+			&& in_array( $post->post_type, self::getSupportedPostTypes(), true )
+			&& ! use_block_editor_for_post( $post )
+			&& rtrs()->getPostType() !== $post->post_type
+			&& 'rtrs_affiliate' !== $post->post_type;
+	}
+
+	/**
+	 * Render Classic Editor metabox: the panel container (classic-editor-panel.js),
+	 * the Meta Description section and, below it, the Content Analysis report host (rendered and refreshed by
+	 * admin.js; outside the panel container, which is re-rendered on every
+	 * change). Same place and order as the block-editor sidebar.
 	 *
 	 * @param \WP_Post $post Current post object.
 	 *
@@ -1349,6 +1555,9 @@ class AIInit {
 	 */
 	public function renderClassicEditorMetabox( $post ) {
 		echo '<div id="aise-classic-panel"></div>';
+		// Meta Description: its own section (SEO Metadata Management on), with or without the scores.
+		\Rtrs\Modules\Seo\Admin\SeoDescriptionField::render_panel_section( $post );
+		echo '<div id="rtrs-schema-report" class="rtrs-schema-report rtrs-schema-report--panel"><div class="rtrs-schema-report__inner"></div></div>';
 	}
 
 	/**
@@ -1397,7 +1606,7 @@ class AIInit {
 		wp_enqueue_script(
 			'rtrs-ai-classic-editor-panel',
 			rtrs()->get_assets_uri( 'ai/js/classic-editor-panel.js' ),
-			[ 'wp-api-fetch', 'wp-hooks', $elementor_required ],
+			[ 'wp-api-fetch', 'wp-hooks', $elementor_required, \Rtrs\Modules\Seo\Admin\ReportActionsAsset::HANDLE ],
 			RTRS_VERSION,
 			true
 		);
@@ -1416,8 +1625,8 @@ class AIInit {
 	/**
 	 * Resolve the post ID being edited in the Elementor editor.
 	 *
-	 * Returns 0 (skip) unless Elementor is active, AI is enabled, the current
-	 * user can edit the post, and the post type supports the AI panel.
+	 * Returns 0 (skip) unless Elementor is active, the current user can edit
+	 * the post, and the post type supports the AI panel. Not gated on AI.
 	 *
 	 * @return int Post ID, or 0 when the panel should not load.
 	 */
@@ -1426,9 +1635,7 @@ class AIInit {
 			return 0;
 		}
 
-		if ( 'yes' !== self::getSetting( 'ai_enabled', 'no' ) ) {
-			return 0;
-		}
+		// No AI gate: the SEO report is standard analysis and shows with AI off.
 
 		$post_id = (int) \Elementor\Plugin::$instance->editor->get_post_id();
 
@@ -1495,10 +1702,15 @@ class AIInit {
 			true
 		);
 
+		// Elementor's editor starts with a fresh script registry (Editor::init
+		// replaces $wp_scripts), so the shared report-actions runner registered
+		// on `init` must be registered again here.
+		\Rtrs\Modules\Seo\Admin\ReportActionsAsset::register();
+
 		wp_enqueue_script(
 			'rtrs-ai-elementor-panel',
 			rtrs()->get_assets_uri( 'ai/js/elementor-panel.js' ),
-			[ 'wp-api-fetch', 'rtrs-ai-classic-editor-panel' ],
+			[ 'wp-api-fetch', 'rtrs-ai-classic-editor-panel', \Rtrs\Modules\Seo\Admin\ReportActionsAsset::HANDLE ],
 			RTRS_VERSION,
 			true
 		);
@@ -1510,8 +1722,14 @@ class AIInit {
 				$this->buildBasePanelData( $post_id ),
 				[
 					'isElementor'   => true,
+					// The drawer pushes applied SEO values into this plugin's editor store.
+					'seoActivePlugin' => self::getActiveSeoPlugin(),
+					// Meta Description field in the drawer (null: nothing to show).
+					'seoDesc'       => \Rtrs\Modules\Seo\Admin\SeoDescriptionField::elementor_config( $post_id ),
 					'elementorIcon' => rtrs()->get_assets_uri( 'imgs/icon-128x128.gif' ),
 					'editPostUrl'   => get_edit_post_link( $post_id, 'raw' ),
+					// Locked Generate section + "Manually generate schema" (opens the WP editor).
+					'hasSchemaMetabox' => \Rtrs\Controllers\Admin\Meta\AddMetaBox::has_schema_fields( (string) get_post_type( $post_id ) ),
 					'siteSchemaUrl' => admin_url( 'admin.php?page=review-schema#/schema' ),
 					// The Elementor drawer renders its own SEO/AEO/GEO report, so
 					// suppress the classic module's duplicate report inside the
@@ -2091,26 +2309,36 @@ class AIInit {
 			$full_graph     = array_merge( $schema_data, $global_schemas );
 			$full_graph     = apply_filters( 'rtrs_ai_schema_before_render', $full_graph, $post_id );
 
-			$validator          = new SchemaValidator();
-			$initial_validation = $validator->validate( $full_graph );
-
-			$initial_evaluation = apply_filters( 'rtrs_ai_schema_evaluation', RestApi::get_dummy_evaluation(), $full_graph );
+			// The shared evaluation of what the page prints (same as the report and MCP).
+			$printed            = \Rtrs\Modules\Schema\Helpers\SchemaEvaluation::for_post( $post_id );
+			$initial_validation = $printed['validation'];
+			$initial_evaluation = $printed['evaluation'];
 		}
 
 		return [
 			'restUrl'        => rest_url( 'rtrs-ai/v1/' ),
 			'nonce'          => wp_create_nonce( 'wp_rest' ),
 			'postId'         => $post_id,
+			'isProtected'    => ProtectedPost::is_protected( $post_id ),
+			'protectedNotice' => ProtectedPost::notice( $post_id ),
 			'schemaData'     => $schema_data,
 			'fullGraph'      => $full_graph,
-			'schemaType'     => get_post_meta( $post_id, self::TYPE_META_KEY, true ),
+			'schemaType'     => self::get_saved_schema_type( $post_id ),
 			'confidence'     => get_post_meta( $post_id, self::CONFIDENCE_META_KEY, true ),
+			'classification' => self::get_classification( $post_id ),
 			'hasApiKey'      => self::hasApiKey(),
 			'logoUrl'        => rtrs()->get_assets_uri( 'imgs/icon-128x128.gif' ),
 			'validation'     => $initial_validation,
 			'evaluation'     => $initial_evaluation,
+			'schemaOutput'   => AiSchemaOutput::editor_data( $post_id ),
+			'fallbackGraph'  => self::fallbackGraph( $post_id, $schema_data ),
 			'settingsUrl'    => admin_url( 'admin.php?page=review-schema&tab=ai' ),
 			'aiSettingsUrl'  => admin_url( 'admin.php?page=review-schema#/ai' ),
+			// Locked Generate (classic editor, Elementor drawer): "Add API key" /
+			// "Enable AI" for users who can change settings, and "Or Use MCP"
+			// ('' when the user cannot open the MCP page).
+			'canManageOptions' => current_user_can( 'manage_options' ),
+			'mcpUrl'         => \Rtrs\Controllers\Admin\AdminSettings::mcp_setup_url(),
 			'schemaTypes'    => array_merge(
 				[
 					[
@@ -2122,14 +2350,20 @@ class AIInit {
 			),
 			'proSchemaTypes' => self::getProSchemaTypes(),
 			'isPro'              => function_exists( 'rtrsp' ),
+			'canEditRawSchema'   => \Rtrs\Helpers\RawSchemaPolicy::can_edit( (int) $post_id ),
 			// REST path for saving edited schema; provided by the Pro add-on.
 			'schemaEditPath'     => (string) apply_filters( 'rtrs_ai_schema_edit_rest_path', '' ),
 			'aiEnabled'          => 'yes' === self::getSetting( 'ai_enabled', 'no' ),
 			'schemaEnabled'      => \Rtrs\Helpers\Functions::schema_enabled(),
+			'seoFeaturesEnabled' => \Rtrs\Helpers\ModuleSwitch::features_enabled(),
+			'seoAnalysisEnabled' => \Rtrs\Helpers\ModuleSwitch::analysis_enabled(),
+			'generalSettingsUrl' => admin_url( 'admin.php?page=review-schema#/general' ),
 			'hasFaqData'         => $has_faq_data,
 			'isElementorPost'    => ElementorFaq::is_elementor_post( $post_id ),
 			'hasElementorFaq'    => ElementorFaq::has_elementor_faq( $post_id ),
 			'faqCount'           => (int) self::getSetting( 'faq_count', 5 ),
+			// F1 D4: the saved FAQ is a copy of the FAQ block or accordion (label + explanation), or null.
+			'faqMirror'          => $post_id ? \Rtrs\Modules\Schema\Helpers\FaqSources::mirror_label( (int) $post_id, ElementorFaq::is_elementor_post( $post_id ) ? 'elementor' : 'classic' ) : null,
 			'i18n'               => self::getI18nStrings(),
 		];
 	}

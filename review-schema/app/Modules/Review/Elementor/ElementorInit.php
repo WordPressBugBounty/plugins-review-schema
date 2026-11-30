@@ -19,6 +19,7 @@ class ElementorInit {
 
 	use SingletonTrait;
 
+	// phpcs:ignore PHPCompatibility.FunctionNameRestrictions.ReservedFunctionNames.MethodDoubleUnderscore -- SingletonTrait hook name (called by its constructor), not a PHP magic method; renaming it would break every singleton.
 	private function __instance() {
 		if ( ! Functions::is_plugin_active( 'elementor/elementor.php' ) ) {
 			return;

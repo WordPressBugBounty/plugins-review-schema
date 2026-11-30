@@ -110,7 +110,7 @@ $rtrs_options = [
 		'class'       => 'regular-text rtrs-select2',
 		'required'    => true,
 		'options'     => Functions::getSiteSubTypesOrganization(),
-        'default'     => 'Organization',
+		'default'     => 'LocalBusiness', // Matches the output default (Schema::generate_local_business_and_organization_schema()).
 		'empty'       => esc_html__( 'Select One', 'review-schema' ),
 		'description' => esc_html__( 'Use the most appropriate schema category for local business', 'review-schema' ) . ' <a href="' . esc_url( 'https://www.radiustheme.com/ticket-support/' ) . '" target="_blank">' . esc_html__( "Can't find your category? Contact support", 'review-schema' ) . '</a>',
 		'depends'     => [
@@ -214,8 +214,8 @@ $rtrs_options = [
 	'priceRange'              => [
 		'type'        => 'text',
 		'class'       => 'regular-text',
-		'required'    => true,
-		'title'       => esc_html__( 'Price Range', 'review-schema' ) . "<span class='rtrs-required'>*</span>",
+		// Recommended by Google, not required: an empty value never blocks saving.
+		'title'       => esc_html__( 'Price Range', 'review-schema' ),
 		'recommended' => true,
 		'description' => esc_html__( 'The price range of the business, for example $$$.', 'review-schema' ),
 		'depends'     => [
@@ -231,9 +231,10 @@ $rtrs_options = [
 	'telephone'               => [
 		'type'        => 'text',
 		'class'       => 'regular-text',
-		'required'    => true,
-		'title'       => esc_html__( 'Telephone', 'review-schema' ) . "<span class='rtrs-required'>*</span>",
-		'description' => esc_html__( 'Required For Organization And Local Business', 'review-schema' ),
+		// Recommended by Google, not required: an empty value never blocks saving.
+		'title'       => esc_html__( 'Telephone', 'review-schema' ),
+		'recommended' => true,
+		'description' => esc_html__( 'Recommended for Organization and Local Business.', 'review-schema' ),
 	],
 	'email'                   => [
 		'type'        => 'email',
@@ -309,7 +310,10 @@ $rtrs_options = [
 	],
 	'latitude'                => [
 		'title'   => esc_html__( 'Latitude', 'review-schema' ),
-		'type'    => 'text',
+		'type'    => 'number',
+		'min'     => -90,
+		'max'     => 90,
+		'step'    => 'any',
 		'class'   => 'regular-text',
 		'depends' => [
 			'on' => [
@@ -323,7 +327,10 @@ $rtrs_options = [
 	],
 	'longitude'               => [
 		'title'   => esc_html__( 'Longitude', 'review-schema' ),
-		'type'    => 'text',
+		'type'    => 'number',
+		'min'     => -180,
+		'max'     => 180,
+		'step'    => 'any',
 		'class'   => 'regular-text',
 		'depends' => [
 			'on' => [

@@ -17,6 +17,7 @@ use Rtrs\Modules\Review\Hooks\ReviewBackend;
 use Rtrs\Modules\Review\Admin\MediaLibrary;
 use Rtrs\Modules\Review\Admin\ReviewSettings;
 use Rtrs\Modules\Review\Hooks\ReviewFrontend;
+use Rtrs\Modules\Review\Hooks\ReviewVideoDisplay;
 use Rtrs\Modules\Review\Admin\RegisterPostType;
 use Rtrs\Modules\Review\Shortcodes\ShortcodesInit;
 use Rtrs\Modules\Review\Scripts\ReviewScriptLoader;
@@ -60,6 +61,7 @@ class ReviewInit {
 	public function init() {
 		ReviewBackend::getInstance();
 		ReviewFrontend::getInstance();
+		ReviewVideoDisplay::getInstance();
 		Widget::getInstance();
 		ReviewAjax::getInstance();
 		ReviewScriptLoader::getInstance();

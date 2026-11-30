@@ -188,6 +188,8 @@ class ReviewScriptLoader {
 				'loading'           => esc_html__( 'Loading...', 'review-schema' ),
 				'edit'              => esc_html__( 'Edit', 'review-schema' ),
 				'upload_img'        => esc_html__( 'Upload Image', 'review-schema' ),
+				// Plain text: inserted with jQuery .text(), never as HTML.
+				'upload_failed'     => __( 'The file could not be uploaded.', 'review-schema' ),
 				'sure_txt'          => esc_html__( 'Are you sure to delete?', 'review-schema' ),
 				'pro_label'         => esc_html__( '[PRO]', 'review-schema' ),
 				'pro_cons_limit'    => $pro_cons_limit,

@@ -51,6 +51,8 @@ class SeoHooks {
 		}
 
 		if ( self::isWcActive() ) {
+			// Our printed Product / BreadcrumbList / WebSite replace WooCommerce's (task 20.1).
+			WooStructuredData::init();
 			if ( isset( $settings['wc_schema'] ) && $settings['wc_schema'] == 'yes' ) {
 				add_filter(
 					'woocommerce_structured_data_type_for_page',

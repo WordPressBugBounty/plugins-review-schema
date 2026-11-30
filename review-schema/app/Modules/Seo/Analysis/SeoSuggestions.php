@@ -103,6 +103,95 @@ class SeoSuggestions {
 	}
 
 	/**
+	 * Short "why it matters" body for an SEO suggestion, by criterion. Used
+	 * when the suggestion has no specific body of its own.
+	 *
+	 * @param string $criterion Criterion key.
+	 * @return string '' for an unknown criterion.
+	 */
+	public static function body( $criterion ) {
+		switch ( (string) $criterion ) {
+			case 'title_meta':
+				return __( 'Search results show the SEO title and meta description. A clear title of 30–60 characters and a 120–160 character description that match the page earn more clicks.', 'review-schema' );
+			case 'heading_hierarchy':
+				return __( 'One H1 and a clean H2/H3 outline help search engines and readers understand how the page is organised.', 'review-schema' );
+			case 'internal_links':
+				return __( 'Links to related pages on your site help search engines find and rank them, and keep readers on your site longer.', 'review-schema' );
+			case 'keyword_coverage':
+				return __( 'Using the focus keyword in the SEO title, the opening paragraph, a subheading and the meta description tells search engines what the page is about.', 'review-schema' );
+			case 'page_performance':
+				return __( 'Fast pages rank better and keep visitors. Compress images, give them width and height, and avoid render-blocking scripts.', 'review-schema' );
+		}
+
+		return '';
+	}
+
+	/**
+	 * Fill an empty suggestion body with the criterion's default body.
+	 *
+	 * @param array  $suggestion Suggestion row.
+	 * @param string $criterion  Criterion key.
+	 * @return array
+	 */
+	public static function with_body( array $suggestion, $criterion ) {
+		if ( empty( $suggestion['body'] ) ) {
+			$suggestion['body'] = self::body( $criterion );
+		}
+
+		return $suggestion;
+	}
+
+	/**
+	 * Translated "+N pts" impact, capped at the points the criterion can still
+	 * gain (100 minus its current value). Empty when nothing is left to gain.
+	 *
+	 * @param int $points Points the fix is worth (sign ignored).
+	 * @param int $value  Current value of the criterion that raised it.
+	 * @return string
+	 */
+	public static function impact( $points, $value ) {
+		$points = min( abs( (int) $points ), max( 0, 100 - (int) $value ) );
+
+		/* translators: %d: points the criterion can still gain. */
+		return $points > 0 ? sprintf( __( '+%d pts', 'review-schema' ), $points ) : '';
+	}
+
+	/**
+	 * Tag a suggestion with the key of the criterion that raised it (kept when
+	 * already set). Read by the MCP report (Rtrs\Abilities\SuggestionTargets)
+	 * to name the fix; never affects scoring or ordering.
+	 *
+	 * @param array  $suggestion Suggestion row.
+	 * @param string $criterion  Criterion key.
+	 * @return array
+	 */
+	public static function for_criterion( array $suggestion, $criterion ) {
+		if ( empty( $suggestion['criterion'] ) ) {
+			$suggestion['criterion'] = (string) $criterion;
+		}
+
+		return $suggestion;
+	}
+
+	/**
+	 * Turn a suggestion's integer `points` into its capped, translated impact
+	 * label (see impact()). The internal `points` key is removed. Rows without
+	 * `points` are returned unchanged.
+	 *
+	 * @param array $suggestion Suggestion row (sev, title, body, points, effort).
+	 * @param int   $value      Current value of the criterion that raised it.
+	 * @return array
+	 */
+	public static function cap_impact( array $suggestion, $value ) {
+		if ( array_key_exists( 'points', $suggestion ) ) {
+			$suggestion['impact'] = self::impact( $suggestion['points'], $value );
+			unset( $suggestion['points'] );
+		}
+
+		return $suggestion;
+	}
+
+	/**
 	 * Sort a decorated [ index, suggestion ] list by severity (stable).
 	 *
 	 * @param array[] $pairs Decorated list, mutated in place.

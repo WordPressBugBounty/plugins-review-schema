@@ -3,7 +3,10 @@
  * FAQPage Schema from dedicated meta.
  *
  * Generates FAQPage JSON-LD schema from the _rtrs_faqpage_data post meta
- * and hooks into both traditional and AI schema pipelines.
+ * and hooks into both traditional and AI schema pipelines — only while the
+ * saved FAQ is visible on the page (shortcode, WooCommerce FAQ tab or the
+ * automatic display: FaqSources::meta_visible()). The node is marked "meta";
+ * FaqPageFilter keeps one FAQPage per page.
  *
  * @package Rtrs\Modules\Schema\Hooks
  */
@@ -11,7 +14,7 @@
 namespace Rtrs\Modules\Schema\Hooks;
 
 use Rtrs\Helpers\Functions;
-use Rtrs\Modules\Schema\Admin\Meta\FaqPageMeta;
+use Rtrs\Modules\Schema\Helpers\FaqSources;
 use Rtrs\Modules\Schema\Helpers\SchemaFns;
 use Rtrs\Traits\SingletonTrait;
 
@@ -31,6 +34,7 @@ class FaqPageSchema {
 	/**
 	 * Initialize hooks.
 	 */
+	// phpcs:ignore PHPCompatibility.FunctionNameRestrictions.ReservedFunctionNames.MethodDoubleUnderscore -- SingletonTrait hook name (called by its constructor), not a PHP magic method; renaming it would break every singleton.
 	private function __instance() {
 		add_filter( 'rtrs_schema_graph_data', [ $this, 'add_faqpage_schema' ], 12, 2 );
 		add_filter( 'rtrs_schema_graph_data', [ $this, 'link_faq_to_webpage' ], 22 );
@@ -47,6 +51,9 @@ class FaqPageSchema {
 	 * @return array
 	 */
 	public function add_faqpage_schema( $schema_graph_list, $post_id ) {
+		// Reset per graph so a previous post's @id is never linked.
+		$this->faq_schema_id = null;
+
 		if ( ! $post_id ) {
 			return $schema_graph_list;
 		}
@@ -56,40 +63,20 @@ class FaqPageSchema {
 			return $schema_graph_list;
 		}
 
-		// Skip if post uses Gutenberg FAQ blocks — GutenbergFaq handles schema for those.
-		$post = get_post( $post_id );
-		if ( $post && has_blocks( $post->post_content ) && ( has_block( 'rtrs/faq', $post->post_content ) || has_block( 'yoast/faq-block', $post->post_content ) || has_block( 'rank-math/faq-block', $post->post_content ) ) ) {
+		// Google requires the FAQ to be on the page: no schema for a hidden one.
+		if ( ! FaqSources::meta_visible( $post_id ) ) {
 			return $schema_graph_list;
-		}
-
-		// Skip if an enabled Divi accordion supplies FAQs — DiviFaq handles schema and takes precedence.
-		if ( DiviFaq::has_divi_faq( $post_id ) ) {
-			return $schema_graph_list;
-		}
-
-		$faq_meta = get_post_meta( $post_id, FaqPageMeta::META_KEY, true );
-		if ( empty( $faq_meta ) || ! is_array( $faq_meta ) ) {
-			return $schema_graph_list;
-		}
-
-		// Skip if FAQPage already exists in graph (from Gutenberg block, AI, or Schema tab).
-		foreach ( $schema_graph_list as $schema ) {
-			if ( ( $schema['@type'] ?? '' ) === 'FAQPage' ) {
-				return $schema_graph_list;
-			}
 		}
 
 		$main_entity = [];
-		foreach ( $faq_meta as $item ) {
-			if ( empty( $item['question'] ) || empty( $item['answer'] ) ) {
-				continue;
-			}
+		foreach ( FaqSources::meta_pairs( $post_id ) as $item ) {
 			$main_entity[] = [
 				'@type'          => 'Question',
 				'name'           => sanitize_text_field( $item['question'] ),
 				'acceptedAnswer' => [
 					'@type' => 'Answer',
-					'text'  => sanitize_textarea_field( $item['answer'] ),
+					// The saved answer is HTML (FaqPlacement::answer_html()): entities decoded once (21, item 6).
+					'text'  => Functions::html_to_text( $item['answer'], true ),
 				],
 			];
 		}
@@ -103,10 +90,11 @@ class FaqPageSchema {
 		$this->faq_schema_id = $faq_id;
 
 		$schema_graph_list[] = [
-			'@type'      => 'FAQPage',
-			'@id'        => $faq_id,
-			'url'        => $permalink,
-			'mainEntity' => $main_entity,
+			'@type'            => 'FAQPage',
+			'@id'              => $faq_id,
+			'url'              => $permalink,
+			'mainEntity'       => $main_entity,
+			FaqSources::MARKER => FaqSources::META,
 		];
 
 		return $schema_graph_list;

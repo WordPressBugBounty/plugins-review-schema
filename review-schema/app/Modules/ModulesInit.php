@@ -11,9 +11,11 @@ namespace Rtrs\Modules;
 
 use Rtrs\Block\Faq\FaqBlock;
 use Rtrs\Helpers\Functions;
+use Rtrs\Helpers\ModuleSwitch;
 use Rtrs\Modules\Review\ReviewInit;
 use Rtrs\Modules\Review\Helpers\ReviewFns;
 use Rtrs\Modules\Schema\SchemaInit;
+use Rtrs\Modules\Schema\Ajax\SchemaReportAjax;
 use Rtrs\Modules\Seo\SeoInit;
 use Rtrs\Modules\Aeo\AeoInit;
 use Rtrs\Modules\Geo\GeoInit;
@@ -73,12 +75,12 @@ class ModulesInit {
 		if ( Functions::schema_enabled() ) {
 			SchemaInit::getInstance();
 		}
-		// AI module is gated on `ai_enabled` only — it powers FAQ content generation
-		// in addition to schema generation, so it must remain available even when
-		// the Schema module is disabled.
-		if ( 'yes' === AIInit::getSetting( 'ai_enabled', 'no' ) ) {
-			AIInit::getInstance();
-		}
+		// AI module: always booted — it hosts the editor panels that carry the
+		// (non-AI) SEO/AEO/GEO report and the schema preview. Its AI-only parts
+		// (generation REST routes, AI schema output, classic AI metabox) check
+		// `ai_enabled` themselves. Not tied to the Schema module: it also powers
+		// FAQ content generation.
+		AIInit::getInstance();
 
 		// SEO / AEO / GEO are content-analysis channels, not schema output: they
 		// score titles, headings, links, answerability and generative readiness.
@@ -86,6 +88,14 @@ class ModulesInit {
 		// above — they were previously nested inside SchemaInit, so turning the
 		// Schema module off silently unregistered their REST routes and the
 		// editor panel's requests 404'd while its buttons stayed clickable.
+		// Inside, SEO Metadata Management (meta description output, sync) and SEO/AEO/GEO
+		// Analysis (analyzers, H1 probe) register only while their switch is ON;
+		// the REST routes stay registered and are refused by ModuleSwitch.
+		ModuleSwitch::init();
+		// Editor report (schema + SEO/AEO/GEO): needed while either module is ON.
+		if ( is_admin() && ( Functions::schema_enabled() || ModuleSwitch::analysis_enabled() ) ) {
+			SchemaReportAjax::getInstance();
+		}
 		SeoInit::getInstance();
 		AeoInit::getInstance();
 		GeoInit::getInstance();

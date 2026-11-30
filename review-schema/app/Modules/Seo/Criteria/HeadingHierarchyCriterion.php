@@ -63,13 +63,17 @@ class HeadingHierarchyCriterion implements CriterionInterface {
 			$message   = isset( $issue['message'] ) ? $issue['message'] : '';
 			$details[] = $message;
 
-			$suggestions[] = $this->suggestion(
+			$suggestion = $this->suggestion(
 				isset( $issue['severity'] ) && 'critical' === $issue['severity'] ? 'high' : 'med',
 				$message,
 				isset( $issue['body'] ) ? $issue['body'] : '',
-				$this->impact_label( isset( $issue['points'] ) ? $issue['points'] : 0 ),
+				(int) ( isset( $issue['points'] ) ? $issue['points'] : 0 ),
 				isset( $issue['effort'] ) ? ucfirst( $issue['effort'] ) : 'Low'
 			);
+			if ( ! empty( $issue['kind'] ) ) {
+				$suggestion['kind'] = $issue['kind'];
+			}
+			$suggestions[] = $suggestion;
 		}
 
 		$result         = new CriterionResult( (int) $analysis['score'], $details, $suggestions );
@@ -78,35 +82,22 @@ class HeadingHierarchyCriterion implements CriterionInterface {
 	}
 
 	/**
-	 * Format the recoverable points for a suggestion impact label.
-	 *
-	 * @param int $points Points impact from the analyzer (negative = lost).
-	 * @return string Empty string when there is nothing to recover.
-	 */
-	private function impact_label( $points ) {
-		$points = (int) $points;
-		if ( 0 === $points ) {
-			return '';
-		}
-		return sprintf( '+%d pts', abs( $points ) );
-	}
-
-	/**
 	 * Build a suggestion row.
 	 *
 	 * @param string $sev    Severity.
 	 * @param string $title  Title.
 	 * @param string $body   Body.
-	 * @param string $impact Impact label.
+	 * @param int    $points Points the fix is worth (capped and formatted by the analyzer).
 	 * @param string $effort Effort label.
 	 * @return array
 	 */
-	private function suggestion( $sev, $title, $body, $impact, $effort ) {
+	private function suggestion( $sev, $title, $body, $points, $effort ) {
 		return [
 			'sev'    => $sev,
 			'title'  => $title,
 			'body'   => $body,
-			'impact' => $impact,
+			'impact' => '',
+			'points' => abs( (int) $points ),
 			'effort' => $effort,
 		];
 	}

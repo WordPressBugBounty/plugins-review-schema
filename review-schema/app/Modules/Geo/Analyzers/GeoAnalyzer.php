@@ -20,7 +20,9 @@ use Rtrs\Modules\Geo\Criteria\NamedEntitiesCriterion;
 use Rtrs\Modules\Geo\Criteria\SourceAuthorityCriterion;
 use Rtrs\Modules\Geo\Criteria\StatementDensityCriterion;
 use Rtrs\Modules\Seo\Analysis\AnalysisContext;
+use Rtrs\Modules\Seo\Analysis\CheckActions;
 use Rtrs\Modules\Seo\Analysis\Grade;
+use Rtrs\Modules\Seo\Analysis\SeoSuggestions;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -65,7 +67,12 @@ class GeoAnalyzer {
 					'present'     => $value >= 100,
 					'why'         => $criterion->why(),
 					'checks'      => array_values( $result->checks ),
-					'suggestions' => array_values( $result->suggestions ),
+					'suggestions' => array_map(
+						static function ( $suggestion ) use ( $value, $criterion ) {
+							return SeoSuggestions::for_criterion( SeoSuggestions::cap_impact( $suggestion, $value ), $criterion->key() );
+						},
+						array_values( $result->suggestions )
+					),
 					'optional'    => true,
 				];
 				continue;
@@ -75,7 +82,7 @@ class GeoAnalyzer {
 				'key'     => $criterion->key(),
 				'name'    => $criterion->name(),
 				'value'   => $value,
-				'status'  => Grade::status( $value ),
+				'status'  => Grade::criterion_status( $value, $result->checks ),
 				'issues'  => count( $result->details ),
 				'details' => array_values( $result->details ),
 				'checks'  => array_values( $result->checks ),
@@ -87,7 +94,7 @@ class GeoAnalyzer {
 			$weight_total += $criterion->weight();
 
 			foreach ( $result->suggestions as $suggestion ) {
-				$suggestions[] = $suggestion;
+				$suggestions[] = SeoSuggestions::for_criterion( SeoSuggestions::cap_impact( $suggestion, $value ), $criterion->key() );
 			}
 		}
 
@@ -110,6 +117,8 @@ class GeoAnalyzer {
 
 		$channel = [
 			'key'         => 'geo',
+			// Fingerprint of the analyzed content (internal; see AiVerifyStore).
+			'content_sig' => $context->fingerprint(),
 			'label'       => 'GEO',
 			'long'        => __( 'Generative Engine Optimization', 'review-schema' ),
 			'score'       => $score,
@@ -131,7 +140,8 @@ class GeoAnalyzer {
 		 * @param int             $post_id Post ID.
 		 * @param AnalysisContext $context Shared analysis context.
 		 */
-		return apply_filters( 'rtrs_geo_analysis', $channel, $post_id, $context );
+		// Standard (non-AI) fix actions; applied after the filter so Pro criteria get them too.
+		return CheckActions::decorate( apply_filters( 'rtrs_geo_analysis', $channel, $post_id, $context ), $post_id );
 	}
 
 	/**

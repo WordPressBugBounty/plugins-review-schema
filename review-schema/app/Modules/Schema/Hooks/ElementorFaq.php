@@ -22,6 +22,7 @@ class ElementorFaq {
 
 	use SingletonTrait;
 
+	// phpcs:ignore PHPCompatibility.FunctionNameRestrictions.ReservedFunctionNames.MethodDoubleUnderscore -- SingletonTrait hook name (called by its constructor), not a PHP magic method; renaming it would break every singleton.
 	private function __instance() {
 		if ( ! Functions::is_plugin_active( 'elementor/elementor.php' ) ) {
 			return;
@@ -31,6 +32,9 @@ class ElementorFaq {
 		add_action( 'elementor/element/nested-accordion/section_items/before_section_end', [ $this, 'add_faq_control' ], 99 );
 		add_filter( 'rtrs_schema_graph_data', [ $this, 'add_faq_schema' ], 15, 2 );
 		add_filter( 'rtrs_schema_graph_data', [ $this, 'link_faq_to_webpage' ], 20 );
+		// The AI schema path too (an accordion FAQ prints while AI schema is live).
+		add_filter( 'rtrs_ai_schema_before_render', [ $this, 'add_faq_schema' ], 15, 2 );
+		add_filter( 'rtrs_ai_schema_before_render', [ $this, 'link_faq_to_webpage' ], 20 );
 	}
 
 	/**
@@ -73,7 +77,12 @@ class ElementorFaq {
 	 * @return array Modified schema graph list.
 	 */
 	public function add_faq_schema( $schema_graph_list, $post_id ) {
-		if ( ! is_singular() && ! is_admin() && ! wp_doing_ajax() ) {
+		// Reset per graph so a previous post's @id is never linked.
+		$this->faq_schema_id = null;
+
+		// Front end: singular pages only. REST (MCP, editor panels) and WP-CLI
+		// build the graph for one given post too.
+		if ( ! is_singular() && ! is_admin() && ! wp_doing_ajax() && ! ( defined( 'REST_REQUEST' ) && REST_REQUEST ) && ! ( defined( 'WP_CLI' ) && WP_CLI ) ) {
 			return $schema_graph_list;
 		}
 
@@ -130,10 +139,11 @@ class ElementorFaq {
 			$this->faq_schema_id = $faq_id;
 
 			$schema_graph_list[] = [
-				'@type'      => 'FAQPage',
-				'@id'        => $faq_id,
-				'url'        => get_permalink( $post_id ),
-				'mainEntity' => $main_entity,
+				'@type'                                          => 'FAQPage',
+				'@id'                                            => $faq_id,
+				'url'                                            => get_permalink( $post_id ),
+				'mainEntity'                                     => $main_entity,
+				\Rtrs\Modules\Schema\Helpers\FaqSources::MARKER => \Rtrs\Modules\Schema\Helpers\FaqSources::ELEMENTOR,
 			];
 		}
 
@@ -146,7 +156,7 @@ class ElementorFaq {
 	 * @return array Modified schema graph list.
 	 */
 	public function link_faq_to_webpage( $schema_graph_list ) {
-		if ( ! is_singular() && ! is_admin() && ! wp_doing_ajax() ) {
+		if ( ! is_singular() && ! is_admin() && ! wp_doing_ajax() && ! ( defined( 'REST_REQUEST' ) && REST_REQUEST ) && ! ( defined( 'WP_CLI' ) && WP_CLI ) ) {
 			return $schema_graph_list;
 		}
 
@@ -194,7 +204,8 @@ class ElementorFaq {
 		$valid    = [];
 
 		foreach ( self::get_accordion_faqs( $elements, [], 0, $expanded ) as $faq ) {
-			$question = wp_strip_all_tags( $faq['question'] );
+			// The title is HTML (Elementor prints it as is): entities decoded once (21, item 6).
+			$question = Functions::html_to_text( $faq['question'], true );
 			$answer   = Functions::html_to_text( $faq['answer'], true );
 			if ( '' !== $question && '' !== $answer ) {
 				$valid[] = [
@@ -506,56 +517,22 @@ class ElementorFaq {
 	 *
 	 * @return string 7-character hex string.
 	 */
-	private static function generate_element_id() {
+	public static function generate_element_id() {
 		return substr( md5( wp_generate_uuid4() ), 0, 7 );
-	}
-
-	/**
-	 * Section heading + lead paragraph placed above the FAQ accordion. Both are
-	 * native, fully-editable Elementor widgets. Mirrors the live-insert version
-	 * in classic-editor-panel.js (faqLeadWidgets).
-	 *
-	 * @return array List of widget element arrays.
-	 */
-	private static function faq_lead_widgets() {
-		$title = __( 'Frequently Asked Questions', 'review-schema' );
-		$lead  = __( 'We\'ve gathered the questions people ask most and answered them clearly below. Take a moment to browse through them to better understand how everything works and what to expect. If you still can\'t find what you\'re looking for, don\'t hesitate to reach out — our team is always happy to help.', 'review-schema' );
-
-		return [
-			[
-				'id'         => self::generate_element_id(),
-				'elType'     => 'widget',
-				'widgetType' => 'heading',
-				'settings'   => [
-					'title'       => $title,
-					'header_size' => 'h2',
-				],
-				'elements'   => [],
-			],
-			[
-				'id'         => self::generate_element_id(),
-				'elType'     => 'widget',
-				'widgetType' => 'text-editor',
-				'settings'   => [
-					'editor' => '<p>' . esc_html( $lead ) . '</p>',
-				],
-				'elements'   => [],
-			],
-		];
 	}
 
 	/**
 	 * Build nested-accordion settings for a clean "divider list" FAQ — no boxes,
 	 * a hairline separator under each item, roomy spacing, and the question +
 	 * icon turning accent on open. Keys are Elementor's native nested-accordion
-	 * control keys. Mirrors the live-insert style in classic-editor-panel.js
-	 * (faqAccordionSettings).
+	 * control keys. Used for every new FAQ accordion (FaqElementorEditor:
+	 * MCP save-faq and the editor's FAQ save).
 	 *
 	 * @param array $items Repeater items ( item_title / _id ).
 	 *
 	 * @return array Widget settings.
 	 */
-	private static function faq_accordion_settings( $items ) {
+	public static function faq_accordion_settings( $items ) {
 		$accent  = '#5D3DFD';
 		$divider = '#e6e6ef';
 
@@ -609,112 +586,6 @@ class ElementorFaq {
 		}
 
 		return 'builder' === get_post_meta( $post_id, '_elementor_edit_mode', true );
-	}
-
-	/**
-	 * Append a nested-accordion Elementor widget with FAQ data to the page.
-	 *
-	 * Creates a nested-accordion widget populated with the given question/answer
-	 * pairs and enables the "Enable FAQ Schema" toggle. The widget is appended
-	 * inside a new top-level container at the end of the Elementor data.
-	 *
-	 * @param int   $post_id  Post ID.
-	 * @param array $faq_data Array of ['question' => ..., 'answer' => ...].
-	 * @return bool True on success, false on failure.
-	 */
-	public static function append_faq_widget( $post_id, $faq_data ) {
-		if ( empty( $faq_data ) || ! is_array( $faq_data ) ) {
-			return false;
-		}
-
-		if ( ! self::is_elementor_post( $post_id ) ) {
-			return false;
-		}
-
-		$elementor_data = get_post_meta( $post_id, '_elementor_data', true );
-		if ( empty( $elementor_data ) ) {
-			return false;
-		}
-
-		$elements = is_string( $elementor_data ) ? json_decode( $elementor_data, true ) : $elementor_data;
-		if ( empty( $elements ) || ! is_array( $elements ) ) {
-			return false;
-		}
-
-		// Check if a nested-accordion with FAQ schema enabled already exists.
-		if ( self::has_faq_accordion( $elements ) ) {
-			return false;
-		}
-
-		// Build nested-accordion widget structure.
-		$items         = [];
-		$item_children = [];
-
-		foreach ( $faq_data as $faq ) {
-			$question = $faq['question'] ?? '';
-			$answer   = $faq['answer'] ?? '';
-
-			if ( empty( $question ) || empty( $answer ) ) {
-				continue;
-			}
-
-			$items[] = [
-				'item_title' => $question,
-				'_id'        => self::generate_element_id(),
-			];
-
-			$item_children[] = [
-				'id'       => self::generate_element_id(),
-				'elType'   => 'container',
-				'settings' => [],
-				'elements' => [
-					[
-						'id'         => self::generate_element_id(),
-						'elType'     => 'widget',
-						'widgetType' => 'text-editor',
-						'settings'   => [
-							'editor' => wp_kses_post( $answer ),
-						],
-						'elements'   => [],
-					],
-				],
-			];
-		}
-
-		if ( empty( $items ) ) {
-			return false;
-		}
-
-		$accordion_widget = [
-			'id'         => self::generate_element_id(),
-			'elType'     => 'widget',
-			'widgetType' => 'nested-accordion',
-			'settings'   => self::faq_accordion_settings( $items ),
-			'elements'   => $item_children,
-		];
-
-		// Wrap in a top-level container: section heading + lead, then the FAQ.
-		$container = [
-			'id'       => self::generate_element_id(),
-			'elType'   => 'container',
-			'settings' => [],
-			'elements' => array_merge( self::faq_lead_widgets(), [ $accordion_widget ] ),
-		];
-
-		$elements[] = $container;
-
-		update_post_meta(
-			$post_id,
-			'_elementor_data',
-			wp_slash( wp_json_encode( $elements, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) )
-		);
-
-		// Clear Elementor CSS cache so the new widget renders on frontend.
-		if ( class_exists( '\Elementor\Plugin' ) && ! empty( \Elementor\Plugin::$instance->files_manager ) ) {
-			\Elementor\Plugin::$instance->files_manager->clear_cache();
-		}
-
-		return true;
 	}
 
 	/**

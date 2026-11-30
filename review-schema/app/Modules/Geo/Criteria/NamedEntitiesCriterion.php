@@ -58,7 +58,7 @@ class NamedEntitiesCriterion extends AbstractGeoCriterion {
 	 * @return CriterionResult
 	 */
 	public function evaluate( AnalysisContext $context ) {
-		$entities = GeoContent::entities( $context->plain_text() );
+		$entities = GeoContent::named_entities( $context->content(), (string) get_the_title( $context->post_id() ) );
 		$distinct = count( $entities );
 		$words    = $context->word_count();
 		$target   = max( 2, (int) floor( $words / self::WORDS_PER_ENTITY ) );
@@ -113,7 +113,7 @@ class NamedEntitiesCriterion extends AbstractGeoCriterion {
 					$target,
 					1 === $distinct ? 'y' : 'ies'
 				),
-				__( '+15 pts', 'review-schema' ),
+				15,
 				'Med'
 			);
 		}

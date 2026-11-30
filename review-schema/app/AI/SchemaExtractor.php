@@ -142,6 +142,20 @@ class SchemaExtractor {
 			. "}";
 	}
 
+	/**
+	 * Field guidance for one schema type (the same text the AI provider gets),
+	 * for MCP clients that write the schema themselves (ClientSchema).
+	 *
+	 * @param string $type Schema type.
+	 * @return string
+	 */
+	public static function type_guidance( $type ) {
+		$extractor              = ( new \ReflectionClass( self::class ) )->newInstanceWithoutConstructor();
+		$extractor->entity_type = AIInit::getEntityData()['entity_type'];
+
+		return (string) $extractor->get_type_template( (string) $type );
+	}
+
 	private function get_type_template( $type ) {
 		$templates = [
 			'Article'              => $this->get_article_template(),
@@ -500,7 +514,7 @@ class SchemaExtractor {
 
 		// Never publish a login-revealing author archive url / @id, even if
 		// the model reconstructed one from the content.
-		$schemas = \Rtrs\Modules\Schema\Helpers\SchemaFns::sanitize_author_nodes( $schemas );
+		$schemas = \Rtrs\Modules\Schema\Helpers\SchemaFns::sanitize_author_nodes( $schemas, $this->post_id );
 
 		// The model may still answer with a WordPress locale (de_DE).
 		$schemas = \Rtrs\Modules\Schema\Helpers\SchemaFns::normalize_in_language( $schemas );

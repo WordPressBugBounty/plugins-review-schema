@@ -12,27 +12,33 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Shows a dismissible SchemaEngine AI Pro Black Friday notice across the WordPress admin.
+ * Shows a dismissible SchemaEngine AI Pro Black Friday banner across the WordPress admin.
  *
- * All campaign settings live in the constants below. Dismissal is stored per user in
- * the CAMPAIGN user meta key, so a new campaign key shows the notice again.
+ * The campaign repeats every year from November 10 to January 5 of the next year.
+ * Dismissal is stored per user and per season (CAMPAIGN prefix + season start year),
+ * so each new season shows the banner again.
  */
 class BlackFriday {
 
 	/**
-	 * Campaign key; also the user meta key that records dismissal.
+	 * User meta key prefix that records dismissal; the season start year is appended.
 	 */
-	const CAMPAIGN = 'rtrs_dismissed_black_friday_2026';
+	const CAMPAIGN = 'rtrs_dismissed_black_friday_';
 
 	/**
-	 * Campaign start, site timezone.
+	 * Season start (month-day time), site timezone; the season begins in this year.
 	 */
-	const START = '2026-11-10 00:00:00';
+	const START = '11-10 00:00:00';
 
 	/**
-	 * Campaign end, site timezone.
+	 * Season end (month-day time), site timezone; the season ends in the following year.
 	 */
-	const END = '2027-01-05 23:59:59';
+	const END = '01-05 23:59:59';
+
+	/**
+	 * Banner image under assets/.
+	 */
+	const BANNER = 'imgs/all-offer-banner.svg';
 
 	/**
 	 * Offer page.
@@ -57,6 +63,17 @@ class BlackFriday {
 	const EXCLUDED_SCREENS = [ 'post.php', 'post-new.php' ];
 
 	/**
+	 * Global shared by RadiusTheme plugins: the first plugin that claims it shows its
+	 * Black Friday banner, the others skip theirs.
+	 */
+	const SHARED_GLOBAL = 'woobundle_notice';
+
+	/**
+	 * Value this plugin stores in the shared global when it claims the banner slot.
+	 */
+	const CLAIM = 'rtrs_black_friday';
+
+	/**
 	 * Register hooks while the campaign is running.
 	 *
 	 * @return void
@@ -72,6 +89,11 @@ class BlackFriday {
 		// The review request notice waits while this one is pending, so the two never stack.
 		if ( self::is_pending_for_user() ) {
 			$GLOBALS['rtrs_notice'] = 'rtrs_black_friday';
+
+			// Claim the shared banner slot unless another RadiusTheme plugin already did.
+			if ( ! isset( $GLOBALS[ self::SHARED_GLOBAL ] ) ) {
+				$GLOBALS[ self::SHARED_GLOBAL ] = self::CLAIM; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- 'woobundle_notice' is the banner slot shared by RadiusTheme plugins; its name is fixed.
+			}
 		}
 	}
 
@@ -105,23 +127,52 @@ class BlackFriday {
 	 * @return bool
 	 */
 	private static function is_pending_for_user() {
-		return current_user_can( self::CAPABILITY ) && ! get_user_meta( get_current_user_id(), self::CAMPAIGN, true );
+		return current_user_can( self::CAPABILITY ) && ! get_user_meta( get_current_user_id(), self::meta_key(), true );
 	}
 
 	/**
-	 * Whether a moment (default: now) is inside the campaign window.
+	 * User meta key recording dismissal for the running season.
+	 *
+	 * @return string
+	 */
+	public static function meta_key() {
+		return self::CAMPAIGN . self::season_year();
+	}
+
+	/**
+	 * Start year of the season containing a moment (default: now), or 0 when outside every season.
+	 *
+	 * @param \DateTimeInterface|null $now Moment to check; null for the current time.
+	 *
+	 * @return int
+	 */
+	public static function season_year( $now = null ) {
+		$timezone = wp_timezone();
+		$now      = $now instanceof \DateTimeInterface ? $now : current_datetime();
+		$year     = (int) $now->setTimezone( $timezone )->format( 'Y' );
+
+		// A season spans New Year, so the moment may belong to this year's or last year's season.
+		foreach ( [ $year, $year - 1 ] as $start_year ) {
+			$start = new \DateTimeImmutable( $start_year . '-' . self::START, $timezone );
+			$end   = new \DateTimeImmutable( ( $start_year + 1 ) . '-' . self::END, $timezone );
+
+			if ( $start <= $now && $now <= $end ) {
+				return $start_year;
+			}
+		}
+
+		return 0;
+	}
+
+	/**
+	 * Whether a moment (default: now) is inside a campaign season.
 	 *
 	 * @param \DateTimeInterface|null $now Moment to check; null for the current time.
 	 *
 	 * @return bool
 	 */
 	public static function is_active( $now = null ) {
-		$timezone = wp_timezone();
-		$now      = $now instanceof \DateTimeInterface ? $now : current_datetime();
-		$start    = new \DateTimeImmutable( self::START, $timezone );
-		$end      = new \DateTimeImmutable( self::END, $timezone );
-
-		return $start <= $now && $now <= $end;
+		return 0 !== self::season_year( $now );
 	}
 
 	/**
@@ -136,11 +187,16 @@ class BlackFriday {
 			return false;
 		}
 
+		// Another RadiusTheme plugin's Black Friday banner is showing; only one banner appears.
+		if ( isset( $GLOBALS[ self::SHARED_GLOBAL ] ) && self::CLAIM !== $GLOBALS[ self::SHARED_GLOBAL ] ) {
+			return false;
+		}
+
 		return self::is_pending_for_user();
 	}
 
 	/**
-	 * Render the notice.
+	 * Render the banner notice.
 	 *
 	 * @return void
 	 */
@@ -155,49 +211,23 @@ class BlackFriday {
 			rtrs()->getNonceId()
 		);
 		?>
-		<div class="notice rtrs-bf-notice">
+		<div class="notice rtrs-bf-notice rtrs-black-friday-notice">
+			<a href="<?php echo esc_url( self::OFFER_URL ); ?>" class="rtrs-bf-notice__banner" target="_blank" rel="noopener noreferrer">
+				<img src="<?php echo esc_url( rtrs()->get_assets_uri( self::BANNER ) ); ?>" width="1920" height="100" alt="<?php esc_attr_e( 'SchemaEngine AI Pro Black Friday deal: up to 60% off. Get the deal.', 'review-schema' ); ?>" />
+			</a>
 			<a href="<?php echo esc_url( $dismiss_url ); ?>" class="rtrs-bf-notice__dismiss" aria-label="<?php esc_attr_e( 'Dismiss this notice', 'review-schema' ); ?>"><span class="dashicons dashicons-no-alt" aria-hidden="true"></span></a>
-			<img class="rtrs-bf-notice__icon" src="<?php echo esc_url( rtrs()->get_assets_uri( 'imgs/icon-128x128.gif' ) ); ?>" width="74" height="74" alt="<?php esc_attr_e( 'SchemaEngine AI', 'review-schema' ); ?>" />
-			<div class="rtrs-bf-notice__content">
-				<h3><?php esc_html_e( 'SchemaEngine AI Pro Lifetime Deal!!', 'review-schema' ); ?></h3>
-				<p>
-					<?php
-					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Format and both arguments are escaped with esc_html__().
-					printf(
-						/* translators: 1: plan name, 2: discount. */
-						esc_html__( "Don't miss out on our biggest sale of the year! Get your %1\$s with %2\$s.", 'review-schema' ),
-						'<strong>' . esc_html__( 'SchemaEngine AI Pro plan', 'review-schema' ) . '</strong>',
-						'<strong>' . esc_html__( 'UP TO 60% OFF', 'review-schema' ) . '</strong>'
-					);
-					?>
-				</p>
-				<p class="rtrs-bf-notice__actions">
-					<a href="<?php echo esc_url( self::OFFER_URL ); ?>" class="rtrs-bf-notice__cta" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Get the Deal', 'review-schema' ); ?><span class="dashicons dashicons-arrow-right-alt" aria-hidden="true"></span></a>
-					<a href="<?php echo esc_url( $dismiss_url ); ?>" class="rtrs-bf-notice__later"><?php esc_html_e( 'Dismiss', 'review-schema' ); ?></a>
-				</p>
-			</div>
 		</div>
 		<style>
-			.rtrs-bf-notice.notice { position: relative; display: flex; align-items: center; gap: 16px; padding: 16px 40px 16px 16px; border-inline-start-color: #5d3dfd; }
-			.rtrs-bf-notice__icon { flex: 0 0 auto; width: 74px; height: 74px; border-radius: 4px; }
-			.rtrs-bf-notice__content h3 { margin: 0 0 6px; font-size: 15px; }
-			.rtrs-bf-notice__content p { margin: 0; padding: 0; }
-			.rtrs-bf-notice__content .rtrs-bf-notice__actions { display: flex; align-items: center; gap: 16px; margin-top: 12px; }
-			.rtrs-bf-notice__cta { display: inline-flex; align-items: center; gap: 6px; padding: 7px 16px; border-radius: 6px; background: linear-gradient(90deg, #c13fe6 0%, #5b4cf0 100%); box-shadow: 0 2px 6px rgba(91, 76, 240, .3); color: #fff; font-size: 13px; font-weight: 600; line-height: 1.4; text-decoration: none; transition: box-shadow .15s ease, transform .15s ease; }
-			.rtrs-bf-notice__cta:hover, .rtrs-bf-notice__cta:focus { color: #fff; box-shadow: 0 4px 12px rgba(91, 76, 240, .45); transform: translateY(-1px); }
-			.rtrs-bf-notice__cta:focus { outline: 2px solid #5b4cf0; outline-offset: 2px; }
-			.rtrs-bf-notice__cta .dashicons { width: 16px; height: 16px; font-size: 16px; }
-			.rtrs-bf-notice__later { color: #646970; font-size: 13px; text-decoration: underline; }
-			.rtrs-bf-notice__later:hover, .rtrs-bf-notice__later:focus { color: #1d2327; }
+			/* Several plugins' Black Friday banners on one screen: keep only the first. */
+			div[class*="black-friday-notice"] ~ div[class*="black-friday-notice"] { display: none !important; }
+			.rtrs-bf-notice.notice { position: relative; padding: 0; border: 0; background: #00002e; overflow: hidden; }
+			.rtrs-bf-notice__banner { display: block; }
+			.rtrs-bf-notice__banner:focus { outline: 2px solid #5b4cf0; outline-offset: -2px; box-shadow: none; }
+			.rtrs-bf-notice__banner img { display: block; width: 100%; height: auto; min-height: 40px; object-fit: cover; }
+			.rtrs-bf-notice__dismiss { position: absolute; top: 50%; right: 8px; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-top: -12px; border-radius: 50%; background: rgba(255, 255, 255, .15); }
 			/* Admin link colours and underlines override plain class rules; force the notice's own. */
-			.rtrs-bf-notice.notice a.rtrs-bf-notice__cta, .rtrs-bf-notice.notice a.rtrs-bf-notice__cta:hover, .rtrs-bf-notice.notice a.rtrs-bf-notice__cta:focus, .rtrs-bf-notice.notice a.rtrs-bf-notice__cta:visited { color: #fff !important; text-decoration: none !important; }
-			.rtrs-bf-notice.notice a.rtrs-bf-notice__later, .rtrs-bf-notice.notice a.rtrs-bf-notice__later:visited { color: #646970 !important; }
-			.rtrs-bf-notice.notice a.rtrs-bf-notice__later:hover, .rtrs-bf-notice.notice a.rtrs-bf-notice__later:focus { color: #1d2327 !important; }
-			.rtrs-bf-notice.notice a.rtrs-bf-notice__dismiss { color: #787c82 !important; text-decoration: none !important; }
-			.rtrs-bf-notice.notice a.rtrs-bf-notice__dismiss:hover, .rtrs-bf-notice.notice a.rtrs-bf-notice__dismiss:focus { color: #d63638 !important; }
-			.rtrs-bf-notice__dismiss { position: absolute; top: 8px; right: 8px; color: #787c82; text-decoration: none; }
-			.rtrs-bf-notice__dismiss:hover, .rtrs-bf-notice__dismiss:focus { color: #d63638; }
-			@media (max-width: 600px) { .rtrs-bf-notice.notice { flex-direction: column; align-items: flex-start; } }
+			.rtrs-bf-notice.notice a.rtrs-bf-notice__dismiss { color: #fff !important; text-decoration: none !important; }
+			.rtrs-bf-notice.notice a.rtrs-bf-notice__dismiss:hover, .rtrs-bf-notice.notice a.rtrs-bf-notice__dismiss:focus { background: #d63638; color: #fff !important; }
 		</style>
 		<?php
 	}
@@ -214,7 +244,7 @@ class BlackFriday {
 			wp_die( esc_html__( 'You are not allowed to do this.', 'review-schema' ), '', [ 'response' => 403 ] );
 		}
 
-		update_user_meta( get_current_user_id(), self::CAMPAIGN, 1 );
+		update_user_meta( get_current_user_id(), self::meta_key(), 1 );
 
 		wp_safe_redirect( wp_get_referer() ? wp_get_referer() : admin_url( 'admin.php?page=rtrs-reviews-get-help' ) );
 		exit;

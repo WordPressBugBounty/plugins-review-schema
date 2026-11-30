@@ -237,6 +237,9 @@ class ShortcodesInit {
 		$pagination_type = ReviewFns::pagination_type( $p_meta );
 		$per_page        = (int) get_option( 'comments_per_page', 10 );
 		$max_pages       = (int) ceil( $total_rating / $per_page );
+		// Numbered pagination is built in (Pro pages it with AJAX through
+		// `rtrs_review_number_pagination_class`); other types are rendered by the
+		// extension that registered them.
 		if ( 'number' === $pagination_type ) {
 			if ( $max_pages > 1 ) :
 				?>
@@ -254,7 +257,7 @@ class ShortcodesInit {
 				<?php
 			endif;
 		} else {
-			// Other pagination types are provided by the Pro plugin.
+			/** This action is documented in templates/reviews.php */
 			do_action( 'rtrs_review_pagination', $pagination_type, $max_pages, 'shortcode' );
 		}
 		?>

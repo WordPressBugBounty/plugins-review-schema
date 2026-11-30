@@ -59,7 +59,8 @@ class StatementDensityCriterion extends AbstractGeoCriterion {
 	 * @return CriterionResult
 	 */
 	public function evaluate( AnalysisContext $context ) {
-		$sentences = AeoContent::sentences( $context->plain_text() );
+		// D22: body sentences only (headings and list labels are not sentences).
+		$sentences = $context->sentences();
 		$total     = count( $sentences );
 
 		if ( 0 === $total ) {
@@ -69,16 +70,17 @@ class StatementDensityCriterion extends AbstractGeoCriterion {
 					'high',
 					__( 'Add substantive body copy', 'review-schema' ),
 					__( 'There is too little prose to assess. Add fact-led sentences that state concrete details.', 'review-schema' ),
-					__( '+20 pts', 'review-schema' ),
+					20,
 					'Med'
 				),
 			];
 			return $this->result( 0, $checks, $sug );
 		}
 
-		$factual = 0;
+		$factual  = 0;
+		$mid_caps = GeoContent::mid_caps( $sentences );
 		foreach ( $sentences as $sentence ) {
-			if ( GeoContent::is_factual( $sentence ) ) {
+			if ( GeoContent::is_factual( $sentence, $mid_caps ) ) {
 				$factual++;
 			}
 		}
@@ -122,7 +124,7 @@ class StatementDensityCriterion extends AbstractGeoCriterion {
 					$percent,
 					$target
 				),
-				__( '+20 pts', 'review-schema' ),
+				20,
 				'Med'
 			);
 		}

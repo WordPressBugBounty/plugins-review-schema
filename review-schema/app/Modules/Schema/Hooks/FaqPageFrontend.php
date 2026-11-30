@@ -3,7 +3,13 @@
  * FAQPage Frontend Shortcode.
  *
  * Registers [rtrs_faqpage] shortcode to render FAQ accordion HTML
- * from dedicated meta or AI schema data.
+ * from dedicated meta or AI schema data, and shows the saved FAQ after the
+ * content when the page shows no other FAQ ("Show saved FAQ on the
+ * page", on by default; task 4b.2): Google requires FAQ content to be
+ * visible, and FAQPage prints only for a visible FAQ. On WooCommerce
+ * products the saved FAQ is shown in its own FAQ tab instead (F1 D1: the
+ * description tab may be replaced or left out), at most one FAQ tab. A saved
+ * FAQ marked as a mirror of the FAQ block or accordion is never shown (F1 D4).
  *
  * @package Rtrs\Modules\Schema\Hooks
  */
@@ -13,6 +19,7 @@ namespace Rtrs\Modules\Schema\Hooks;
 use Rtrs\AI\AIInit;
 use Rtrs\Helpers\Functions;
 use Rtrs\Modules\Schema\Admin\Meta\FaqPageMeta;
+use Rtrs\Modules\Schema\Helpers\FaqSources;
 use Rtrs\Traits\SingletonTrait;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -24,11 +31,63 @@ class FaqPageFrontend {
 	use SingletonTrait;
 
 	/**
+	 * the_content priority of the automatic display: after Elementor's builder
+	 * content (9), wpautop (10) and shortcodes (11).
+	 */
+	const AUTO_PRIORITY = 20;
+
+	/**
+	 * Posts whose saved FAQ was shown automatically in this request.
+	 *
+	 * @var array<int,true>
+	 */
+	private $auto_shown = [];
+
+	/**
 	 * Initialize hooks.
 	 */
+	// phpcs:ignore PHPCompatibility.FunctionNameRestrictions.ReservedFunctionNames.MethodDoubleUnderscore -- SingletonTrait hook name (called by its constructor), not a PHP magic method; renaming it would break every singleton.
 	private function __instance() {
 		add_shortcode( 'rtrs_faqpage', [ $this, 'shortcode_output' ] );
 		add_filter( 'woocommerce_product_tabs', [ $this, 'add_faq_product_tab' ] );
+		add_filter( 'the_content', [ $this, 'auto_display' ], self::AUTO_PRIORITY );
+	}
+
+	/**
+	 * Show the saved FAQ after the content: only the main query's singular
+	 * post, once per page, never in feeds, REST, excerpts or the admin, never
+	 * on a password-protected post (the schema rule; and never while the
+	 * password form shows), and only when the post does not show it already
+	 * and no other FAQ is on the page (FaqSources::meta_display() is "auto").
+	 * Never on WooCommerce products: they use the automatic FAQ tab
+	 * ("auto_tab", add_faq_product_tab()).
+	 *
+	 * @param string $content Post content.
+	 * @return string
+	 */
+	public function auto_display( $content ) {
+		if ( is_admin() || is_feed() || is_embed() || wp_doing_ajax() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || doing_filter( 'get_the_excerpt' ) || doing_filter( 'wp_trim_excerpt' ) ) {
+			return $content;
+		}
+		if ( ! is_singular() || ! in_the_loop() || ! is_main_query() ) {
+			return $content;
+		}
+		$post_id = (int) get_the_ID();
+		// Never under a password form: only once the visitor may read the post.
+		if ( ! $post_id || get_queried_object_id() !== $post_id || isset( $this->auto_shown[ $post_id ] ) || post_password_required( $post_id ) ) {
+			return $content;
+		}
+		// Shown only where FaqSources says so: the schema follows the same rule.
+		if ( 'auto' !== FaqSources::meta_display( $post_id ) ) {
+			return $content;
+		}
+		$faqs = FaqSources::meta_pairs( $post_id );
+		if ( ! $faqs ) {
+			return $content;
+		}
+		$this->auto_shown[ $post_id ] = true;
+
+		return $content . $this->build_faq_html( $faqs );
 	}
 
 	/**
@@ -99,8 +158,8 @@ class FaqPageFrontend {
 	 * @return array
 	 */
 	private function get_faq_data( $post_id ) {
-		// 1. Check dedicated FAQ meta first.
-		$faq_meta = get_post_meta( $post_id, FaqPageMeta::META_KEY, true );
+		// 1. Check dedicated FAQ meta first (never a mirror of the FAQ block or accordion, F1 D4).
+		$faq_meta = FaqSources::is_mirror( $post_id ) ? [] : get_post_meta( $post_id, FaqPageMeta::META_KEY, true );
 		if ( ! empty( $faq_meta ) && is_array( $faq_meta ) ) {
 			$faqs = [];
 			foreach ( $faq_meta as $item ) {
@@ -162,22 +221,25 @@ class FaqPageFrontend {
 	}
 
 	/**
-	 * Add FAQ tab to WooCommerce product tabs.
+	 * Add the FAQ tab to WooCommerce product tabs (F1 D1), at most once: for
+	 * the product's "Show FAQ in WooCommerce Product Tab" (FaqSources "tab")
+	 * and for "Show saved FAQ on the page" (the automatic FAQ tab,
+	 * "auto_tab"). Never when the FAQ shortcode is in the description, another
+	 * FAQ is on the page or the saved FAQ is a mirror. With the tab setting
+	 * and no saved FAQ, the AI-schema FAQ display fallback shows, as before.
 	 *
 	 * @param array $tabs Product tabs.
 	 * @return array
 	 */
 	public function add_faq_product_tab( $tabs ) {
-		$post_id = get_the_ID();
-		$enabled = get_post_meta( $post_id, FaqPageMeta::TAB_META_KEY, true );
-
-		if ( empty( $enabled ) ) {
+		$post_id = (int) get_the_ID();
+		if ( ! $post_id || ! is_array( $tabs ) || isset( $tabs['rtrs_faq'] ) ) {
 			return $tabs;
 		}
-
-		$faq_data = $this->get_faq_data( $post_id );
-
-		if ( empty( $faq_data ) ) {
+		$display = FaqSources::meta_display( $post_id );
+		$show    = in_array( $display, [ 'tab', 'auto_tab' ], true )
+			|| ( '' === $display && get_post_meta( $post_id, FaqPageMeta::TAB_META_KEY, true ) && ! FaqSources::meta_pairs( $post_id ) && $this->get_faq_data( $post_id ) );
+		if ( ! $show ) {
 			return $tabs;
 		}
 

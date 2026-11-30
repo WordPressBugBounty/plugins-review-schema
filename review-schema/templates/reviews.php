@@ -146,6 +146,8 @@ $rtrs_parent_class = isset( $rtrs_p_meta['parent_class'] ) ? $rtrs_p_meta['paren
                 </h3>
             <?php } ?>
 			<?php
+			// Numbered pagination is built in; other types are rendered by the
+			// extension that registered them (see ReviewFns::pagination_type()).
 			$rtrs_pagination_type = ReviewFns::pagination_type( $rtrs_p_meta );
 			if ( 'number' === $rtrs_pagination_type ) {
 				?>
@@ -163,7 +165,13 @@ $rtrs_parent_class = isset( $rtrs_p_meta['parent_class'] ) ? $rtrs_p_meta['paren
 				<?php } ?>
 				<?php
 			} else {
-				// Other pagination types are provided by the Pro plugin.
+				/**
+				 * Render a registered non-numbered review pagination type (Pro).
+				 *
+				 * @param string $rtrs_pagination_type Registered pagination type.
+				 * @param int    $max_pages            Number of review pages.
+				 * @param string $context              "template" or "shortcode".
+				 */
 				do_action( 'rtrs_review_pagination', $rtrs_pagination_type, (int) get_comment_pages_count(), 'template' );
 			}
 			?>

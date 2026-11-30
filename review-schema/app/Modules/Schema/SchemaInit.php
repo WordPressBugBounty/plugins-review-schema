@@ -9,11 +9,9 @@
 
 namespace Rtrs\Modules\Schema;
 
-use Rtrs\Modules\Schema\Admin\Meta\SchemaPreviewAssets;
 use Rtrs\Modules\Schema\Admin\Meta\SerpPreview;
 use Rtrs\Modules\Schema\Ajax\Migration;
 use Rtrs\Modules\Schema\Ajax\SchemaPreviewAjax;
-use Rtrs\Modules\Schema\Ajax\SchemaReportAjax;
 use Rtrs\Modules\Schema\Hooks\AggregateRatingInjector;
 use Rtrs\Modules\Schema\Hooks\DateModifiedSync;
 use Rtrs\Modules\Schema\Hooks\DiviFaq;
@@ -21,11 +19,13 @@ use Rtrs\Modules\Schema\Hooks\DuplicateEntityFilter;
 use Rtrs\Modules\Schema\Hooks\ElementorFaq;
 use Rtrs\Modules\Schema\Hooks\GutenbergFaq;
 use Rtrs\Modules\Schema\Hooks\SeoHooks;
+use Rtrs\Modules\Schema\Hooks\FaqPageFilter;
 use Rtrs\Modules\Schema\Hooks\FaqPageFrontend;
 use Rtrs\Modules\Schema\Hooks\FaqPageSchema;
 use Rtrs\Modules\Schema\Hooks\MediaSchemaLinker;
 use Rtrs\Modules\Schema\Hooks\NullValueStripper;
 use Rtrs\Modules\Schema\Hooks\SchemaFrontend;
+use Rtrs\Modules\Schema\Hooks\SchemaSettingsSanitizer;
 use Rtrs\Traits\SingletonTrait;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -67,9 +67,11 @@ class SchemaInit {
 		FaqPageSchema::getInstance();
 		MediaSchemaLinker::getInstance();
 		DuplicateEntityFilter::getInstance();
+		FaqPageFilter::getInstance();
 		NullValueStripper::getInstance();
 		DateModifiedSync::getInstance();
 		FaqPageFrontend::getInstance();
+		SchemaSettingsSanitizer::getInstance();
 		Migration::getInstance();
 		// SeoInit / AeoInit / GeoInit are booted from ModulesInit instead: they are
 		// content-analysis channels, not schema output, and must stay available
@@ -77,9 +79,7 @@ class SchemaInit {
 
 		if ( is_admin() ) {
 			new SerpPreview();
-			new SchemaPreviewAssets();
 			SchemaPreviewAjax::getInstance();
-			SchemaReportAjax::getInstance();
 		}
 	}
 	/**

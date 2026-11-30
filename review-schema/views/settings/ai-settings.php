@@ -46,9 +46,57 @@ $rtrs_openai_models = [
 $rtrs_reasoning_models = array_values( array_filter( array_keys( $rtrs_openai_models ), [ AIClient::class, 'is_reasoning_model' ] ) );
 
 $rtrs_options = [
-	'api_section'          => [
-		'title' => esc_html__( 'API Configuration', 'review-schema' ),
+	'general_section'      => [
+		'title' => esc_html__( 'General AI Settings', 'review-schema' ),
 		'type'  => 'title',
+	],
+	'ai_enabled'           => [
+		'title'       => esc_html__( 'Use AI provider (your API key)', 'review-schema' ),
+		'label'       => esc_html__( 'Allow', 'review-schema' ),
+		'type'        => 'checkbox',
+		'default'     => '',
+		'description' => esc_html__( 'Turns SchemaEngine AI\'s built-in AI provider on or off. MCP integrations are not affected: MCP tools keep working when this is off, subject to their own permissions, modules and license.', 'review-schema' ),
+	],
+	// Missing key = on (AiSchemaOutput::render_enabled()); 'no' keeps saved AI schema but stops it printing.
+	'render_ai_schema'     => [
+		'title'       => esc_html__( 'Render AI-generated Schema', 'review-schema' ),
+		'label'       => esc_html__( 'Enable', 'review-schema' ),
+		'type'        => 'checkbox',
+		'default'     => 'yes',
+		'description' => esc_html__( 'Control whether previously generated AI schemas are rendered on the frontend. When enabled, saved AI schemas take priority over manual and automatic schemas.', 'review-schema' ),
+	],
+	'ai_output_notice'     => [
+		'type'         => 'html',
+		'html_content' => '<div class="rtrs-field-notice rtrs-ai-output-notice" style="background:#fef7e0;border-left:3px solid #e37400;padding:8px 12px;border-radius:4px;font-size:13px;color:#6b5900;">'
+			. '<p style="margin:0 0 6px;"><strong>' . esc_html__( 'Important:', 'review-schema' ) . '</strong> '
+			. esc_html__( 'Disabling the AI provider prevents new AI schema generation using your API key. Previously generated AI schemas will continue to be used on the frontend as long as \'Render AI-generated Schema\' is enabled.', 'review-schema' )
+			. '</p>'
+			. '<p style="margin:0;">' . esc_html__( 'To use manual or automatic schema instead, disable \'Render AI-generated Schema\'. You can also delete the saved AI schema from the respective post or page.', 'review-schema' ) . '</p>'
+			. '</div>',
+	],
+	// No API key needed with MCP; the link (MCP Setup) only for users who can open it.
+	'mcp_notice'           => [
+		'type'         => 'html',
+		'html_content' => '<div class="rtrs-field-notice rtrs-mcp-key-notice" style="background:#f0f6fc;border-left:3px solid #2271b1;padding:8px 12px;border-radius:4px;font-size:13px;color:#1d2327;">'
+			. esc_html__( 'Using MCP? You don\'t need an AI provider API key. Claude or another MCP app uses its own AI to write schema, FAQs and improvement suggestions, and — with SchemaEngine AI Pro — SEO titles and descriptions. SchemaEngine AI checks everything and saves it.', 'review-schema' )
+			. ( '' !== \Rtrs\Controllers\Admin\AdminSettings::mcp_setup_url()
+				? ' <a href="' . esc_url( \Rtrs\Controllers\Admin\AdminSettings::mcp_setup_url() ) . '">' . esc_html__( 'Set up MCP', 'review-schema' ) . '</a>'
+				: '' )
+			. '</div>',
+	],
+
+	'api_section'          => [
+		'title'   => esc_html__( 'API Configuration', 'review-schema' ),
+		'type'    => 'title',
+		'depends' => [
+			'on' => [
+				[
+					'field'     => 'rtrs_ai_settings.ai_enabled',
+					'value'     => 'yes',
+					'condition' => '=',
+				],
+			],
+		],
 	],
 	'api_provider'         => [
 		'title'       => esc_html__( 'API Provider', 'review-schema' ),
@@ -60,6 +108,15 @@ $rtrs_options = [
 			'gemini'    => esc_html__( 'Google Gemini', 'review-schema' ),
 		],
 		'description' => esc_html__( 'Select the AI provider for schema generation.', 'review-schema' ),
+		'depends'     => [
+			'on' => [
+				[
+					'field'     => 'rtrs_ai_settings.ai_enabled',
+					'value'     => 'yes',
+					'condition' => '=',
+				],
+			],
+		],
 	],
 	'openai_api_key'       => [
 		'title'       => esc_html__( 'OpenAI API Key', 'review-schema' ),
@@ -68,7 +125,13 @@ $rtrs_options = [
 		'class'       => 'regular-text',
 		'description' => esc_html__( 'Enter your OpenAI API key.', 'review-schema' ),
 		'depends'     => [
-			'on' => [
+			'relation' => 'and',
+			'on'       => [
+				[
+					'field'     => 'rtrs_ai_settings.ai_enabled',
+					'value'     => 'yes',
+					'condition' => '=',
+				],
 				[
 					'field'     => 'rtrs_ai_settings.api_provider',
 					'value'     => 'openai',
@@ -84,7 +147,13 @@ $rtrs_options = [
 		'options'     => $rtrs_openai_models,
 		'description' => esc_html__( 'Select the OpenAI model to use.', 'review-schema' ),
 		'depends'     => [
-			'on' => [
+			'relation' => 'and',
+			'on'       => [
+				[
+					'field'     => 'rtrs_ai_settings.ai_enabled',
+					'value'     => 'yes',
+					'condition' => '=',
+				],
 				[
 					'field'     => 'rtrs_ai_settings.api_provider',
 					'value'     => 'openai',
@@ -100,7 +169,13 @@ $rtrs_options = [
 		'class'       => 'regular-text',
 		'description' => esc_html__( 'Enter your Anthropic API key.', 'review-schema' ),
 		'depends'     => [
-			'on' => [
+			'relation' => 'and',
+			'on'       => [
+				[
+					'field'     => 'rtrs_ai_settings.ai_enabled',
+					'value'     => 'yes',
+					'condition' => '=',
+				],
 				[
 					'field'     => 'rtrs_ai_settings.api_provider',
 					'value'     => 'anthropic',
@@ -124,7 +199,13 @@ $rtrs_options = [
 		],
 		'description' => esc_html__( 'Select the Anthropic model to use.', 'review-schema' ),
 		'depends'     => [
-			'on' => [
+			'relation' => 'and',
+			'on'       => [
+				[
+					'field'     => 'rtrs_ai_settings.ai_enabled',
+					'value'     => 'yes',
+					'condition' => '=',
+				],
 				[
 					'field'     => 'rtrs_ai_settings.api_provider',
 					'value'     => 'anthropic',
@@ -140,7 +221,13 @@ $rtrs_options = [
 		'class'       => 'regular-text',
 		'description' => esc_html__( 'Enter your Google Gemini API key.', 'review-schema' ),
 		'depends'     => [
-			'on' => [
+			'relation' => 'and',
+			'on'       => [
+				[
+					'field'     => 'rtrs_ai_settings.ai_enabled',
+					'value'     => 'yes',
+					'condition' => '=',
+				],
 				[
 					'field'     => 'rtrs_ai_settings.api_provider',
 					'value'     => 'gemini',
@@ -163,7 +250,13 @@ $rtrs_options = [
 		],
 		'description' => esc_html__( 'Select the Google Gemini model to use.', 'review-schema' ),
 		'depends'     => [
-			'on' => [
+			'relation' => 'and',
+			'on'       => [
+				[
+					'field'     => 'rtrs_ai_settings.ai_enabled',
+					'value'     => 'yes',
+					'condition' => '=',
+				],
 				[
 					'field'     => 'rtrs_ai_settings.api_provider',
 					'value'     => 'gemini',
@@ -178,6 +271,15 @@ $rtrs_options = [
 		'default'     => 4096,
 		'class'       => 'small-text',
 		'description' => esc_html__( 'Maximum number of tokens for the AI response. Higher values allow longer/more detailed schema output but cost more. Default: 4096.', 'review-schema' ),
+		'depends'     => [
+			'on' => [
+				[
+					'field'     => 'rtrs_ai_settings.ai_enabled',
+					'value'     => 'yes',
+					'condition' => '=',
+				],
+			],
+		],
 	],
 	'reasoning_notice'     => [
 		'title'        => esc_html__( 'Reasoning Model Notice', 'review-schema' ),
@@ -191,10 +293,15 @@ $rtrs_options = [
 				)
 			)
 			. '</div>',
-		// Visible only for an OpenAI reasoning model with Max Tokens below the recommendation.
+		// Visible only with AI on, for an OpenAI reasoning model with Max Tokens below the recommendation.
 		'depends'      => [
 			'relation' => 'and',
 			'on'       => [
+				[
+					'field'     => 'rtrs_ai_settings.ai_enabled',
+					'value'     => 'yes',
+					'condition' => '=',
+				],
 				[
 					'field'     => 'rtrs_ai_settings.api_provider',
 					'value'     => 'openai',
@@ -214,16 +321,25 @@ $rtrs_options = [
 		],
 	],
 
-	'general_section'      => [
-		'title' => esc_html__( 'General AI Settings', 'review-schema' ),
-		'type'  => 'title',
-	],
-	'ai_enabled'           => [
-		'title'       => esc_html__( 'Enable AI', 'review-schema' ),
-		'label'       => esc_html__( 'Allow', 'review-schema' ),
-		'type'        => 'checkbox',
-		'default'     => '',
-		'description' => esc_html__( 'Enable AI to generate schema.', 'review-schema' ),
+	'schema_gen_section'   => [
+		'title'   => esc_html__( 'Schema Generation', 'review-schema' ),
+		'type'    => 'title',
+		// Visible only when global Schema output AND AI are both enabled.
+		'depends' => [
+			'relation' => 'and',
+			'on'       => [
+				[
+					'field'     => 'rtrs_general_settings.schema_enabled',
+					'value'     => 'yes',
+					'condition' => '=',
+				],
+				[
+					'field'     => 'rtrs_ai_settings.ai_enabled',
+					'value'     => 'yes',
+					'condition' => '=',
+				],
+			],
+		],
 	],
 	'confidence_threshold' => [
 		'title'       => esc_html__( 'Confidence Threshold', 'review-schema' ),
@@ -256,6 +372,27 @@ $rtrs_options = [
 		'description' => esc_html__( 'Number of FAQs to auto-generate for FAQ content (also applies to FAQPage schema when enabled).', 'review-schema' ),
 		// Visible only when global Schema output AND AI are both enabled.
 		'depends'     => [
+			'relation' => 'and',
+			'on'       => [
+				[
+					'field'     => 'rtrs_general_settings.schema_enabled',
+					'value'     => 'yes',
+					'condition' => '=',
+				],
+				[
+					'field'     => 'rtrs_ai_settings.ai_enabled',
+					'value'     => 'yes',
+					'condition' => '=',
+				],
+			],
+		],
+	],
+
+	'auto_gen_section'     => [
+		'title'   => esc_html__( 'Auto-Generation', 'review-schema' ),
+		'type'    => 'title',
+		// Visible only when global Schema output AND AI are both enabled.
+		'depends' => [
 			'relation' => 'and',
 			'on'       => [
 				[
@@ -354,7 +491,6 @@ $rtrs_options = [
 			],
 		],
 	],
-
 ];
 
 return apply_filters( 'rtrs_ai_settings_options', $rtrs_options );

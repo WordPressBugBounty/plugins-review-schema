@@ -20,6 +20,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 class ReviewFns {
 
 	/**
+	 * Default limit for review-form pros and cons (each list).
+	 */
+	const FREE_PROS_CONS_LIMIT = 3;
+
+	/**
 	 * Submission state: the review was published immediately.
 	 *
 	 * @var string
@@ -394,48 +399,20 @@ class ReviewFns {
 	}
 
 	/**
-	 *  Average rating by star
+	 * Deprecated: the implementation has moved to SchemaEngine AI Pro.
 	 *
-	 * @package SchemaEngine AI
-	 * @since 1.0
+	 * Retained only so SchemaEngine AI Pro versions older than 3.0.0-rc-1,
+	 * which still call it, do not fatal. Does nothing and returns nothing.
+	 *
+	 * @deprecated 4.0.0 Use ReviewFnsPro::getAvgRatingByStar() in SchemaEngine AI Pro.
+	 *
+	 * @param mixed $id Unused.
+	 * @return void
 	 */
 	public static function getAvgRatingByStar( $id ) {
-		$comments = get_approved_comments( $id );
+		_deprecated_function( __METHOD__, '4.0.0', 'ReviewFnsPro::getAvgRatingByStar() in SchemaEngine AI Pro' );
 
-		if ( $comments ) {
-			$total = [
-				5 => 0,
-				4 => 0,
-				3 => 0,
-				2 => 0,
-				1 => 0,
-			];
-			foreach ( $comments as $comment ) {
-				$rate = get_comment_meta( $comment->comment_ID, 'rating', true );
-				if ( isset( $rate ) && '' !== $rate ) {
-					if ( $rate >= 4.01 && $rate <= 5 ) {
-						$total[5]++;
-					} elseif ( $rate >= 3.01 && $rate <= 4 ) {
-						$total[4]++;
-					} elseif ( $rate >= 2.01 && $rate <= 3 ) {
-						$total[3]++;
-					} elseif ( $rate >= 1.01 && $rate <= 2 ) {
-						$total[2]++;
-					} elseif ( $rate >= 1 && $rate <= 1.99 ) {
-						$total[1]++;
-					}
-				}
-			}
-
-			return $total;
-			// if ( 0 === $i ) {
-			// return false;
-			// } else {
-			// return round( $total / $i, 1 );
-			// }
-		} else {
-			return false;
-		}
+		// Intentionally empty for backward compatibility with older extension.
 	}
 
 	/**
@@ -542,57 +519,6 @@ class ReviewFns {
 	}
 
 	/**
-	 * Get native comment ratings for a post.
-	 *
-	 * Queries standard WordPress comments (excluding the plugin's 'review' type)
-	 * that have a 'rating' comment meta. Used as fallback when the plugin's
-	 * review feature is disabled.
-	 *
-	 * @param int $post_id The post ID.
-	 *
-	 * @return array{total: int, average: float}|false Rating data or false if none found.
-	 */
-	public static function getNativeCommentRatings( $post_id ) {
-		$comments = get_comments(
-			[
-				'post_id'      => $post_id,
-				'status'       => 'approve',
-				'type__not_in' => [ 'review' ],
-				'meta_query'   => [ // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
-					[
-						'key'     => 'rating',
-						'type'    => 'NUMERIC',
-						'compare' => '>',
-						'value'   => 0,
-					],
-				],
-			]
-		);
-
-		if ( empty( $comments ) ) {
-			return false;
-		}
-
-		$total = 0;
-		$count = 0;
-		foreach ( $comments as $comment ) {
-			$rating = self::normalize_stored_rating( get_comment_meta( $comment->comment_ID, 'rating', true ) );
-			if ( null !== $rating ) {
-				$total += (float) $rating;
-				$count++;
-			}
-		}
-		if ( ! $count ) {
-			return false;
-		}
-
-		return [
-			'total'   => $count,
-			'average' => round( $total / $count, 1 ),
-		];
-	}
-
-	/**
 	 *  Average ratings
 	 *
 	 * @package SchemaEngine AI
@@ -660,9 +586,21 @@ class ReviewFns {
 	}
 
 	/**
-	 * Default limit for review-form pros and cons (each list).
+	 * Deprecated: the implementation has moved to SchemaEngine AI Pro.
+	 *
+	 * Retained only so SchemaEngine AI Pro versions older than 3.0.0-rc-1,
+	 * which still call it, do not fatal. Does nothing and returns nothing.
+	 *
+	 * @deprecated 4.0.0 Use ReviewFnsPro::getNativeCommentRatings() in SchemaEngine AI Pro.
+	 *
+	 * @param mixed $post_id Unused.
+	 * @return void
 	 */
-	const FREE_PROS_CONS_LIMIT = 3;
+	public static function getNativeCommentRatings( $post_id ) {
+		_deprecated_function( __METHOD__, '4.0.0', 'ReviewFnsPro::getNativeCommentRatings() in SchemaEngine AI Pro' );
+
+		// Intentionally empty for backward compatibility with older extension.
+	}
 
 	/**
 	 * How many pros (and, separately, cons) may be entered on a review form.
@@ -819,6 +757,36 @@ class ReviewFns {
 		}
 
 		return $default;
+	}
+
+	/**
+	 * Sanitize a submitted pros or cons list and apply the item limit.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param mixed $raw   Raw request value (already unslashed or not — it is unslashed here).
+	 * @param int   $limit Maximum items to keep (0 = no limit, as getProsConsLimit()).
+	 * @return string[] Non-empty sanitized items, at most $limit.
+	 */
+	public static function sanitizeProsCons( $raw, $limit ) {
+		if ( ! is_array( $raw ) ) {
+			return [];
+		}
+
+		$items = [];
+		foreach ( wp_unslash( $raw ) as $item ) {
+			if ( ! is_scalar( $item ) ) {
+				continue;
+			}
+			$item = sanitize_text_field( (string) $item );
+			if ( '' !== $item ) {
+				$items[] = $item;
+			}
+		}
+
+		$limit = absint( $limit );
+
+		return $limit > 0 ? array_slice( $items, 0, $limit ) : $items;
 	}
 
 	/**
@@ -2376,6 +2344,23 @@ class ReviewFns {
 	}
 
 	/**
+	 * Deprecated: the implementation has moved to SchemaEngine AI Pro.
+	 *
+	 * Retained only so SchemaEngine AI Pro versions older than 3.0.0-rc-1,
+	 * which still call it, do not fatal. Does nothing and returns nothing.
+	 *
+	 * @deprecated 4.0.0 Use ReviewFnsPro::review_entity_stars() in SchemaEngine AI Pro.
+	 *
+	 * @param mixed $rating Unused.
+	 * @return void
+	 */
+	public static function review_entity_stars( $rating ) {
+		_deprecated_function( __METHOD__, '4.0.0', 'ReviewFnsPro::review_entity_stars() in SchemaEngine AI Pro' );
+
+		// Intentionally empty for backward compatibility with older extension.
+	}
+
+	/**
 	 *  SchemaEngine AI Star Icon.
 	 *
 	 * @package SchemaEngine AI
@@ -2403,29 +2388,6 @@ class ReviewFns {
 				} else {
 					echo '<i class="rtrs-star-empty"></i>';
 				}
-			}
-		}
-
-		return ob_get_clean();
-	}
-	/**
-	 *  SchemaEngine AI Entity Star Icon.
-	 *
-	 * @package SchemaEngine AI
-	 *
-	 * @since 1.0
-	 */
-	public static function review_entity_stars( $rating ) {
-		ob_start();
-		foreach ( [ 1, 2, 3, 4, 5 ] as $val ) {
-			$score = $rating - $val;
-			if ( $score >= 0 ) {
-				echo '&#9733;';
-			} elseif ( $score > -1 && $score < 0 ) {
-				// half star will show full star in url
-				echo '&#9733;';
-			} else {
-				echo '&#9734;';
 			}
 		}
 

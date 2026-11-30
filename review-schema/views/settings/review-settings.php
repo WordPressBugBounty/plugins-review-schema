@@ -22,11 +22,12 @@ $rtrs_options = [
 		'class'       => 'regular-text',
 		'title'       => esc_html__( 'Recaptcha site key', 'review-schema' ),
 		'description' => wp_kses(
-			__( "How to get <a target='_blank' href='https://schemaengineai.com/docs/docs/ai-settings/faq/how-to-add-google-captcha-v3-api-key/'>Recaptcha site & secret key?</a>", 'review-schema' ),
+			__( "How to get <a target='_blank' rel='noopener noreferrer' href='https://schemaengineai.com/docs/docs/review-settings/#sec-captcha'>Recaptcha site & secret key?</a>", 'review-schema' ),
 			[
 				'a' => [
 					'href'   => [],
 					'target' => [],
+					'rel'    => [],
 				],
 			]
 		),

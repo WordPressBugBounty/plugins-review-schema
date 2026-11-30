@@ -126,10 +126,32 @@ class FaqCoverageCriterion extends AbstractAeoCriterion {
 			);
 		}
 
+		// D22: questions asked twice count once (FaqSignals::dedupe()); say which, no score penalty.
+		$repeats = isset( $signals['repeats'] ) ? (array) $signals['repeats'] : [];
+		if ( $repeats ) {
+			$checks[] = $this->check(
+				sprintf(
+					/* translators: %d: number of repeated questions. */
+					_n( '%d section heading repeats a FAQ question: give the FAQ different questions', '%d section headings repeat FAQ questions: give the FAQ different questions', count( $repeats ), 'review-schema' ),
+					count( $repeats )
+				),
+				true,
+				implode(
+					' · ',
+					array_map(
+						static fn( $pair ) => '“' . wp_strip_all_tags( (string) $pair[0] ) . '” / “' . wp_strip_all_tags( (string) $pair[1] ) . '”',
+						array_slice( $repeats, 0, 10 )
+					)
+				) . ( count( $repeats ) > 10 ? ' · +' . ( count( $repeats ) - 10 ) : '' ),
+				null,
+				'info'
+			);
+		}
+
 		$suggestions = [];
 
 		if ( $pairs < self::STRONG_COVERAGE ) {
-			$suggestions[] = $this->suggestion(
+			$suggestion = $this->suggestion(
 				0 === $pairs ? 'high' : 'med',
 				__( 'Cover more questions in the FAQ', 'review-schema' ),
 				sprintf(
@@ -137,23 +159,15 @@ class FaqCoverageCriterion extends AbstractAeoCriterion {
 					__( 'Include at least %d question/answer pairs so the FAQ covers what people actually ask. When you generate the FAQ, produce a complete set of questions rather than only one or two.', 'review-schema' ),
 					self::STRONG_COVERAGE
 				),
-				__( '+30 pts', 'review-schema' ),
+				30,
 				'Med'
 			);
+			// F1 D3: a FAQ written as headings is edited in the editor (manual route), not through save-faq.
+			$suggestions[] = isset( $signals['state'] ) && 'section' === $signals['state'] ? array_merge( $suggestion, [ 'kind' => 'faq_section' ] ) : $suggestion;
 		}
 
-		// The page has FAQ content but it is written in the body only — no FAQPage
-		// structured data. Nudge the user to mark it up so answer engines can read
-		// it, without penalising the coverage score.
-		if ( $pairs > 0 && ! $has_schema ) {
-			$suggestions[] = $this->suggestion(
-				'med',
-				__( 'Add FAQPage schema to your FAQ', 'review-schema' ),
-				__( 'Your FAQ is in the page content but has no FAQPage structured data, so search and answer engines cannot read it as a FAQ. Rebuild it with the SchemaEngine AI FAQ block or "Generate with AI" to output the schema and become eligible for rich results.', 'review-schema' ),
-				__( 'Rich results', 'review-schema' ),
-				'Med'
-			);
-		}
+		// A FAQ without FAQPage schema is reported once, by FAQ Content & Schema
+		// (FaqPresenceCriterion), which scores it.
 
 		return $this->result( $value, $checks, $suggestions );
 	}

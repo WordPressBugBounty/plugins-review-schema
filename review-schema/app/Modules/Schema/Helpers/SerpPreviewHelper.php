@@ -48,8 +48,8 @@ class SerpPreviewHelper {
 	public static function extract( $post_id ) {
 		$base = self::build_base_data( $post_id );
 
-		// Path 1: AI schema (priority).
-		$ai_data = self::extract_from_ai_schema( $post_id );
+		// Path 1: AI schema, while it is the schema the page prints.
+		$ai_data = \Rtrs\AI\AiSchemaOutput::is_live( $post_id ) ? self::extract_from_ai_schema( $post_id ) : null;
 		if ( $ai_data ) {
 			return array_merge( $base, $ai_data );
 		}
@@ -130,7 +130,7 @@ class SerpPreviewHelper {
 			return null;
 		}
 
-		$schema_type   = get_post_meta( $post_id, AIInit::TYPE_META_KEY, true );
+		$schema_type   = AIInit::get_saved_schema_type( $post_id );
 		$rich_elements = [];
 
 		foreach ( $schemas as $node ) {

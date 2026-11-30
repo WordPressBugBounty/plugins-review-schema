@@ -45,7 +45,7 @@ class ContentExtractor {
 	 */
 	public function set_post( $post ) {
 		// Password-protected: title and SEO meta only, never the body.
-		$this->post = Functions::schema_safe_post( $post );
+		$this->post = Functions::schema_safe_post( $post, true );
 	}
 
 	/**
@@ -59,7 +59,7 @@ class ContentExtractor {
 	 */
 	public function extract( $post_id ) {
 		// Password-protected: title and SEO meta only, never the body (see Functions::schema_safe_post()).
-		$this->post = Functions::schema_safe_post( get_post( $post_id ) );
+		$this->post = Functions::schema_safe_post( get_post( $post_id ), true );
 
 		if ( ! $this->post ) {
 			return new \WP_Error( 'invalid_post', __( 'Post not found.', 'review-schema' ) );
@@ -129,7 +129,7 @@ class ContentExtractor {
 			'custom_fields'  => $this->get_relevant_custom_fields(),
 			'comment_count'  => (int) $this->post->comment_count,
 			'has_reviews'    => $this->detect_reviews(),
-			'word_count'     => str_word_count( wp_strip_all_tags( $this->post->post_content ) ),
+			'word_count'     => $this->count_body_words(),
 			'embedded_media' => $this->extract_embedded_media(),
 		];
 
@@ -256,6 +256,19 @@ class ContentExtractor {
 	}
 
 	/**
+	 * Word count of the post text: the same text and counter as the saved
+	 * articleBody / wordCount (ArticleBodySync), so the AI signal, AI schema
+	 * and automatic schema count alike (Unicode-aware, shortcodes left out,
+	 * an Elementor post's rendered layout). 0 for a password-protected post
+	 * (its body is never read).
+	 *
+	 * @return int
+	 */
+	private function count_body_words() {
+		return Functions::count_words( ArticleBodySync::get_plain_text( $this->post, true ) );
+	}
+
+	/**
 	 * Get cleaned post body content with HTML stripped and word count limited.
 	 *
 	 * @since 1.0.0
@@ -263,8 +276,9 @@ class ContentExtractor {
 	 * @return string Cleaned body text.
 	 */
 	private function get_clean_body() {
-		// Password-protected: never render the body (builder filters may ignore the emptied copy).
-		if ( Functions::is_schema_protected( $this->post ) ) {
+		// Password-protected (any output mode): never render the body for the AI
+		// provider (builder filters may ignore the emptied copy).
+		if ( \Rtrs\Helpers\ProtectedPost::is_protected( $this->post ) ) {
 			return '';
 		}
 
@@ -555,8 +569,11 @@ class ContentExtractor {
 	 * @return bool
 	 */
 	private function has_faq_block( $content ) {
-		// An enabled Divi accordion emits FAQPage schema like the FAQ block does.
-		if ( \Rtrs\Modules\Schema\Hooks\DiviFaq::has_divi_faq( $this->post->ID ) ) {
+		// An enabled Divi / Elementor accordion emits FAQPage schema like the FAQ
+		// block does; Yoast / Rank Math FAQ blocks are FAQ sources too (4b.2).
+		if ( \Rtrs\Modules\Schema\Hooks\DiviFaq::has_divi_faq( $this->post->ID )
+			|| \Rtrs\Modules\Schema\Hooks\ElementorFaq::has_elementor_faq( $this->post->ID )
+			|| \Rtrs\Modules\Schema\Helpers\FaqSources::third_party_block_questions( $this->post->ID ) ) {
 			return true;
 		}
 
@@ -964,7 +981,7 @@ class ContentExtractor {
 	 */
 	public function extract_for_classification( $post_id ) {
 		// Password-protected: title and SEO meta only, never the body (see Functions::schema_safe_post()).
-		$this->post = Functions::schema_safe_post( get_post( $post_id ) );
+		$this->post = Functions::schema_safe_post( get_post( $post_id ), true );
 
 		if ( ! $this->post ) {
 			return new \WP_Error( 'invalid_post', __( 'Post not found.', 'review-schema' ) );
@@ -985,7 +1002,7 @@ class ContentExtractor {
 			'has_event'     => $this->detect_event_markers( $this->post->post_content ),
 			'has_product'   => $this->detect_product_markers(),
 			'has_video'     => ! empty( $this->extract_embedded_media() ),
-			'word_count'    => str_word_count( wp_strip_all_tags( $this->post->post_content ) ),
+			'word_count'    => $this->count_body_words(),
 		];
 	}
 }
