@@ -53,6 +53,134 @@ class ReviewFns {
 	const SUBMITTED_COOKIE = 'rtrs_comment_wait_approval';
 
 	/**
+	 * Attribute carrying the lightbox trust marker on review media links.
+	 *
+	 * @var string
+	 */
+	const LIGHTBOX_ATTR = 'data-rtrs-lb';
+
+	/**
+	 * Request parameter the review AJAX layer uses to carry the marker back.
+	 *
+	 * @var string
+	 */
+	const LIGHTBOX_PARAM = 'rtrs_lb';
+
+	/**
+	 * Per-request trust marker for plugin-rendered review media links.
+	 *
+	 * The review lightbox must only ever act on markup this plugin printed.
+	 * A CSS class cannot carry that trust: post content goes through KSES,
+	 * which keeps `class` and every `data-*` attribute, so a contributor can
+	 * copy the plugin's media markup verbatim into their own post.
+	 *
+	 * The marker closes that gap. It is random per request, so the value baked
+	 * into stored post content is never the value the current page hands to the
+	 * script. Only markup rendered by this request's templates matches, and the
+	 * script ignores everything else.
+	 *
+	 * It is not a credential: nothing server-side is authorised with it, so the
+	 * review AJAX layer may carry the page's own marker back (format-checked)
+	 * to keep reviews that arrive after page load working the same way.
+	 *
+	 * @since 4.0.1
+	 *
+	 * @return string 32-character alphanumeric marker, or '' if one could not be
+	 *                produced in that shape (the lightbox then stays disarmed).
+	 */
+	public static function lightboxToken() {
+		static $token = null;
+
+		if ( null !== $token ) {
+			return $token;
+		}
+
+		// Reviews re-rendered by our AJAX handlers belong to a page that is
+		// already running, so they have to carry that page's marker. Only on
+		// AJAX: were an ordinary page view to accept the parameter, a link could
+		// pin a page's marker to one stored in post content. $_POST / $_GET
+		// explicitly, never $_REQUEST — that merges $_COOKIE on hosts whose
+		// request_order includes it, which would let a sibling subdomain decide
+		// the marker.
+		$raw = null;
+		if ( wp_doing_ajax() ) {
+			// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Opaque client-side marker, not a capability: format-checked below, never trusted server-side.
+			if ( isset( $_POST[ self::LIGHTBOX_PARAM ] ) ) {
+				$raw = $_POST[ self::LIGHTBOX_PARAM ]; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitised by sanitizeLightboxToken() below.
+			} elseif ( isset( $_GET[ self::LIGHTBOX_PARAM ] ) ) {
+				$raw = $_GET[ self::LIGHTBOX_PARAM ]; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitised by sanitizeLightboxToken() below.
+			}
+			// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		}
+		if ( null !== $raw ) {
+			$requested = self::sanitizeLightboxToken( wp_unslash( $raw ) );
+			if ( '' !== $requested ) {
+				$token = $requested;
+
+				return $token;
+			}
+		}
+
+		// wp_rand() draws, not wp_generate_password(): that one runs the public
+		// `random_password` filter, so another plugin could decide the shape of
+		// a value this plugin prints into an attribute. wp_rand() is WordPress's
+		// CSPRNG-backed generator and is not filterable, which is what a marker
+		// that must be unguessable from post content needs.
+		//
+		// 16 bits per draw, not 32: an upper bound of 0xffffffff is above
+		// PHP_INT_MAX on a 32-bit build, where core's `(int) $max` cast wraps it
+		// to -1 and every draw collapses to 0 or 1. 0xffff is in range on every
+		// build, so the marker keeps its 128 bits everywhere.
+		//
+		// Both paths end at sanitizeLightboxToken(), so a marker that ever fails
+		// the format check becomes an empty one and the lightbox simply does not
+		// arm — never a marker of someone else's choosing.
+		$draws = '';
+		for ( $i = 0; $i < 8; $i++ ) {
+			$draws .= sprintf( '%04x', wp_rand( 0, 0xffff ) );
+		}
+		$token = self::sanitizeLightboxToken( $draws );
+
+		return $token;
+	}
+
+	/**
+	 * A lightbox marker in its only accepted shape, or an empty string.
+	 *
+	 * @since 4.0.1
+	 *
+	 * @param mixed $value Raw value.
+	 * @return string
+	 */
+	public static function sanitizeLightboxToken( $value ) {
+		// `\z`, not `$`: `$` also matches before a trailing newline, which would
+		// let a 33-byte value through and break the one shape this contract
+		// promises.
+		if ( ! is_string( $value ) || ! preg_match( '/^[A-Za-z0-9]{32}\z/', $value ) ) {
+			return '';
+		}
+
+		return $value;
+	}
+
+	/**
+	 * The lightbox trust marker as a ready-to-print HTML attribute.
+	 *
+	 * @since 4.0.1
+	 *
+	 * @return string Escaped ` data-rtrs-lb="…"` attribute, or '' when there is
+	 *                no valid marker (the lightbox then stays disarmed).
+	 */
+	public static function lightboxAttr() {
+		$token = self::sanitizeLightboxToken( self::lightboxToken() );
+		if ( '' === $token ) {
+			return '';
+		}
+
+		return ' ' . self::LIGHTBOX_ATTR . '="' . esc_attr( $token ) . '"';
+	}
+
+	/**
 	 * Whether a post may have its reviews rendered to the public.
 	 *
 	 * The single visibility boundary for review display. It is applied wherever a

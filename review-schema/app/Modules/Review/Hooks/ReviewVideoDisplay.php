@@ -99,6 +99,12 @@ class ReviewVideoDisplay {
 	/**
 	 * An external YouTube video, opened in the lightbox.
 	 *
+	 * Only the video id is handed to the script, which builds the player itself
+	 * with a fixed host and fixed iframe permissions. The id is printed as a
+	 * data attribute instead of an iframe configuration, so review markup copied
+	 * into post content cannot describe a frame of its own; `data-rtrs-lb` is the
+	 * per-request trust marker the script checks before acting at all.
+	 *
 	 * @param mixed $video Video URL.
 	 * @return string
 	 */
@@ -108,7 +114,7 @@ class ReviewVideoDisplay {
 		}
 		$embed = 'https://www.youtube.com/embed/' . $m[1];
 
-		return '<div class="rtrs-media-item rtrs-media-video"><img src="' . esc_url( 'https://img.youtube.com/vi/' . $m[1] . '/default.jpg' ) . '" style="width: 80px;" alt="' . esc_attr__( 'Review video', 'review-schema' ) . '"><a href="' . esc_url( $embed . '?rel=0&autoplay=1' ) . '" data-featherlight="iframe" data-featherlight-variant="rtrs-lightbox" data-featherlight-iframe-width="640" data-featherlight-iframe-height="480" data-featherlight-iframe-frameborder="0" data-featherlight-iframe-allow="autoplay; encrypted-media" data-featherlight-iframe-allowfullscreen="true" class="rtrs-video-icon"><i class="rtrs-play"></i></a></div>';
+		return '<div class="rtrs-media-item rtrs-media-video"><img src="' . esc_url( 'https://img.youtube.com/vi/' . $m[1] . '/default.jpg' ) . '" style="width: 80px;" alt="' . esc_attr__( 'Review video', 'review-schema' ) . '"><a href="' . esc_url( $embed . '?rel=0&autoplay=1' ) . '" data-rtrs-lightbox="youtube" data-rtrs-video-id="' . esc_attr( $m[1] ) . '"' . ReviewFns::lightboxAttr() . ' class="rtrs-video-icon"><i class="rtrs-play"></i></a></div>';
 	}
 
 	/**

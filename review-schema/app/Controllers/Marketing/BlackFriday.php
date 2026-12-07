@@ -43,7 +43,7 @@ class BlackFriday {
 	/**
 	 * Offer page.
 	 */
-	const OFFER_URL = 'https://www.radiustheme.com/downloads/wordpress-review-structure-data-schema-plugin/?utm_source=WordPress&utm_medium=reviewschema&utm_campaign=pro_click';
+	const OFFER_URL = 'https://www.radiustheme.com/black-friday/';
 
 	/**
 	 * admin-post.php action that dismisses the notice.

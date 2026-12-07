@@ -22,10 +22,19 @@ class ScriptLoader {
 		add_action( 'admin_enqueue_scripts', [ $this, 'load_admin_script_setting_page' ] );
 	}
 
+	/**
+	 * Register the assets shared by the frontend and the admin.
+	 *
+	 * Mirrors {@see \Rtrs\Modules\Review\Scripts\ReviewScriptLoader::register_script_both_end()},
+	 * including its deliberate omission of the bundled Featherlight library —
+	 * see that method for why it must not be registered again.
+	 *
+	 * @return void
+	 */
 	function register_script_both_end() {
 		wp_register_style( 'rtrs-app', rtrs()->get_assets_uri( 'css/app.css' ), [], $this->version );
-		wp_register_script( 'featherlight', rtrs()->get_assets_uri( 'vendor/featherlight/featherlight.min.js' ), [ 'jquery' ], $this->version, true );
-		wp_register_script( 'rtrs-app', rtrs()->get_assets_uri( 'js/app.js' ), [ 'jquery', 'featherlight' ], $this->version, true );
+		wp_register_script( 'rtrs-app', rtrs()->get_assets_uri( 'js/app.js' ), [ 'jquery' ], $this->version, true );
+		\Rtrs\Modules\Review\Scripts\ReviewScriptLoader::localize_lightbox();
 
 		// Dynamic Css.
 		$upload_dir = wp_upload_dir();

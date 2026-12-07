@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv3.
 msgid ""
 msgstr ""
-"Project-Id-Version: SchemaEngine AI – AI Schema Markup, Reviews & Rich Snippets for SEO 4.0.0\n"
+"Project-Id-Version: SchemaEngine AI – AI Schema Markup, Reviews & Rich Snippets for SEO 4.0.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/review-schema\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-30T05:58:13+00:00\n"
+"POT-Creation-Date: 2026-12-07T09:45:22+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: review-schema\n"
@@ -1680,7 +1680,7 @@ msgstr ""
 #: app/AI/AIInit.php:708
 #: app/AI/AIInit.php:1231
 #: app/AI/AIInit.php:1303
-#: app/Modules/Review/Helpers/ReviewFns.php:2324
+#: app/Modules/Review/Helpers/ReviewFns.php:2452
 msgid "Cancel"
 msgstr ""
 
@@ -1850,7 +1850,7 @@ msgid "Configure now"
 msgstr ""
 
 #: app/AI/AIInit.php:1180
-#: app/Controllers/Admin/ScriptLoader.php:97
+#: app/Controllers/Admin/ScriptLoader.php:106
 msgid "AI suggestions unavailable"
 msgstr ""
 
@@ -1931,7 +1931,7 @@ msgid "Enable the SchemaEngine AI panel in Preferences > Panels to edit schema m
 msgstr ""
 
 #: app/AI/AIInit.php:1201
-#: app/Controllers/Admin/ScriptLoader.php:98
+#: app/Controllers/Admin/ScriptLoader.php:107
 msgid "configure API key"
 msgstr ""
 
@@ -1945,8 +1945,9 @@ msgid "JSON-LD Schema"
 msgstr ""
 
 #: app/AI/AIInit.php:1206
-#: app/Controllers/Admin/ScriptLoader.php:107
-#: app/Modules/Review/Ajax/ReviewAjax.php:497
+#: app/Controllers/Admin/ScriptLoader.php:116
+#: app/Modules/Review/Ajax/ReviewAjax.php:517
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:147
 msgid "Close"
 msgstr ""
 
@@ -1958,7 +1959,7 @@ msgstr ""
 #: app/AI/AIInit.php:1325
 #: app/Modules/Review/Admin/ReviewSettings.php:211
 #: app/Modules/Review/Admin/ReviewTable.php:420
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:189
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:234
 msgid "Edit"
 msgstr ""
 
@@ -1977,7 +1978,7 @@ msgstr ""
 
 #: app/AI/AIInit.php:1212
 #: app/Controllers/Admin/Meta/AddMetaBox.php:235
-#: app/Controllers/Admin/ScriptLoader.php:95
+#: app/Controllers/Admin/ScriptLoader.php:104
 msgid "Generate with AI"
 msgstr ""
 
@@ -2074,28 +2075,28 @@ msgid "Copied"
 msgstr ""
 
 #: app/AI/AIInit.php:1238
-#: app/Controllers/Admin/ScriptLoader.php:96
+#: app/Controllers/Admin/ScriptLoader.php:105
 msgid "Review with AI"
 msgstr ""
 
 #: app/AI/AIInit.php:1239
-#: app/Controllers/Admin/ScriptLoader.php:99
+#: app/Controllers/Admin/ScriptLoader.php:108
 msgid "Refresh AI review"
 msgstr ""
 
 #: app/AI/AIInit.php:1240
-#: app/Controllers/Admin/ScriptLoader.php:100
+#: app/Controllers/Admin/ScriptLoader.php:109
 msgid "Remove AI review"
 msgstr ""
 
 #: app/AI/AIInit.php:1241
-#: app/Controllers/Admin/ScriptLoader.php:101
+#: app/Controllers/Admin/ScriptLoader.php:110
 msgid "Reviewing…"
 msgstr ""
 
 #: app/AI/AIInit.php:1242
 #: app/AI/AiVerifyStore.php:383
-#: app/Controllers/Admin/ScriptLoader.php:102
+#: app/Controllers/Admin/ScriptLoader.php:111
 msgid "AI reviewed"
 msgstr ""
 
@@ -2115,22 +2116,22 @@ msgid "Meta description"
 msgstr ""
 
 #: app/AI/AIInit.php:1246
-#: app/Controllers/Admin/ScriptLoader.php:103
+#: app/Controllers/Admin/ScriptLoader.php:112
 msgid "AI review notes"
 msgstr ""
 
 #: app/AI/AIInit.php:1247
-#: app/Controllers/Admin/ScriptLoader.php:104
+#: app/Controllers/Admin/ScriptLoader.php:113
 msgid "AI review failed"
 msgstr ""
 
 #: app/AI/AIInit.php:1248
-#: app/Controllers/Admin/ScriptLoader.php:105
+#: app/Controllers/Admin/ScriptLoader.php:114
 msgid "Save your changes first, then review with AI."
 msgstr ""
 
 #: app/AI/AIInit.php:1249
-#: app/Controllers/Admin/ScriptLoader.php:106
+#: app/Controllers/Admin/ScriptLoader.php:115
 msgid "Unsaved changes"
 msgstr ""
 
@@ -2291,29 +2292,29 @@ msgstr ""
 
 #: app/AI/AIInit.php:1296
 #: app/Controllers/Admin/McpAdapterNotice.php:123
-#: app/Controllers/Admin/ScriptLoader.php:108
+#: app/Controllers/Admin/ScriptLoader.php:117
 msgid "Something went wrong. Please try again."
 msgstr ""
 
 #. translators: %s: qualitative impact level (High, Medium, or Low).
 #: app/AI/AIInit.php:1298
-#: app/Controllers/Admin/ScriptLoader.php:110
+#: app/Controllers/Admin/ScriptLoader.php:119
 #, php-format
 msgid "Estimated impact: %s"
 msgstr ""
 
 #: app/AI/AIInit.php:1299
-#: app/Controllers/Admin/ScriptLoader.php:111
+#: app/Controllers/Admin/ScriptLoader.php:120
 msgid "High"
 msgstr ""
 
 #: app/AI/AIInit.php:1300
-#: app/Controllers/Admin/ScriptLoader.php:112
+#: app/Controllers/Admin/ScriptLoader.php:121
 msgid "Medium"
 msgstr ""
 
 #: app/AI/AIInit.php:1301
-#: app/Controllers/Admin/ScriptLoader.php:113
+#: app/Controllers/Admin/ScriptLoader.php:122
 msgid "Low"
 msgstr ""
 
@@ -2370,7 +2371,7 @@ msgid "Valid Schema"
 msgstr ""
 
 #: app/AI/AIInit.php:1319
-#: app/Controllers/Admin/ScriptLoader.php:141
+#: app/Controllers/Admin/ScriptLoader.php:150
 msgid "Full quality score with Pro"
 msgstr ""
 
@@ -2399,27 +2400,27 @@ msgid "SEO Report"
 msgstr ""
 
 #: app/AI/AIInit.php:1332
-#: app/Controllers/Admin/ScriptLoader.php:142
+#: app/Controllers/Admin/ScriptLoader.php:151
 msgid "Refresh"
 msgstr ""
 
 #: app/AI/AIInit.php:1333
-#: app/Controllers/Admin/ScriptLoader.php:140
+#: app/Controllers/Admin/ScriptLoader.php:149
 msgid "Content Analysis"
 msgstr ""
 
 #: app/AI/AIInit.php:1334
-#: app/Controllers/Admin/ScriptLoader.php:91
+#: app/Controllers/Admin/ScriptLoader.php:100
 msgid "Schema is disabled, so structured data is not scored."
 msgstr ""
 
 #: app/AI/AIInit.php:1335
-#: app/Controllers/Admin/ScriptLoader.php:92
+#: app/Controllers/Admin/ScriptLoader.php:101
 msgid "SEO/AEO/GEO Analysis is disabled."
 msgstr ""
 
 #: app/AI/AIInit.php:1336
-#: app/Controllers/Admin/ScriptLoader.php:93
+#: app/Controllers/Admin/ScriptLoader.php:102
 msgid "Enable it in settings"
 msgstr ""
 
@@ -3393,59 +3394,59 @@ msgstr ""
 msgid "Update from the Plugins page or download Pro from your RadiusTheme account."
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:118
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:193
+#: app/Controllers/Admin/ScriptLoader.php:127
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:238
 msgid "Are you sure to delete?"
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:119
+#: app/Controllers/Admin/ScriptLoader.php:128
 msgid "Multiple schema are not allowed in free version."
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:120
+#: app/Controllers/Admin/ScriptLoader.php:129
 msgid "Number Ajax, Load More and Auto Scroll pagination need SchemaEngine AI Pro."
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:121
-#: app/Modules/Review/Ajax/ReviewAjax.php:573
-#: app/Modules/Review/Ajax/ReviewAjax.php:581
-#: app/Modules/Review/Ajax/ReviewAjax.php:599
-#: app/Modules/Review/Ajax/ReviewAjax.php:607
+#: app/Controllers/Admin/ScriptLoader.php:130
+#: app/Modules/Review/Ajax/ReviewAjax.php:593
+#: app/Modules/Review/Ajax/ReviewAjax.php:601
+#: app/Modules/Review/Ajax/ReviewAjax.php:619
+#: app/Modules/Review/Ajax/ReviewAjax.php:627
 #: app/Modules/Review/Hooks/ReviewFrontend.php:809
 #: app/Modules/Review/Hooks/ReviewFrontend.php:821
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:196
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:241
 msgid "Write here!"
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:122
+#: app/Controllers/Admin/ScriptLoader.php:131
 msgid "At least one field require"
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:123
+#: app/Controllers/Admin/ScriptLoader.php:132
 msgid "Remove Image"
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:124
+#: app/Controllers/Admin/ScriptLoader.php:133
 msgid "Analyzing schema…"
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:136
+#: app/Controllers/Admin/ScriptLoader.php:145
 msgid "AI improvements are available in the AI Panel."
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:137
+#: app/Controllers/Admin/ScriptLoader.php:146
 msgid "AI improvements are available in Elementor."
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:138
+#: app/Controllers/Admin/ScriptLoader.php:147
 msgid "This report is read-only. AI improvements are not available for this content type."
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:139
+#: app/Controllers/Admin/ScriptLoader.php:148
 msgid "Open AI Panel"
 msgstr ""
 
-#: app/Controllers/Admin/ScriptLoader.php:143
+#: app/Controllers/Admin/ScriptLoader.php:152
 msgid "Open Elementor Editor"
 msgstr ""
 
@@ -4048,9 +4049,9 @@ msgstr ""
 #: app/Models/Field.php:724
 #: app/Models/Field.php:764
 #: app/Modules/Review/Admin/ReviewSettings.php:495
-#: app/Modules/Review/Ajax/ReviewAjax.php:637
+#: app/Modules/Review/Ajax/ReviewAjax.php:657
 #: app/Modules/Review/Hooks/ReviewFrontend.php:846
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:190
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:235
 msgid "Upload Image"
 msgstr ""
 
@@ -4878,7 +4879,7 @@ msgstr ""
 
 #: app/Modules/Review/Admin/Meta/AffiliateOptions.php:71
 #: app/Modules/Review/Admin/ReviewSettings.php:395
-#: app/Modules/Review/Ajax/ReviewAjax.php:724
+#: app/Modules/Review/Ajax/ReviewAjax.php:744
 #: app/Modules/Review/Elementor/Widgets/AffiliateReview.php:96
 #: app/Modules/Review/Hooks/ReviewFrontend.php:1015
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:250
@@ -5049,7 +5050,7 @@ msgstr ""
 
 #: app/Modules/Review/Admin/Meta/AffiliateOptions.php:215
 #: app/Modules/Review/Admin/ReviewSettings.php:456
-#: app/Modules/Review/Ajax/ReviewAjax.php:632
+#: app/Modules/Review/Ajax/ReviewAjax.php:652
 #: app/Modules/Review/Hooks/ReviewFrontend.php:840
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:728
 #: app/Modules/Schema/Admin/Meta/SchemaMeta.php:733
@@ -6025,7 +6026,7 @@ msgstr ""
 
 #: app/Modules/Review/Admin/ReviewSettings.php:339
 #: app/Modules/Review/Admin/ReviewTable.php:240
-#: app/Modules/Review/Ajax/ReviewAjax.php:540
+#: app/Modules/Review/Ajax/ReviewAjax.php:560
 #: app/Modules/Review/Hooks/ReviewFrontend.php:777
 #: views/settings/review-settings.php:109
 msgid "Rating"
@@ -6243,69 +6244,69 @@ msgctxt "comment"
 msgid "Mark as Spam"
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:476
-#: app/Modules/Review/Ajax/ReviewAjax.php:775
-#: app/Modules/Review/Ajax/ReviewAjax.php:799
-#: app/Modules/Review/Ajax/ReviewAjax.php:803
+#: app/Modules/Review/Ajax/ReviewAjax.php:496
+#: app/Modules/Review/Ajax/ReviewAjax.php:795
+#: app/Modules/Review/Ajax/ReviewAjax.php:819
+#: app/Modules/Review/Ajax/ReviewAjax.php:823
 msgid "Sorry! You do not have permission."
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:498
+#: app/Modules/Review/Ajax/ReviewAjax.php:518
 msgid "Edit your review"
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:564
+#: app/Modules/Review/Ajax/ReviewAjax.php:584
 #: app/Modules/Review/Hooks/ReviewFrontend.php:805
 #: templates/partials/pros-cons.php:28
 msgid "PROS"
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:584
-#: app/Modules/Review/Ajax/ReviewAjax.php:611
+#: app/Modules/Review/Ajax/ReviewAjax.php:604
+#: app/Modules/Review/Ajax/ReviewAjax.php:631
 #: app/Modules/Review/Hooks/ReviewFrontend.php:811
 #: app/Modules/Review/Hooks/ReviewFrontend.php:823
 msgid "Add Field"
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:590
+#: app/Modules/Review/Ajax/ReviewAjax.php:610
 #: app/Modules/Review/Hooks/ReviewFrontend.php:817
 #: templates/partials/pros-cons.php:42
 msgid "CONS"
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:638
-#: app/Modules/Review/Ajax/ReviewAjax.php:679
+#: app/Modules/Review/Ajax/ReviewAjax.php:658
+#: app/Modules/Review/Ajax/ReviewAjax.php:699
 #: app/Modules/Review/Hooks/ReviewFrontend.php:847
 #: app/Modules/Review/Hooks/ReviewFrontend.php:888
 msgid "External Image URL"
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:647
+#: app/Modules/Review/Ajax/ReviewAjax.php:667
 #: app/Modules/Review/Hooks/ReviewFrontend.php:856
 msgid "Choose Image"
 msgstr ""
 
 #. translators: %s: login URL
-#: app/Modules/Review/Ajax/ReviewAjax.php:661
+#: app/Modules/Review/Ajax/ReviewAjax.php:681
 #: app/Modules/Review/Hooks/ReviewFrontend.php:870
 #, php-format
 msgid "Please <a href=\"%s\">log in</a> to upload images."
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:725
+#: app/Modules/Review/Ajax/ReviewAjax.php:745
 msgid "Write your review"
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:726
+#: app/Modules/Review/Ajax/ReviewAjax.php:746
 #: app/Modules/Review/Hooks/ReviewFrontend.php:1009
 msgid "Submit Review"
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:781
+#: app/Modules/Review/Ajax/ReviewAjax.php:801
 msgid "Editing reviews is turned off."
 msgstr ""
 
-#: app/Modules/Review/Ajax/ReviewAjax.php:828
+#: app/Modules/Review/Ajax/ReviewAjax.php:848
 #: app/Modules/Review/Hooks/ReviewFrontend.php:293
 #: app/Modules/Review/Hooks/ReviewFrontend.php:416
 msgid "Please choose a rating from 1 to 5 stars."
@@ -6585,92 +6586,92 @@ msgid "No reviews found for this post. The summary will appear once reviews are 
 msgstr ""
 
 #. translators: %s: comma separated list of allowed file extensions
-#: app/Modules/Review/Helpers/ReviewFns.php:1099
+#: app/Modules/Review/Helpers/ReviewFns.php:1227
 #, php-format
 msgid "This file type is not allowed. Supported file types: %s"
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:1102
+#: app/Modules/Review/Helpers/ReviewFns.php:1230
 #: app/Modules/Review/Helpers/ReviewMediaUpload.php:162
 #: app/Modules/Review/Helpers/ReviewMediaUpload.php:168
 #: app/Modules/Review/Helpers/ReviewMediaUpload.php:226
 msgid "No file was uploaded."
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:1105
+#: app/Modules/Review/Helpers/ReviewFns.php:1233
 msgid "The file could not be uploaded. Please try again."
 msgstr ""
 
 #. translators: %s: maximum allowed upload file size
-#: app/Modules/Review/Helpers/ReviewFns.php:1117
+#: app/Modules/Review/Helpers/ReviewFns.php:1245
 #: app/Modules/Review/Helpers/ReviewMediaUpload.php:414
 #, php-format
 msgid "File is too large. Max. upload file size is %s"
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:1135
+#: app/Modules/Review/Helpers/ReviewFns.php:1263
 msgid "The file is not a valid image."
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:1963
+#: app/Modules/Review/Helpers/ReviewFns.php:2091
 msgid "Thank you! Your review has been published."
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:1964
+#: app/Modules/Review/Helpers/ReviewFns.php:2092
 msgid "Your review has been submitted and is awaiting approval. Thank you for your feedback!"
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:1965
+#: app/Modules/Review/Helpers/ReviewFns.php:2093
 msgid "You have already submitted a review for this item."
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:2070
+#: app/Modules/Review/Helpers/ReviewFns.php:2198
 msgid "Review Submitted Successfully!"
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:2073
+#: app/Modules/Review/Helpers/ReviewFns.php:2201
 msgid "Review Submitted"
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:2137
+#: app/Modules/Review/Helpers/ReviewFns.php:2265
 msgid "Review Already Submitted"
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:2242
+#: app/Modules/Review/Helpers/ReviewFns.php:2370
 #: app/Modules/Review/Hooks/ReviewFrontend.php:1159
 msgid "Only logged in customers who have purchased this product may leave a review."
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:2278
+#: app/Modules/Review/Helpers/ReviewFns.php:2406
 msgid "Month"
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:2288
+#: app/Modules/Review/Helpers/ReviewFns.php:2416
 #: app/Modules/Schema/Helpers/SiteSchemaChangeLog.php:117
 msgid "Day"
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:2289
+#: app/Modules/Review/Helpers/ReviewFns.php:2417
 msgid "Year"
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:2290
+#: app/Modules/Review/Helpers/ReviewFns.php:2418
 msgid "Hour"
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:2291
+#: app/Modules/Review/Helpers/ReviewFns.php:2419
 msgid "Minute"
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:2323
+#: app/Modules/Review/Helpers/ReviewFns.php:2451
 msgid "OK"
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:2339
+#: app/Modules/Review/Helpers/ReviewFns.php:2467
 msgid "ago"
 msgstr ""
 
-#: app/Modules/Review/Helpers/ReviewFns.php:2406
+#: app/Modules/Review/Helpers/ReviewFns.php:2534
 msgid "Number"
 msgstr ""
 
@@ -6698,7 +6699,7 @@ msgstr ""
 #: app/Modules/Review/Helpers/ReviewMediaUpload.php:234
 #: app/Modules/Review/Helpers/ReviewMediaUpload.php:320
 #: app/Modules/Review/Helpers/ReviewMediaUpload.php:353
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:192
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:237
 msgid "The file could not be uploaded."
 msgstr ""
 
@@ -6756,19 +6757,24 @@ msgid "Reviews can only be left by \"verified owners\""
 msgstr ""
 
 #: app/Modules/Review/Hooks/ReviewVideoDisplay.php:96
-#: app/Modules/Review/Hooks/ReviewVideoDisplay.php:111
+#: app/Modules/Review/Hooks/ReviewVideoDisplay.php:117
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:148
 msgid "Review video"
 msgstr ""
 
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:188
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:149
+msgid "Review image"
+msgstr ""
+
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:233
 msgid "Loading..."
 msgstr ""
 
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:194
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:239
 msgid "[PRO]"
 msgstr ""
 
-#: app/Modules/Review/Scripts/ReviewScriptLoader.php:201
+#: app/Modules/Review/Scripts/ReviewScriptLoader.php:246
 msgid "Please enter a valid image URL."
 msgstr ""
 
@@ -9264,7 +9270,7 @@ msgstr ""
 msgid "Summary"
 msgstr ""
 
-#: templates/partials/attachment.php:27
+#: templates/partials/attachment.php:39
 msgid "Review Image"
 msgstr ""
 

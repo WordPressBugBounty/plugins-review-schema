@@ -2,14 +2,25 @@
 /**
  * Review attachment (media) template
  *
+ * The image links open in the plugin's own review lightbox (src/js/app.js).
+ * `data-rtrs-lightbox` names the media kind and `data-rtrs-lb` carries the
+ * per-request trust marker ({@see ReviewFns::lightboxToken()}) — the script
+ * acts on a link only when that marker matches, so review markup copied into
+ * ordinary post content stays an ordinary link. Never add a lightbox
+ * configuration attribute that post content could also supply.
+ *
  * @author      RadiusTheme
  * @package     review-schema/templates
- * @version     3.1.4
+ * @version     4.0.1
  */
+
+use Rtrs\Modules\Review\Helpers\ReviewFns;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+$rtrs_lightbox_attr = ReviewFns::lightboxAttr();
 
 ?>
 <?php
@@ -24,10 +35,11 @@ if ( $rtrs_get_attachment = get_comment_meta( get_comment_ID(), 'rt_attachment',
 				?>
 				<div class="rtrs-media-item rtrs-media-image">
 					<?php if ( $rtrs_is_external_image ) { ?>
-						<a class="rtrs-attachment-img" data-featherlight="image" data-featherlight-variant="rtrs-lightbox" href="<?php echo esc_url( $rtrs_img ); ?>"><img src="<?php echo esc_url( $rtrs_img ); ?>" style="width:70px;height:70px;object-fit:cover;" alt="<?php esc_attr_e( 'Review Image', 'review-schema' ); ?>"></a>
+						<?php // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- lightboxAttr() is built with esc_attr(). ?>
+						<a class="rtrs-attachment-img" data-rtrs-lightbox="image"<?php echo $rtrs_lightbox_attr; ?> href="<?php echo esc_url( $rtrs_img ); ?>"><img src="<?php echo esc_url( $rtrs_img ); ?>" style="width:70px;height:70px;object-fit:cover;" alt="<?php esc_attr_e( 'Review Image', 'review-schema' ); ?>"></a>
 					<?php } else { ?>
-						<?php // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_get_attachment_image() returns WP-core-built <img> HTML; href is wrapped in esc_url(). ?>
-						<a class="rtrs-attachment-img" data-featherlight="image" data-featherlight-variant="rtrs-lightbox" href="<?php echo esc_url( wp_get_attachment_image_url( $rtrs_img, '' ) ); ?>"><?php echo wp_get_attachment_image( $rtrs_img, [ '70', '70' ], 'thumbnail' ); ?></a>
+						<?php // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_get_attachment_image() returns WP-core-built <img> HTML; href is wrapped in esc_url() and lightboxAttr() in esc_attr(). ?>
+						<a class="rtrs-attachment-img" data-rtrs-lightbox="image"<?php echo $rtrs_lightbox_attr; ?> href="<?php echo esc_url( wp_get_attachment_image_url( $rtrs_img, '' ) ); ?>"><?php echo wp_get_attachment_image( $rtrs_img, [ '70', '70' ], 'thumbnail' ); ?></a>
 					<?php } ?>
 				</div>
 				<?php

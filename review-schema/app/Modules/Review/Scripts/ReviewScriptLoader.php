@@ -93,10 +93,22 @@ class ReviewScriptLoader {
 		// needs a real "&" separator, and which applies its own host allow-list.
 		return esc_url_raw( $base . '#comments' );
 	}
+	/**
+	 * Register the assets shared by the frontend and the admin.
+	 *
+	 * The review media lightbox lives in `rtrs-app` itself. The bundled
+	 * Featherlight library is deliberately NOT registered or depended on: it
+	 * binds itself to every `[data-featherlight]` element in the document and
+	 * compiles `data-featherlight-*` attributes into configuration — including
+	 * callbacks through `new Function()` — which made any element in ordinary
+	 * post content able to configure and execute script. Do not reintroduce it.
+	 *
+	 * @return void
+	 */
 	function register_script_both_end() {
 		wp_register_style( 'rtrs-app', rtrs()->get_assets_uri( 'css/app.css' ), [], $this->version );
-		wp_register_script( 'featherlight', rtrs()->get_assets_uri( 'vendor/featherlight/featherlight.min.js' ), [ 'jquery' ], $this->version, true );
-		wp_register_script( 'rtrs-app', rtrs()->get_assets_uri( 'js/app.js' ), [ 'jquery', 'featherlight' ], $this->version, true );
+		wp_register_script( 'rtrs-app', rtrs()->get_assets_uri( 'js/app.js' ), [ 'jquery' ], $this->version, true );
+		self::localize_lightbox();
 
 		// Dynamic Css.
 		$upload_dir = wp_upload_dir();
@@ -106,6 +118,39 @@ class ReviewScriptLoader {
 			wp_register_style( 'rtrs-sc', set_url_scheme( $upload_dir['baseurl'] ) . '/review-schema/sc.css', [ 'rtrs-app' ], $version );
 		}
 	}
+	/**
+	 * Attach the review media lightbox data to the `rtrs-app` handle.
+	 *
+	 * Bound at registration, not at enqueue: review markup is also printed on
+	 * pages that enqueue `rtrs-app` without going through
+	 * {@see self::enqueue_frontend_assets()} — the LMS bridges and the Elementor
+	 * widgets do — and the lightbox refuses to act on a link whose trust marker
+	 * it cannot verify. Binding it to the handle means the data travels with the
+	 * script down every one of those paths.
+	 *
+	 * @since 4.0.1
+	 *
+	 * @return void
+	 */
+	public static function localize_lightbox() {
+		wp_localize_script(
+			'rtrs-app',
+			'rtrsLightbox',
+			[
+				// Trust marker: the lightbox opens a media link only when the link
+				// carries this request's marker, so review markup copied into post
+				// content stays an ordinary link.
+				'token'      => ReviewFns::lightboxToken(),
+				'param'      => ReviewFns::LIGHTBOX_PARAM,
+				// Plain text: these become aria-label / alt / title DOM
+				// properties, and wp_localize_script() already JSON-encodes.
+				'closeTxt'   => __( 'Close', 'review-schema' ),
+				'videoTxt'   => __( 'Review video', 'review-schema' ),
+				'imageTxt'   => __( 'Review image', 'review-schema' ),
+			]
+		);
+	}
+
 	function register_script() {
 		$this->register_script_both_end();
 

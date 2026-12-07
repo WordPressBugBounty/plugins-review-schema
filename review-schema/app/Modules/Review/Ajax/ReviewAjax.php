@@ -170,9 +170,24 @@ class ReviewAjax {
 	/**
 	 * Get review pagination.
 	 *
-	 * @since 1.0.0
+	 * Only ever runs inside an AJAX request (the review filter here, and Pro's
+	 * numbered pagination), which is why it cannot use core's
+	 * `paginate_comments_links()`: that one bails unless `is_singular()`.
 	 *
-	 * @return mixed
+	 * Every link is therefore built on the reviewed post's own permalink. Left
+	 * to itself, `add_query_arg()` falls back to `$_SERVER['REQUEST_URI']` —
+	 * `/wp-admin/admin-ajax.php` during AJAX — and the browser would be handed
+	 * `…/admin-ajax.php?cpage=2`, which answers `0` with HTTP 400. Without a
+	 * permalink to build on there is no honest link to print, so nothing is
+	 * printed.
+	 *
+	 * @since 1.0.0
+	 * @since 4.0.1 Links are built on the post permalink instead of the request URI.
+	 *
+	 * @param int   $cur_page Current page number.
+	 * @param int   $max_page Total number of pages.
+	 * @param array $args     Unused; kept for backward compatibility.
+	 * @return string Pagination markup, or '' when there is nothing to paginate.
 	 */
 	public function paginate_comments_links( $cur_page, $max_page, $args = [] ) {
 		// $max_page is a number of PAGES (see get_review_page_count()).
@@ -188,8 +203,13 @@ class ReviewAjax {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$post_id = isset( $_REQUEST['post_id'] ) ? absint( $_REQUEST['post_id'] ) : null;
 
+		$permalink = $post_id ? get_permalink( $post_id ) : '';
+		if ( ! $permalink ) {
+			return '';
+		}
+
 		$defaults = [
-			'base'         => add_query_arg( 'cpage', '%#%' ),
+			'base'         => add_query_arg( 'cpage', '%#%', $permalink ),
 			'format'       => '',
 			'total'        => $max_page,
 			'current'      => $cur_page,
@@ -199,7 +219,7 @@ class ReviewAjax {
 		];
 
 		if ( $wp_rewrite->using_permalinks() ) {
-			$defaults['base'] = user_trailingslashit( trailingslashit( get_permalink( $post_id ) ) . $wp_rewrite->comments_pagination_base . '-%#%', 'commentpaged' );
+			$defaults['base'] = user_trailingslashit( trailingslashit( $permalink ) . $wp_rewrite->comments_pagination_base . '-%#%', 'commentpaged' );
 		}
 
 		$args       = wp_parse_args( $args, $defaults );
